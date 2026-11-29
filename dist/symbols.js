@@ -1,10 +1,13 @@
-import {lampAppearance,heaterAppearance} from './visuals.js?v=2.11.0-beta.2';
+import {lampAppearance,heaterAppearance} from './visuals.js?v=2.11.0-beta.3';
 import {ledLevel} from './led.js';
 import {bellResponse} from './audio.js?v=2.6';
 export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0}={}) {
   const reading={power,current};
   const active=!thumbnail && Math.abs(current)>1e-8;
   if(c.type==='junction') return '<path d="M-48 0H48M0-25v50"/><circle r="8" fill="#8c70b2"/>';
+  if(c.type==='energyMeter')return '<rect x="-35" y="-35" width="70" height="70" rx="4"/><path d="M-54-22H54M-54 22H54" fill="none"/><text class="meter-digits" y="5">kWh</text><text class="battery-polarity" x="-48" y="-27">L</text><text class="battery-polarity" x="-48" y="35">N</text>';
+  if(c.type==='socket')return '<path d="M-54 13h23m62 0h23M0-54v23"/><rect x="-31" y="-31" width="62" height="62" rx="6"/><path d="M0-20v10M-17-1l6 10M17-1l-6 10" fill="none"/><text class="battery-polarity" x="7" y="-38">PE</text><text class="battery-polarity" x="-49" y="28">N</text><text class="battery-polarity" x="42" y="28">L</text>';
+  if(c.type==='ground')return '<path d="M0-38V0M-20 0h40M-13 8h26M-6 16h12" fill="none"/>';
   if (c.type === 'battery') return '<path d="M-54 0h46M8 0h46M-8-13v26M8-24v48"/><text class="battery-polarity" x="-28" y="-12">−</text><text class="battery-polarity" x="24" y="-12">+</text>';
   if(c.type==='acSource'||c.type==='mains'){
     const contacts=c.type==='mains'?'<text class="battery-polarity" x="-44" y="-9">N</text><text class="battery-polarity" x="35" y="-9">L</text>':'';
@@ -14,7 +17,7 @@ export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0}
     const contact=c.closed?'M-23 0h46':'M-23 0l44-20';
     return `<path d="M-54 0h29M25 0h29${contact}M-8-14v-12h16v12" stroke="${c.tripped?'#bf6243':'var(--diagram-stroke, #8c78ac)'}"/><circle cx="-25" r="3"/><circle cx="25" r="3"/>`;
   }
-  if(c.type==='householdKettle')return '<path d="M-54 0h26m56 0h26"/><rect x="-28" y="-20" width="56" height="40" rx="3"/><path d="M-19 4l6-8 7 8 6-8 7 8 6-8 6 8" fill="none"/>';
+  if(c.type==='householdKettle')return '<path d="M-54 0h26m56 0h26M0-50v30"/><rect x="-28" y="-20" width="56" height="40" rx="3"/><path d="M-19 4l6-8 7 8 6-8 7 8 6-8 6 8" fill="none"/><text class="battery-polarity" x="8" y="-31">PE</text>';
   if(c.type==='spdt'){const upright=thumbnail?0:-(c.angle??0);return `<path d="M-54 0h27M26-24h28M26 24h28M-23 0 23 ${c.position===2?24:-24}"/><circle cx="-25" r="3"/><circle cx="25" cy="-24" r="3"/><circle cx="25" cy="24" r="3"/><text class="switch-port-label" x="-43" y="-12" transform="rotate(${upright} -43 -12)">C</text><text class="switch-port-label" x="42" y="-35" transform="rotate(${upright} 42 -35)">1</text><text class="switch-port-label" x="42" y="39" transform="rotate(${upright} 42 39)">2</text>`;}
   if (c.type === 'resistor') return '<path d="M-54 0h26m56 0h26"/><rect x="-28" y="-13" width="56" height="26" rx="2"/><path d="M-21-6h42" opacity=".16"/>';
   if(c.type==='rheostat') {const slider=thumbnail?0:-28+56*(c.slider??1);return `<path d="M-54 18h11V0h15m56 0h15v18h11"/><rect x="-28" y="-12" width="56" height="24" rx="2"/><path class="rheostat-slider" d="M0-54v18H${slider}v24m-5-8 5 8 5-8"/>`;}
@@ -33,4 +36,4 @@ export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0}
   if (c.type === 'switch') return `<path d="M-54 0h29M25 0h29M-23 0 23 ${c.closed ? 0 : -24}"/><circle cx="-25" cy="0" r="3"/><circle cx="25" cy="0" r="3"/>`;
   return `<path d="M-54 0h28m52 0h28"/><circle r="26"/>${thumbnail ? `<text class="meter-letter" y="8">${c.type === 'ammeter' ? 'A' : 'V'}</text>` : ''}`;
 }
-export function thumbnail(type) { const view=type==='rheostat'?'-65 -62 130 93':type==='bell'?'-52 -35 104 97':type==='spdt'?'-62 -44 124 88':'-62 -32 124 64';return `<svg viewBox="${view}" aria-hidden="true"><g class="component-symbol">${symbol({ type, closed: false }, {thumbnail:true})}</g></svg>`; }
+export function thumbnail(type) { const view=type==='rheostat'?'-65 -62 130 93':type==='bell'?'-52 -35 104 97':type==='spdt'?'-62 -44 124 88':['energyMeter','socket','ground','householdKettle'].includes(type)?'-62 -59 124 106':'-62 -32 124 64';return `<svg viewBox="${view}" aria-hidden="true"><g class="component-symbol">${symbol({ type, closed: false }, {thumbnail:true})}</g></svg>`; }

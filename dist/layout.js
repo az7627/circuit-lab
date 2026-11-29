@@ -1,11 +1,11 @@
-import {isVoltageSource} from './models.js?v=2.11.0-beta.2';
-import {componentTerminal,componentHitBounds,labelOffset} from './visuals.js?v=2.11.0-beta.2';
-import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.11.0-beta.2';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.3';
+import {componentTerminal,componentHitBounds,labelOffset} from './visuals.js?v=2.11.0-beta.3';
+import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.11.0-beta.3';
 import {wirePoints,simplifyTrace} from './wiring.js?v=2.6';
-import {circuitNets,layoutSchematic} from './topology.js?v=2.11.0-beta.2';
-import {arrangeBench} from './bench.js?v=2.11.0-beta.2';
-import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.11.0-beta.2';
-import {pruneLayoutCaches} from './data.js?v=2.11.0-beta.2';
+import {circuitNets,layoutSchematic} from './topology.js?v=2.11.0-beta.3';
+import {arrangeBench} from './bench.js?v=2.11.0-beta.3';
+import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.11.0-beta.3';
+import {pruneLayoutCaches} from './data.js?v=2.11.0-beta.3';
 
 const eps=1e-6,copy=p=>({x:p.x,y:p.y}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inflate=(b,p)=>({x:b.x-p,y:b.y-p,width:b.width+p*2,height:b.height+p*2});
@@ -26,6 +26,9 @@ function direction(state,key,mode) {
 function portDirection(c,index,mode) {
   let d={x:index===0?-1:1,y:0};
   if(isVoltageSource(c.type)||['ammeter','voltmeter'].includes(c.type))d={x:index===1?-1:1,y:0};
+  if(c.type==='energyMeter')d={x:index%2===0?-1:1,y:0};
+  if(c.type==='socket')d=index===2?{x:0,y:-1}:{x:index===0?1:-1,y:0};
+  if(c.type==='ground'||(c.type==='householdKettle'&&index===2))d={x:0,y:-1};
   if(['ammeter','voltmeter'].includes(c.type)&&mode==='physical')d={x:0,y:1};
   if(c.type==='bell')d={x:0,y:1};
   if(c.type==='rheostat')d=index===1?{x:0,y:-1}:{x:index===0?-1:1,y:0};

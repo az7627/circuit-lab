@@ -1,18 +1,18 @@
-import {meterRanges,meterScale} from './meters.js?v=2.11.0-beta.2';
-import {feedbackLevel,lampAppearance} from './visuals.js?v=2.11.0-beta.2';
-import {terminalIndices} from './terminals.js?v=2.6';
-import {componentTerminal} from './visuals.js?v=2.11.0-beta.2';
+import {meterRanges,meterScale} from './meters.js?v=2.11.0-beta.3';
+import {feedbackLevel,lampAppearance} from './visuals.js?v=2.11.0-beta.3';
+import {terminalIndices} from './terminals.js?v=2.11.0-beta.3';
+import {componentTerminal} from './visuals.js?v=2.11.0-beta.3';
 import {bellResponse} from './audio.js?v=2.6';
 import {ledLevel} from './led.js';
-import {definitions,sourceFrequency} from './models.js?v=2.11.0-beta.2';
+import {definitions,sourceFrequency} from './models.js?v=2.11.0-beta.3';
 
 // Terminal identities stay stable; student meters expose three physical binding posts.
-const extents={battery:[-58,-32,58,32],acSource:[-58,-32,58,32],mains:[-58,-32,58,32],lamp:[-58,-56,58,29],householdLamp:[-58,-40,58,28],householdKettle:[-58,-44,58,30],resistor:[-58,-19,58,19],switch:[-58,-39,58,24],breaker:[-58,-29,58,29],spdt:[-58,-42,58,42],ammeter:[-58,-45,58,49],voltmeter:[-58,-45,58,49],rheostat:[-58,-58,58,31],motor:[-58,-33,58,37],bell:[-37,-36,37,58],heater:[-58,-28,58,28],capacitor:[-58,-29,58,29],led:[-58,-32,58,18],inductor:[-58,-25,58,25],fuse:[-58,-17,58,17]};
+const extents={battery:[-58,-32,58,32],acSource:[-58,-32,58,32],mains:[-58,-32,58,32],lamp:[-58,-56,58,29],householdLamp:[-58,-40,58,28],householdKettle:[-58,-50,58,30],energyMeter:[-58,-43,58,43],socket:[-58,-54,58,39],ground:[-26,-38,26,21],resistor:[-58,-19,58,19],switch:[-58,-39,58,24],breaker:[-58,-29,58,29],spdt:[-58,-42,58,42],ammeter:[-58,-45,58,49],voltmeter:[-58,-45,58,49],rheostat:[-58,-58,58,31],motor:[-58,-33,58,37],bell:[-37,-36,37,58],heater:[-58,-28,58,28],capacitor:[-58,-29,58,29],led:[-58,-32,58,18],inductor:[-58,-25,58,25],fuse:[-58,-17,58,17]};
 
 /** Routing uses actual solids rather than the selection rectangle's empty corners. */
 export function physicalObstacleBoxes(c) {
-  const solids={battery:[[-47,-31,47,31]],acSource:[[-47,-31,47,31]],lamp:[[-26,-56,26,-3],[-47,-7,47,29]],resistor:[[-29,-19,29,19]],switch:[[-47,-39,47,24]],spdt:[[-47,-39,47,39]],ammeter:[[-47,-45,47,49]],voltmeter:[[-47,-45,47,49]],rheostat:[[-49,-39,51,31],[-3,-54,3,-35]],motor:[[-34,-33,34,37]],bell:[[-35,-36,35,49],[-17,43,-11,54],[11,43,17,54]],heater:[[-43,-26,43,26]],capacitor:[[-29,-27,29,27]],inductor:[[-40,-25,40,25]],fuse:[[-33,-16,33,16]]}[c.type]??[extents[c.type]];
-  const leads=!['ammeter','voltmeter','rheostat','bell','spdt'].includes(c.type)?[[-54,-2,-40,2],[40,-2,54,2]]:c.type==='spdt'?[[-54,-2,-40,2],[40,-26,54,-22],[40,22,54,26]]:[];
+  const solids={battery:[[-47,-31,47,31]],acSource:[[-47,-31,47,31]],lamp:[[-26,-56,26,-3],[-47,-7,47,29]],resistor:[[-29,-19,29,19]],switch:[[-47,-39,47,24]],spdt:[[-47,-39,47,39]],ammeter:[[-47,-45,47,49]],voltmeter:[[-47,-45,47,49]],rheostat:[[-49,-39,51,31],[-3,-54,3,-35]],motor:[[-34,-33,34,37]],bell:[[-35,-36,35,49],[-17,43,-11,54],[11,43,17,54]],heater:[[-43,-26,43,26]],capacitor:[[-29,-27,29,27]],inductor:[[-40,-25,40,25]],fuse:[[-33,-16,33,16]],energyMeter:[[-43,-42,43,42]],socket:[[-40,-39,40,39]],ground:[[-25,-23,25,21]],householdKettle:[[-50,-38,45,28]]}[c.type]??[extents[c.type]];
+  const leads=!['ammeter','voltmeter','rheostat','bell','spdt','socket','ground','energyMeter'].includes(c.type)?[[-54,-2,-40,2],[40,-2,54,2]]:c.type==='spdt'?[[-54,-2,-40,2],[40,-26,54,-22],[40,22,54,26]]:[];
   const r=c.angle*Math.PI/180;return [...solids,...leads].map(([left,top,right,bottom])=>{if(c.physicalFlip)[left,right]=[-right,-left];const points=[];for(const x of [left,right])for(const y of [top,bottom])points.push({x:c.x+x*Math.cos(r)-y*Math.sin(r),y:c.y+x*Math.sin(r)+y*Math.cos(r)});const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y));return {x,y,width:Math.max(...points.map(p=>p.x))-x,height:Math.max(...points.map(p=>p.y))-y};});
 }
 const lead=d=>`<path d="${d}" fill="none" stroke="#929da8" stroke-width="4"/><path d="${d}" fill="none" stroke="#dfe5e9" stroke-width="1.2"/>`;
@@ -23,7 +23,14 @@ export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,ra
   const defs=`<defs><linearGradient id="${id}-metal" x2="0" y2="1"><stop stop-color="#edf2f5"/><stop offset=".45" stop-color="#aab6c0"/><stop offset=".7" stop-color="#e0e7ec"/><stop offset="1" stop-color="#8796a3"/></linearGradient><linearGradient id="${id}-base" x2="0" y2="1"><stop stop-color="#405167"/><stop offset="1" stop-color="#253345"/></linearGradient><linearGradient id="${id}-copper" x2="0" y2="1"><stop stop-color="#e9bb7d"/><stop offset=".5" stop-color="#b97a3b"/><stop offset=".7" stop-color="#e4a96a"/><stop offset="1" stop-color="#98612e"/></linearGradient></defs>`;
   let body='';
   if(c.type==='battery')body=`<g transform="scale(-1 1)"><rect x="-47" y="-31" width="94" height="62" rx="8" fill="${base}" stroke="#1f2d40"/><rect x="-40" y="-24" width="80" height="48" rx="5" fill="#172433"/><rect x="-35" y="-20" width="70" height="40" rx="5" fill="#ddd6c4"/><path d="M-35-15q0-5 5-5H8v40h-38q-5 0-5-5Z" fill="#c77b4e"/><path d="M8-20h21q6 0 6 6v28q0 6-6 6H8Z" fill="#e4dfd0"/><path d="M-33-15H31" stroke="#fff" opacity=".38" stroke-width="4"/><rect x="-40" y="-7" width="5" height="14" rx="1" fill="${metal}"/></g>${lead('M-47 0h-7M47 0h7')}${text(c,-22,5,'−',14)}${text(c,23,5,'+',14,'#fff8ee')}${text(c,0,28,`${c.value??6} V`,7,'#cbd5e1')}`;
-  else if(c.type==='mains'){
+  else if(c.type==='energyMeter'){
+    const reading=thumbnail?'kWh':(c.energyKWh??0).toFixed(5);
+    body=`${lead('M-54-22h13m82 0h13M-54 22h13m82 0h13')}<rect x="-43" y="-42" width="86" height="84" rx="8" fill="${base}" stroke="#233244"/><rect x="-32" y="-33" width="64" height="66" rx="5" fill="#e1e7e8" stroke="#a4b3bc"/><rect x="-27" y="-15" width="54" height="23" rx="3" fill="#344a43" stroke="#a8beb1"/>${text(c,0,1,reading,10,'#bde6c7')}${text(c,0,22,'kWh',8)}${text(c,-38,-19,'L',7,'#eea789')}${text(c,38,-19,'L',7,'#eea789')}${text(c,-38,25,'N',7,'#b9ddff')}${text(c,38,25,'N',7,'#b9ddff')}`;
+  }else if(c.type==='socket'){
+    body=`${lead('M-54 13h15m78 0h15M0-54v15')}<rect x="-40" y="-39" width="80" height="78" rx="10" fill="#d2d9dd" stroke="#8c9ba8"/><rect x="-34" y="-33" width="68" height="66" rx="8" fill="#f0f3f3" stroke="#bbc6cd"/><path d="M0-24v12m-21 12 7 12M21 0l-7 12" stroke="#384753" stroke-width="6"/>${text(c,0,-30,'PE',7,'#297056')}${text(c,-24,26,'N',8)}${text(c,24,26,'L',8)}${c.pluggedKettle?'<rect x="-12" y="-9" width="24" height="28" rx="6" fill="#3e5161" stroke="#202e3a"/><path d="M0 17v10" stroke="#3e5161" stroke-width="7"/>':''}`;
+  }else if(c.type==='ground'){
+    body=`${lead('M0-38v15')}<rect x="-25" y="-23" width="50" height="44" rx="7" fill="#466b60" stroke="#294b42"/><path d="M0-14V1M-14 1h28M-9 7H9m-4 6H-5" fill="none" stroke="#d4ede0" stroke-width="2.5"/>`;
+  }else if(c.type==='mains'){
     body=`${lead('M-54 0h8M46 0h8')}<rect x="-46" y="-30" width="92" height="60" rx="7" fill="${base}" stroke="#243344"/><rect x="-29" y="-18" width="58" height="33" rx="4" fill="#172836" stroke="#64768b"/><path d="M-18 5c6 0 6-8 9-8s5 8 9 8 6 8 9 8 4-8 9-8" fill="none" stroke="#9de1c2" stroke-width="1.5"/>${text(c,0,-6,`${definitions.mains.value} V`,10,'#e7f5fa')}${text(c,0,24,`${sourceFrequency(c)} Hz`,8,'#d6dfe7')}<circle cx="-37" r="6" fill="#a9c4de"/><circle cx="37" r="6" fill="#cc8767"/>${text(c,-37,3,'N',8,'#142532')}${text(c,37,3,'L',8,'#292028')}`;
   }else if(c.type==='breaker'){
     const status=c.tripped?'TRIP':c.closed?'I':'O',color=c.tripped?'#e99b59':c.closed?'#81d2ad':'#95a0ae';
@@ -33,7 +40,7 @@ export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,ra
     body=`${lead('M-54 0h16M38 0h16')}<rect x="-38" y="-18" width="76" height="35" rx="8" fill="${base}" stroke="#1f2d40"/><path d="M-32-4c0-18 14-33 32-33S32-22 32-4v9h-64Z" fill="color-mix(in srgb, #e6eef0, #ffe6a2 ${brightness*100}%)" stroke="#9eaeb7"/><path d="M-22-11q3-17 18-20" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3"/><rect x="-39" y="1" width="78" height="14" rx="4" fill="${metal}"/>${brightness>.01?`<ellipse class="lamp-glow" cy="-15" rx="46" ry="29" fill="#ffd66c" opacity="${brightness*.28}"/>`:''}`;
   }else if(c.type==='householdKettle'){
     const heat=thumbnail?0:feedbackLevel(power,400);
-    body=`${lead('M-54 0h21M33 0h21')}<path d="M-25-17q-17-2-24-12l13 28 11 5" fill="${metal}" stroke="#768791"/><path d="M24-29h9c17 0 17 21 3 24h-8" fill="none" stroke="#394858" stroke-width="7"/><path d="M-23-26q-8 20-8 41 0 9 31 9 31 0 31-9 0-21-8-41Z" fill="${metal}" stroke="#768791"/><ellipse cy="-27" rx="24" ry="6" fill="#475767" stroke="#263747"/><rect x="-9" y="-37" width="18" height="7" rx="3" fill="#394858"/><path d="M-17-16q-5 15-5 25" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3"/><rect x="-33" y="16" width="66" height="11" rx="4" fill="#3c4b5c"/><circle cx="17" cy="21" r="2.5" fill="color-mix(in srgb,#75818c,#ff8050 ${heat*100}%)"/>`;
+    body=`${lead('M-54 0h21M33 0h21M0-50v13')}<path d="M-25-17q-17-2-24-12l13 28 11 5" fill="${metal}" stroke="#768791"/><path d="M24-29h9c17 0 17 21 3 24h-8" fill="none" stroke="#394858" stroke-width="7"/><path d="M-23-26q-8 20-8 41 0 9 31 9 31 0 31-9 0-21-8-41Z" fill="${metal}" stroke="#768791"/><ellipse cy="-27" rx="24" ry="6" fill="#475767" stroke="#263747"/><rect x="-9" y="-37" width="18" height="7" rx="3" fill="#394858"/><path d="M-17-16q-5 15-5 25" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3"/><rect x="-33" y="16" width="66" height="11" rx="4" fill="#3c4b5c"/><circle cx="17" cy="21" r="2.5" fill="color-mix(in srgb,#75818c,#ff8050 ${heat*100}%)"/>`;
   }else if(c.type==='acSource'){
     body=`${lead('M-47 0h-7M47 0h7')}<rect x="-47" y="-31" width="94" height="62" rx="8" fill="${base}" stroke="#1f2d40"/><rect x="-30" y="-23" width="60" height="32" rx="4" fill="#152330" stroke="#64788c"/><path d="M-23-7h46m-23-11V4" stroke="#4a6277"/><path d="M-22-7c7 0 7-13 11-13s5 13 11 13 7 13 11 13 4-13 11-13" fill="none" stroke="#94e2bd" stroke-width="2"/><circle cx="-36" cy="0" r="4" fill="#94a5b8"/><circle cx="36" cy="0" r="4" fill="#94a5b8"/>${text(c,0,23,thumbnail?'AC':`${c.frequency} Hz`,9,'#d6dfe7')}`;
   }

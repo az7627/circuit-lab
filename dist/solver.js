@@ -4,9 +4,10 @@
  * have infinite resistance. A voltage supernode formulation avoids the
  * singular matrices caused by open circuits and floating components.
  */
-import {terminalIndices,contactIndex} from './terminals.js?v=2.6';
-import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.2';
-const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle']);
+import {contactIndex,socketConnections,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.3';
+import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.3';
+const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','energyMeter','socket','ground']);
+const HOUSEHOLD_CONTACTS = new Set(['energyMeter','socket','ground']);
 const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater','householdLamp','householdKettle']);
 const resistanceOf = (component) => component.type === 'fuse' ? 0.2 : isHouseholdLoad(component.type) ? householdResistance(component.value) : component.value;
 const VOLTAGE_EPSILON = 1e-9;
@@ -233,6 +234,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     if(component.type==='acSource'&&!validAcFrequency(sourceFrequency(component)))return invalid('交流频率须在 0.1–100 Hz 之间。');
     if(component.type==='mains'&&component.internalResistance>0)return invalid('家庭交流电源使用固定电压的理想模型。');
     if(component.type==='breaker'&&component.closed&&component.tripped)return invalid('断路器跳闸后须复位才能合闸。');
+    if(component.type==='householdKettle'&&component.caseFault!==undefined&&typeof component.caseFault!=='boolean')return invalid();
     if(component.type==='rheostat'&&component.slider!==undefined&&(!Number.isFinite(component.slider)||component.slider<0||component.slider>1))return invalid('滑片位置须在 0%–100% 之间。');
     if ((isVoltageSource(component.type) || RESISTIVE_TYPES.has(component.type) || ['capacitor','inductor','fuse','led','breaker'].includes(component.type)) &&
       !validComponentValue(component.type==='buzzer'?'bell':component.type,component.value)) return invalid();
@@ -246,13 +248,44 @@ export function solveCircuit(components, wires, junctions = [], transient = null
   const wireEdges = [];
   const wireIds = new Set();
   const union = new UnionFind(terminals.size);
+  const plugs=socketConnections(components);
+  if(!plugs)return invalid('插座的电器连接无效或重复。');
+  function joinContact(from,to,id){
+    const a=terminals.get(from),b=terminals.get(to);
+    union.join(a,b);
+    wireEdges.push({a,b,weight:1,id});
+  }
   for (const wire of wires) {
     if (!wire || typeof wire.id !== 'string' || !wire.id || wireIds.has(wire.id) ||
-      !terminals.has(wire.a) || !terminals.has(wire.b)) return invalid();
+      !terminals.has(wire.a) || !terminals.has(wire.b) || usesPluggedTerminal(wire,plugs.plugged)) return invalid();
     wireIds.add(wire.id);
     const a = terminals.get(wire.a), b = terminals.get(wire.b);
     union.join(a, b);
     wireEdges.push({ a, b, weight: 1, wireId: wire.id });
+  }
+  for(const [socket,kettle] of plugs.sockets){
+    joinContact(`${socket}:0`,`${kettle}:0`,socket);
+    joinContact(`${socket}:1`,`${kettle}:1`);
+    joinContact(`${socket}:2`,`${kettle}:2`);
+  }
+  const grounds=components.filter(c=>c.type==='ground');
+  const grounded=new Set();
+  if(grounds.length){
+    // Trace PE before adding the source bond or the optional line-to-case fault.
+    const roots=new Set(grounds.map(c=>union.find(terminals.get(`${c.id}:0`))));
+    for(const c of components.filter(c=>c.type==='socket'||c.type==='householdKettle')){
+      if(roots.has(union.find(terminals.get(`${c.id}:2`))))grounded.add(c.id);
+    }
+    const reference=`${grounds[0].id}:0`;
+    for(const c of grounds.slice(1))joinContact(`${c.id}:0`,reference,c.id);
+    for(const c of components.filter(c=>c.type==='mains'))joinContact(reference,`${c.id}:1`);
+  }
+  for(const c of components){
+    if(c.type==='energyMeter'){
+      joinContact(`${c.id}:0`,`${c.id}:1`,c.id);
+      joinContact(`${c.id}:2`,`${c.id}:3`);
+    }
+    if(c.type==='householdKettle'&&c.caseFault)joinContact(`${c.id}:0`,`${c.id}:2`);
   }
   const containsAc=components.some(isAC);
   const dynamicInductors=containsAc&&transient?.dt>0;
@@ -282,7 +315,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     terminalNodes[i] = compact.get(root);
   }
   const count = compact.size;
-  const branches = components.flatMap(component=>{
+  const branches = components.filter(c=>!HOUSEHOLD_CONTACTS.has(c.type)).flatMap(component=>{
     const make=(id,one,two,value=component.value)=>({...component,id,value,terminalA:`${component.id}:${one}`,terminalB:`${component.id}:${two}`,a:terminalNodes[terminals.get(`${component.id}:${one}`)],b:terminalNodes[terminals.get(`${component.id}:${two}`)]});
     return component.type==='rheostat'?[make(component.id,0,1,component.value*(component.slider??1)),make(`${component.id}~right`,1,2,component.value*(1-(component.slider??1)))]:[make(component.id,0,contactIndex(component))];
   });
@@ -360,6 +393,10 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     // Ground each independent circuit at its first supply's reference terminal.
     const reference = new Map();
     const acIslands = new Set();
+    if(grounds.length){
+      const earth=terminalNodes[terminals.get(`${grounds[0].id}:0`)];
+      reference.set(electrical.find(earth),voltage[earth]);
+    }
     for (const branch of branches) {
       const island=electrical.find(branch.a);
       if(isVoltageSource(branch.type)&&!reference.has(island))reference.set(island,voltage[branch.b]);
@@ -384,6 +421,25 @@ export function solveCircuit(components, wires, junctions = [], transient = null
         outputCurrent += Math.abs(current);
         outputPower -= power;
       }
+    }
+    const node=(c,index)=>terminalNodes[terminals.get(`${c.id}:${index}`)];
+    for(const c of components){
+      if(c.type==='householdKettle'){
+        readings[c.id].grounded=grounded.has(c.id);
+        readings[c.id].caseVoltage=c.caseFault||grounded.has(c.id)?clean(voltage[node(c,2)]):null;
+      }
+      if(!HOUSEHOLD_CONTACTS.has(c.type))continue;
+      if(c.type==='ground'){
+        readings[c.id]=zeroReading();
+        continue;
+      }
+      const a=node(c,0),b=node(c,c.type==='energyMeter'?2:1);
+      const sameIsland=electrical.find(a)===electrical.find(b);
+      const drop=sameIsland?clean(voltage[a]-voltage[b]):0;
+      const current=cleanCurrent(currents.get(c.id)??0);
+      readings[c.id]={voltage:drop,current,power:clean(drop*current)};
+      if(sameIsland&&acIslands.has(electrical.find(a)))readings[c.id].alternating=true;
+      if(c.type==='socket')readings[c.id].grounded=grounded.has(c.id);
     }
     outputCurrent = clean(outputCurrent);
     for(const c of components.filter(c=>c.type==='rheostat')){

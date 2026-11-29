@@ -1,7 +1,11 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource} from './models.js?v=2.11.0-beta.2';
-import {terminalIndices} from './terminals.js?v=2.6';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.3';
+import {terminalIndices} from './terminals.js?v=2.11.0-beta.3';
 export function terminalOffset(type,index,mode='schematic') {
+  if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
+  if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};
+  if(type==='ground')return {x:0,y:-38};
+  if(type==='householdKettle'&&index===2)return {x:0,y:-50};
   if(isVoltageSource(type))return {x:index===0?54:-54,y:0};
   if(type==='ammeter'||type==='voltmeter')return mode==='physical'?{x:index===1?-32:index===2?0:32,y:34}:{x:index===1?-54:54,y:0};
   if(type==='spdt')return index===0?{x:-54,y:0}:{x:54,y:index===1?-24:24};
@@ -19,13 +23,15 @@ export function labelOffset(c) {
   if(c.type==='bell') return c.angle%180===0?{x:65,y:4}:{x:0,y:48};
   if(c.type==='rheostat'&&c.angle===180)return {x:0,y:84};
   if(c.type==='rheostat'&&c.angle===270)return {x:-98,y:4};
+  if(['energyMeter','socket','householdKettle'].includes(c.type))return c.angle%180===90?{x:-76,y:4}:{x:0,y:53};
   return c.angle%180===90?{x:-64,y:4}:{x:0,y:47};
 }
 /** Pointer target follows the symbol, with a small margin and no name/value labels. */
 export function componentHitBounds(c) {
   const extents={
     battery:[-54,-24,54,24],acSource:[-54,-26,54,26],resistor:[-54,-13,54,13],
-    breaker:[-54,-27,54,4],householdKettle:[-54,-20,54,20],
+    breaker:[-54,-27,54,4],householdKettle:[-54,-50,54,20],
+    energyMeter:[-54,-37,54,37],socket:[-54,-54,54,27],ground:[-24,-38,24,20],
     switch:[-54,c.closed?-3:-27,54,3],spdt:[-54,-27,54,27],
     rheostat:[-54,-54,54,18],bell:[-25,-25,25,54],led:[-54,-32,54,16],
     heater:[-54,-35,54,15],capacitor:[-54,-23,54,23],

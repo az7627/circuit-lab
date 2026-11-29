@@ -37,6 +37,18 @@ async function check(label){
   for(const flow of report){assert.ok(flow.connected&&flow.sameNode&&flow.sameAnimation&&flow.startPreserved,`${label}: animation restarted: ${JSON.stringify(flow)}`);assert.ok(flow.elapsed>400,`${label}: animation must keep progressing`);}
   results.push({label,wires:report.length,continuous:true});
 }
+async function connectPairs(workbench,pairs){
+  await workbench.locator('button[data-tool="junction"]').click();
+  for(const pair of pairs)for(const key of pair){
+    await workbench.locator(`[data-terminal="${key}"]`).focus();
+    await workbench.keyboard.press('Enter');
+  }
+  await workbench.locator('button[data-tool="select"]').click();
+}
+async function choosePart(workbench,id){
+  await workbench.locator(`[data-component="${id}"]`).focus();
+  await workbench.keyboard.press('Enter');
+}
 async function buildHouseholdCircuit(){
   const workbench=await browser.newPage({viewport:{width:1440,height:1000}});
   workbench.on('pageerror',error=>errors.push(error.stack));
@@ -44,7 +56,7 @@ async function buildHouseholdCircuit(){
     await workbench.goto(`http://127.0.0.1:${port}`);
     await workbench.locator('#helpButton').click();
     await workbench.locator('[data-guide="household"]').click();
-    assert.match(await workbench.locator('#guideContent').textContent(),/在空白画布中/);
+    assert.match(await workbench.locator('#guideContent').textContent(),/从空白画布开始/);
     assert.match(await workbench.locator('#startGuideExperiment').textContent(),/回到实验室/);
     await workbench.locator('#startGuideExperiment').click();
     await workbench.locator('#emptyCreateButton').click();
@@ -58,19 +70,12 @@ async function buildHouseholdCircuit(){
     }
     assert.match(await workbench.locator('[data-terminal="y1:0"]').getAttribute('aria-label'),/火线 L/);
     assert.match(await workbench.locator('[data-terminal="y1:1"]').getAttribute('aria-label'),/零线 N/);
-    await workbench.locator('button[data-tool="junction"]').click();
-    for(const [a,b] of [
+    await connectPairs(workbench,[
       ['y1:0','k1:0'],['k1:1','s1:0'],['s1:1','h1:0'],['h1:1','y1:1'],
       ['k1:1','s2:0'],['s2:1','j1:0'],['j1:1','y1:1']
-    ]){
-      for(const key of [a,b]){
-        await workbench.locator(`[data-terminal="${key}"]`).focus();
-        await workbench.keyboard.press('Enter');
-      }
-    }
+    ]);
     assert.equal(await workbench.locator('#board [data-wire]').count(),7);
-    await workbench.locator('button[data-tool="select"]').click();
-    const choose=async id=>{await workbench.locator(`[data-component="${id}"]`).focus();await workbench.keyboard.press('Enter');};
+    const choose=id=>choosePart(workbench,id);
     const seePower=watts=>workbench.waitForFunction(watts=>{
       const power=document.getElementById('componentPhysics')?.textContent.match(/输出有功功率 (\d+\.\d+) W/);
       return power&&Math.abs(Number(power[1])-watts)<.25;
@@ -97,6 +102,44 @@ async function buildHouseholdCircuit(){
     assert.equal(await workbench.locator('#board [data-wire]').count(),7);
     await seePower(60);
     results.push({label:'household: placement, wiring, branch switches, overload, reset and view conversion'});
+  }finally{await workbench.close();}
+}
+async function buildMeteredSocketCircuit(){
+  const workbench=await browser.newPage({viewport:{width:1440,height:1000}});
+  workbench.on('pageerror',error=>errors.push(error.stack));
+  try{
+    await workbench.goto(`http://127.0.0.1:${port}`);
+    await workbench.locator('#emptyCreateButton').click();
+    await workbench.locator('#experimentNameInput').fill('电能表和三孔插座');
+    await workbench.locator('#nameSubmit').click();
+    for(const type of ['mains','energyMeter','breaker','socket','householdKettle','ground']){
+      await workbench.locator(`[data-add="${type}"]`).click();
+    }
+    assert.match(await workbench.locator('[data-add="breaker"]').getAttribute('aria-label'),/空气开关/);
+    assert.equal(await workbench.locator('[data-owner-component="b1"]').count(),4);
+    assert.equal(await workbench.locator('[data-owner-component="x1"]').count(),3);
+    await connectPairs(workbench,[['y1:0','b1:0'],['y1:1','b1:2'],['b1:1','k1:0'],['k1:1','x1:0'],['b1:3','x1:1']]);
+    const choose=id=>choosePart(workbench,id);
+    await choose('x1');await workbench.locator('#socketPlug').selectOption('j1');
+    assert.equal(await workbench.locator('[data-plug="x1"]').count(),1);
+    assert.equal(await workbench.locator('[data-owner-component="j1"]').count(),0);
+    await choose('b1');
+    await workbench.waitForFunction(()=>parseFloat(document.getElementById('energyKWh')?.textContent)>.00001);
+    await choose('j1');await workbench.locator('#caseFault').click();
+    await workbench.waitForFunction(()=>{
+      const voltage=document.getElementById('caseStatus')?.textContent.match(/对地电压有效值 (\d+\.\d+) V/);
+      return voltage&&Math.abs(Number(voltage[1])-220)<.25;
+    });
+    await choose('k1');assert.equal(await workbench.locator('#breakerStatus').textContent(),'已合闸');
+    await connectPairs(workbench,[['x1:2','p1:0']]);
+    await choose('k1');await workbench.waitForFunction(()=>document.getElementById('breakerStatus')?.textContent==='已跳闸');
+    await choose('j1');assert.match(await workbench.locator('#caseStatus').textContent(),/外壳已接地/);
+    await choose('b1');await workbench.locator('#resetEnergy').click();
+    assert.equal(await workbench.locator('#energyKWh').textContent(),'0.000000 kWh');
+    await choose('x1');await workbench.locator('#socketPlug').selectOption('');
+    assert.equal(await workbench.locator('[data-plug="x1"]').count(),0);
+    assert.equal(await workbench.locator('[data-owner-component="j1"]').count(),3);
+    results.push({label:'household: wired meter, socket plug, grounding, live case and overcurrent trip'});
   }finally{await workbench.close();}
 }
 try{
@@ -144,6 +187,7 @@ try{
       results.push({label:`${mode}: alternating current and signed meter readings`});
     }
     await buildHouseholdCircuit();
+    await buildMeteredSocketCircuit();
   }
   assert.deepEqual(errors,[]);await mkdir('artifacts/current-flow',{recursive:true});await writeFile('artifacts/current-flow/report.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results));
 }finally{await browser.close();server.kill();}

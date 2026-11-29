@@ -1,3 +1,5 @@
+import {terminalIndices} from './terminals.js?v=2.11.0-beta.3';
+
 export const isMeter=type=>type==='ammeter'||type==='voltmeter';
 export const meterRanges=type=>type==='ammeter'?[.6,3]:[3,15];
 export function meterConnection(c,wires=[]) {
@@ -10,12 +12,16 @@ export function meterScale(value,range,alternating=false) {
   return {angle:-60+120*Math.max(-.08,Math.min(1.06,ratio)),overload:ratio>1+1e-8,reversed:ratio< -1e-8,ratio};
 }
 export function visibleTerminals(c,wires,mode) {
-  return isMeter(c.type)?(mode==='physical'?[1,2,0]:[1,meterConnection(c,wires).positive]):['spdt','rheostat'].includes(c.type)?[0,1,2]:[0,1];
+  return isMeter(c.type)?(mode==='physical'?[1,2,0]:[1,meterConnection(c,wires).positive]):terminalIndices(c.type);
 }
 export function terminalLabel(c,index,wires=[],mode='physical') {
   if(isMeter(c.type)){if(index===1)return '负接线柱 −';const range=mode==='schematic'?meterConnection(c,wires).range:meterRanges(c.type)[index===2?0:1];return `正接线柱 + ${range} ${c.type==='ammeter'?'A':'V'}`;}
   if(c.type==='battery')return index===0?'正极 +':'负极 −';
   if(c.type==='acSource')return index===0?'交流输出端 A':'交流参考端 B';
   if(c.type==='mains')return index===0?'火线 L':'零线 N';
+  if(c.type==='energyMeter')return ['火线进线 L IN','火线出线 L OUT','零线进线 N IN','零线出线 N OUT'][index];
+  if(c.type==='socket')return ['火线 L','零线 N','保护地线 PE'][index];
+  if(c.type==='ground')return '保护接地 PE';
+  if(c.type==='householdKettle')return ['火线 L','零线 N','外壳保护端 PE'][index];
   return c.type==='spdt'?(index===0?'公共端 C':`支路 ${index} 接线端`):c.type==='rheostat'?(index===1?'上端滑片 P':index===0?'左下固定端 A':'右下固定端 B'):c.type==='led'?(index===0?'阳极 +':'阴极 −'):`接线端 ${index}`;
 }

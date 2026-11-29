@@ -16,9 +16,12 @@ export const definitions = {
   inductor: { name:'线圈',english:'Inductor',prefix:'Co',idPrefix:'q',value:100,unit:'mH',min:1,max:2200,step:1,note:'交流中模拟感抗与相位滞后 · 稳态直流视为理想短路' },
   fuse: { name:'保险丝',english:'Fuse',prefix:'F',value:1,unit:'A',min:.05,max:10,step:.05,note:'冷态电阻 0.2 Ω · 超过额定电流熔断' },
   mains: { name:'家庭交流电源',english:'Household AC supply',prefix:'PS',idPrefix:'y',value:220,note:'单相 220 V 有效值 · 50 Hz · L 火线和 N 零线' },
-  breaker: { name:'断路器',english:'Circuit breaker',prefix:'QF',idPrefix:'k',value:6,unit:'A',min:1,max:32,step:.5,note:'模拟过流与短路跳闸 · 移除过载后可复位合闸' },
+  breaker: { name:'空气开关',english:'Circuit breaker',prefix:'QF',idPrefix:'k',value:6,unit:'A',min:1,max:32,step:.5,note:'单极断路器 · 模拟过载与短路跳闸 · 排除故障后可复位' },
+  energyMeter: { name:'电能表',english:'Energy meter',prefix:'Wh',idPrefix:'b',value:0,note:'独立的 L 与 N 进出端 · 按实际有功功率累计净电能' },
+  socket: { name:'三孔插座',english:'Three-pin socket',prefix:'XS',idPrefix:'x',value:0,note:'L、N、PE 相互独立 · 从属性中插入或拔出电热水壶的插头' },
+  ground: { name:'保护接地',english:'Protective earth',prefix:'PE',idPrefix:'p',value:0,note:'教学模型的公共参考地 · 与电源侧零线相连' },
   householdLamp: { name:'照明灯',english:'Household lamp',prefix:'EL',idPrefix:'h',value:60,unit:'W',min:5,max:150,step:5,note:'以 220 V 下的额定功率换算固定电阻' },
-  householdKettle: { name:'电热水壶',english:'Electric kettle',prefix:'EK',idPrefix:'j',value:1000,unit:'W',min:200,max:2400,step:50,note:'以 220 V 下的额定功率换算固定电阻' }
+  householdKettle: { name:'电热水壶',english:'Electric kettle',prefix:'EK',idPrefix:'j',value:1000,unit:'W',min:200,max:2400,step:50,note:'以 220 V 下的额定功率换算固定电阻 · 可接三孔插座，观察外壳故障与保护接地' }
 };
 export const DEFAULT_VIEW_MODE = 'physical';
 export const acFrequency = { default: 50, min: .1, max: 100 };
@@ -41,7 +44,20 @@ export function validComponentValue(type,value) {
 export const validInternalResistance = value => Number.isFinite(value) && value >= 0 &&
   (value === 0 || Number.isFinite(1 / value));
 
-export const component = (id, type, x, y, value, angle = 0) => ({ id, type, x, y, value: value ?? definitions[type].value, angle, closed: true, ...(type==='fuse'?{blown:false}:{}), ...(type==='breaker'?{tripped:false}:{}), ...(type==='spdt'?{position:1}:{}),...(isVoltageSource(type)?{internalResistance:0}:{}),...(type==='acSource'?{frequency:acFrequency.default}:{}),...(type==='rheostat'?{slider:.5}:{}),...(type==='capacitor'?{chargeVoltage:0}:{}),...(type==='motor'?{stalled:false}:{}) });
+export const component = (id, type, x, y, value, angle = 0) => ({
+  id,type,x,y,value:value??definitions[type].value,angle,closed:true,
+  ...(type==='fuse'?{blown:false}:{}),
+  ...(type==='breaker'?{tripped:false}:{}),
+  ...(type==='energyMeter'?{energyKWh:0}:{}),
+  ...(type==='socket'?{pluggedKettle:null}:{}),
+  ...(type==='householdKettle'?{caseFault:false}:{}),
+  ...(type==='spdt'?{position:1}:{}),
+  ...(isVoltageSource(type)?{internalResistance:0}:{}),
+  ...(type==='acSource'?{frequency:acFrequency.default}:{}),
+  ...(type==='rheostat'?{slider:.5}:{}),
+  ...(type==='capacitor'?{chargeVoltage:0}:{}),
+  ...(type==='motor'?{stalled:false}:{})
+});
 
 export function normalizeComponentPreset(type, input) {
   const preset = {};

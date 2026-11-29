@@ -1,11 +1,11 @@
-import {solveCircuit,motorBackEmf} from './solver.js?v=2.11.0-beta.2';
-import {isAlternatingSource,sourceFrequency,validAcFrequency} from './models.js?v=2.11.0-beta.2';
+import {solveCircuit,motorBackEmf} from './solver.js?v=2.11.0-beta.3';
+import {isAlternatingSource,sourceFrequency,validAcFrequency} from './models.js?v=2.11.0-beta.3';
 
 const isClosedBreaker = component => component.type==='breaker'&&component.closed&&!component.tripped;
 
 function measurementKey(components,wires,junctions){
   return JSON.stringify([
-    components.map(c=>[c.id,c.type,c.value,c.frequency,c.internalResistance,c.slider,c.closed,c.blown,c.tripped,c.position,c.stalled]),
+    components.map(c=>[c.id,c.type,c.value,c.frequency,c.internalResistance,c.slider,c.closed,c.blown,c.tripped,c.position,c.stalled,c.pluggedKettle,c.caseFault]),
     wires.map(w=>[w.id,w.a,w.b]),
     junctions.map(n=>n.id)
   ]);
@@ -31,6 +31,7 @@ class CycleMeasurements {
       sum.voltage+=(previous.voltage**2+reading.voltage**2)*halfStep;
       sum.current+=(previous.current**2+reading.current**2)*halfStep;
       sum.power+=(previous.power+reading.power)*halfStep;
+      if(reading.caseVoltage!=null)sum.caseVoltage=(sum.caseVoltage??0)+(previous.caseVoltage**2+reading.caseVoltage**2)*halfStep;
     }
     this.previous=readings;
     this.elapsed+=dt;
@@ -38,7 +39,8 @@ class CycleMeasurements {
     this.values=Object.fromEntries(Object.entries(this.sums).map(([id,sum])=>[id,{
       voltage:Math.sqrt(sum.voltage/this.elapsed),
       current:Math.sqrt(sum.current/this.elapsed),
-      power:sum.power/this.elapsed
+      power:sum.power/this.elapsed,
+      ...(sum.caseVoltage!==undefined?{caseVoltage:Math.sqrt(sum.caseVoltage/this.elapsed)}:{})
     }]));
     this.clearWindow();
     return this.values;
@@ -65,7 +67,7 @@ export class CircuitSimulation {
     return {dt,time:this.time,capacitors:Object.fromEntries([...this.capacitors].map(([id,m])=>[id,m.voltage])),motors:Object.fromEntries(this.motors),inductors:Object.fromEntries(this.inductors)};
   }
   syncMeasurements(components,wires,junctions){
-    const enabled=components.some(c=>c.type==='mains'||isClosedBreaker(c))&&components.some(c=>isAlternatingSource(c.type));
+    const enabled=components.some(c=>c.type==='mains'||c.type==='energyMeter'||isClosedBreaker(c))&&components.some(c=>isAlternatingSource(c.type));
     const key=enabled?measurementKey(components,wires,junctions):null;
     if(this.measurements.key!==key)this.measurements.reset(key);
     return enabled;
@@ -82,6 +84,7 @@ export class CircuitSimulation {
     const alternating=frequencies.length>0;
     const fuses=alternating?components.filter(c=>c.type==='fuse'&&!c.blown):[];
     const breakers=components.filter(isClosedBreaker);
+    const energyMeters=components.filter(c=>c.type==='energyMeter');
     let measure=this.syncMeasurements(components,wires,junctions);
     const period=measure?1/Math.min(...frequencies):null;
     const energyStores=components.filter(c=>c.type==='capacitor'||c.type==='motor'||(alternating&&c.type==='inductor'));
@@ -103,6 +106,11 @@ export class CircuitSimulation {
       context.time+=dt;
       result=solveCircuit(components,wires,junctions,context);if(result.status==='invalid')return result;
       this.time=context.time;
+      for(const meter of energyMeters){
+        const power=result.components[meter.id].power;
+        const previous=measure?this.measurements.previous[meter.id].power:power;
+        meter.energyKWh=(meter.energyKWh??0)+(previous+power)/2*dt/3_600_000;
+      }
       if(breakers.length||measure){
         const observed=measure?this.measurements.add(result.components,dt,period):!alternating?result.components:null;
         const overloaded=observed?breakers.filter(c=>c.closed&&Math.abs(observed[c.id].current)>c.value+1e-9):[];
