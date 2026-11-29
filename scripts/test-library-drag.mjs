@@ -20,6 +20,9 @@ try{
     await page.locator('#experimentNameInput').fill(touch?'直接触摸拖动':'直接鼠标拖动');await page.locator('#nameSubmit').click();
     await page.waitForTimeout(400);
     assert.equal(await page.title(),'电路实验室');
+    assert.equal(await page.locator('#board').getAttribute('data-view-mode'),'physical');
+    await page.locator('button[data-view-mode="schematic"]').click();
+    await page.waitForFunction(()=>document.querySelector('#board').dataset.viewMode==='schematic'&&!document.querySelector('#board[aria-busy]'));
     const card=page.locator('[data-add="battery"]'),board=page.locator('#board');
     const count=()=>page.locator('[data-component]').count();
     const center=async locator=>{const r=await locator.boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2};};
@@ -66,7 +69,7 @@ try{
       await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...end,id:1},{x:end.x+40,y:end.y,id:2}]});
       await input('cancel');assert.equal(await count(),2,'A second finger must cancel the library drag');
     }
-    const beforePhysical=await count();await page.locator('[data-view-mode="physical"]').click();
+    const beforePhysical=await count();await page.locator('button[data-view-mode="physical"]').click();
     await page.waitForFunction(()=>document.querySelector('#boardWrap.physical-board')&&!document.querySelector('#board[aria-busy]'));
     await page.waitForTimeout(350);start=await center(card);
     await beginDrag();await input('move',end);assert.equal(await page.locator('.library-drag-preview.can-drop').count(),1);

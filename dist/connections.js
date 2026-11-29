@@ -1,5 +1,6 @@
-import {circuitNets} from './topology.js?v=2.6';
-import {componentTerminal,terminalOffset} from './visuals.js?v=2.6';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.1';
+import {circuitNets} from './topology.js?v=2.11.0-beta.1';
+import {componentTerminal,terminalOffset} from './visuals.js?v=2.11.0-beta.1';
 import {wirePoints} from './wiring.js?v=2.6';
 import {terminalIndices} from './terminals.js?v=2.6';
 
@@ -35,8 +36,8 @@ export function directPhysicalConnections(state,{preferSupply=false,preferLoad=f
     // The split/join belongs to an electrical node. Use a real binding post
     // there: supply posts split outgoing branches, and a shared feeder meter
     // or branch return post collects its loads. Their screen order is irrelevant.
-    const supplies=ports.filter(key=>parts.get(key.split(':')[0])?.type==='battery'),meters=ports.filter(key=>parts.get(key.split(':')[0])?.type==='ammeter');
-    const loads=ports.filter(key=>!['battery','ammeter','voltmeter'].includes(parts.get(key.split(':')[0])?.type));
+    const supplies=ports.filter(key=>isVoltageSource(parts.get(key.split(':')[0])?.type)),meters=ports.filter(key=>parts.get(key.split(':')[0])?.type==='ammeter');
+    const loads=ports.filter(key=>!supplies.includes(key)&&!meters.includes(key));
     const preferred=preferSupply&&supplies.length?supplies:!meters.length&&loads.length?loads:preferLoad&&supplies.length&&ports.length>3&&loads.length?loads:supplies.length&&ports.length<=3?supplies:meters.length?meters:supplies.length?supplies:ports;
     const cost=key=>ports.reduce((sum,other)=>sum+Math.hypot(point(key).x-point(other).x,point(key).y-point(other).y),0);
     const hub=[...preferred].sort((a,b)=>cost(a)-cost(b)||ordered(a,b))[0];

@@ -56,5 +56,31 @@ try{
     await select('r1');await page.keyboard.press('Delete');assert.equal(await page.locator('[data-component="r1"]').count(),0);assert.equal(await page.locator('[data-wire="w1"]').count(),0);
     await page.locator('#undoButton').click();assert.equal(await page.locator('[data-wire="w1"]').count(),1);
   }
+  if(!process.argv.includes('--baseline')){
+    const circuit=createPreset('free');
+    circuit.components=[component('u1','acSource',200,350),component('r1','resistor',460,150,10),component('a1','ammeter',460,350)];
+    circuit.wires=[['u1:0','r1:0'],['r1:1','a1:0'],['a1:1','u1:1']].map(([a,b],i)=>({id:`w${i+1}`,a,b}));
+    await load(circuit,'交流换向');await select('u1');
+    assert.equal(await page.locator('#sourceFrequency').inputValue(),'50');
+    await page.locator('#sourceFrequency').fill('1');await page.locator('#sourceFrequency').press('Tab');
+    await page.waitForFunction(()=>{const data=JSON.parse(localStorage.getItem('circuit-lab-experiments-v2'));return data.experiments.find(e=>e.id===data.activeId).state.components.find(c=>c.id==='u1')?.frequency===1;});
+    for(const mode of ['physical','schematic']){
+      if(mode==='schematic'){
+        await page.locator('button[data-view-mode="schematic"]').click();
+        await page.waitForFunction(()=>document.getElementById('board').dataset.viewMode==='schematic'&&!document.querySelector('#board[aria-busy]'));
+      }
+      await select('a1');
+      assert.match(await page.locator('#meterReadingKind').textContent(),/交流瞬时读数/);
+      for(const sign of [1,-1]){
+        await page.waitForFunction(sign=>{
+          const value=parseFloat(document.getElementById('selectedCurrent')?.textContent);
+          const flow=document.querySelector('[data-wire] .wire-flow');
+          return sign*value>.2&&flow&&flow.classList.contains('reverse')===(sign<0);
+        },sign);
+        assert.doesNotMatch(await page.locator('#meterWarning').textContent(),/反接/);
+      }
+      results.push({label:`${mode}: alternating current and signed meter readings`});
+    }
+  }
   assert.deepEqual(errors,[]);await mkdir('artifacts/current-flow',{recursive:true});await writeFile('artifacts/current-flow/report.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results));
 }finally{await browser.close();server.kill();}

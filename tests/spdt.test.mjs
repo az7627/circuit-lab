@@ -29,9 +29,9 @@ test('two SPDT switches support a two-way lighting circuit for all four position
 });
 
 test('selector and two-way lighting convert without crossed leads or changed switch states',()=>{
-  const single=createPreset('free');single.components=parts();single.wires=structuredClone(wires);
+  const single={...createPreset('free'),viewMode:'schematic'};single.components=parts();single.wires=structuredClone(wires);
   const scenes=[single];
-  for(const crossed of [false,true]){const state=createPreset('free');state.components=[component('e1','battery',0,0,6),component('d1','spdt',100,0),component('d2','spdt',200,0),component('l1','lamp',300,0,10)];state.wires=[['e1:0','d1:0'],['d1:1',`d2:${crossed?2:1}`],['d1:2',`d2:${crossed?1:2}`],['d2:0','l1:0'],['l1:1','e1:1']].map(([a,b],i)=>({id:`w${i+1}`,a,b}));scenes.push(state);}
+  for(const crossed of [false,true]){const state={...createPreset('free'),viewMode:'schematic'};state.components=[component('e1','battery',0,0,6),component('d1','spdt',100,0),component('d2','spdt',200,0),component('l1','lamp',300,0,10)];state.wires=[['e1:0','d1:0'],['d1:1',`d2:${crossed?2:1}`],['d1:2',`d2:${crossed?1:2}`],['d2:0','l1:0'],['l1:1','e1:1']].map(([a,b],i)=>({id:`w${i+1}`,a,b}));scenes.push(state);}
   for(const state of scenes){const signature=electricalSignature(state);convertView(state,'physical');assert.equal(electricalSignature(state),signature);assert.equal(countWireCrossings(state,'physical',{sharedRadius:8}),0);
     for(const w of state.wires)assert.ok(routeIsClear(wirePoints(w,k=>pointIn(state,k),'physical'),state,w),w.id);
     const selectors=state.components.filter(c=>c.type==='spdt');for(const first of [1,2])for(const second of [1,2]){selectors[0].position=first;if(selectors[1])selectors[1].position=second;const before=solveCircuit(state.components,state.wires,state.junctions).current;convertView(state,'schematic');convertView(state,'physical');close(solveCircuit(state.components,state.wires,state.junctions).current,before);assert.equal(selectors[0].position,first);}

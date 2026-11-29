@@ -1,5 +1,6 @@
+import {isVoltageSource} from './models.js?v=2.11.0-beta.1';
 import {terminalIndices} from './terminals.js?v=2.6';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.6';
+import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0-beta.1';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -79,7 +80,7 @@ function measure(tree) {
 
 function angleFor(c,port) {
   // Every leaf is drawn from its first node on the left to its second on the right.
-  if(c.type==='battery'||meter(c))return port===1?0:180;
+  if(isVoltageSource(c.type)||meter(c))return port===1?0:180;
   return port===0?0:180;
 }
 function place(tree,x,y,width,anchors) {
@@ -142,8 +143,8 @@ export function analyzeCircuit(state) {
   const connectivity=[...edges,...state.components.filter(c=>['spdt','rheostat'].includes(c.type)).map(c=>({a:nets.find(`${c.id}:0`),b:nets.find(`${c.id}:2`)}))];
   const pending=new Set(edges),clusters=[];
   while(pending.size){
-    const first=[...pending].find(e=>e.component.type==='battery')??[...pending][0],connected=distances(connectivity,first.a),cluster=[...pending].filter(e=>connected.has(e.a)||connected.has(e.b));cluster.forEach(e=>pending.delete(e));
-    const source=cluster.find(e=>e.component.type==='battery'&&e.a!==e.b),branches=cluster.filter(e=>e!==source),start=source?.b??first.a,end=source?.a??[...distances(branches,start)].sort((a,b)=>b[1]-a[1]||ordered(a[0],b[0]))[0]?.[0]??first.b;
+    const first=[...pending].find(e=>isVoltageSource(e.component.type))??[...pending][0],connected=distances(connectivity,first.a),cluster=[...pending].filter(e=>connected.has(e.a)||connected.has(e.b));cluster.forEach(e=>pending.delete(e));
+    const source=cluster.find(e=>isVoltageSource(e.component.type)&&e.a!==e.b),branches=cluster.filter(e=>e!==source),start=source?.b??first.a,end=source?.a??[...distances(branches,start)].sort((a,b)=>b[1]-a[1]||ordered(a[0],b[0]))[0]?.[0]??first.b;
     const reducible=branches.length&&cluster.every(e=>!e.multiport&&e.component.type!=='spdt')&&branches.every(e=>e.a!==e.b),simple=reducible?reduceBranches(branches,start,end):null,bridge=reducible&&!simple?bridgeTree(branches,start,end):null,tree=simple??bridge?.tree;
     const loadTree=loadStructure(tree),kinds=new Set(),visit=t=>{if(!t)return;kinds.add(t.kind);t.children?.forEach(visit);};visit(loadTree);
     // For the textbook classification, ammeters are wires and voltmeters are

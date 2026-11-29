@@ -1,16 +1,18 @@
 /**
- * DC / backward-Euler transient solver. Currents run from terminal 0 to 1.
+ * DC and time-domain AC solver. Currents run from terminal 0 to 1.
  * Wires and closed switches are exact zero-resistance connections; voltmeters
  * have infinite resistance. A voltage supernode formulation avoids the
  * singular matrices caused by open circuits and floating components.
  */
 import {terminalIndices,contactIndex} from './terminals.js?v=2.6';
-import {validComponentValue,validInternalResistance} from './models.js?v=2.10.0-beta.5';
-const TYPES = new Set(['battery','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led']);
+import {acFrequency,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.1';
+const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led']);
 const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater']);
 const resistanceOf = (component) => component.type === 'fuse' ? 0.2 : component.value;
 const VOLTAGE_EPSILON = 1e-9;
 const SHORT_SOURCE_RESISTANCE = .5;
+const sourceStrength = source => isVoltageSource(source.type) ? source.value : 0;
+const frequencyOf = source => source.type === 'acSource' ? source.frequency ?? acFrequency.default : 0;
 export function motorBackEmf(voltage,resistance){return Math.sign(voltage)*Math.max(0,40/resistance*Math.abs(voltage)-.35)/(40/resistance+.72);}
 
 class UnionFind {
@@ -31,16 +33,16 @@ const clean = (value) => Math.abs(value) < 1e-12 ? 0 : value;
 const cleanCurrent = value => Math.abs(value)<1e-9?0:clean(value);
 const zeroReading = () => ({ voltage: 0, current: 0, power: 0 });
 
-function batteryPacks(branches,sources,group,voltage,passiveOutflow,readings,zeroUnion){
+function sourcePacks(branches,sources,group,voltage,passiveOutflow,readings,zeroUnion){
   const packs=new Map();
   const node=n=>zeroUnion.find(n),outflow=new Map();
   passiveOutflow.forEach((current,n)=>outflow.set(node(n),(outflow.get(node(n))??0)+current));
-  for(const battery of branches.filter(b=>b.type==='battery')){
+  for(const battery of branches.filter(b=>isVoltageSource(b.type))){
     const id=group[battery.a];if(!packs.has(id))packs.set(id,{batteries:[],vertices:new Set(),ports:new Set(),degree:new Map()});
     packs.get(id).batteries.push(battery);
   }
   for(const source of sources){const pack=packs.get(group[source.a]);if(!pack)continue;const a=node(source.a),b=node(source.b);for(const n of [a,b]){pack.vertices.add(n);if(a!==b)pack.degree.set(n,(pack.degree.get(n)??0)+1);}}
-  for(const branch of branches){if(['battery','ammeter','inductor','spdt'].includes(branch.type)||(branch.type==='switch'&&branch.closed))continue;for(const n of [branch.a,branch.b])packs.get(group[n])?.ports.add(node(n));}
+  for(const branch of branches){if(isVoltageSource(branch.type)||['ammeter','inductor','spdt'].includes(branch.type)||(branch.type==='switch'&&branch.closed))continue;for(const n of [branch.a,branch.b])packs.get(group[n])?.ports.add(node(n));}
   return [...packs.values()].map(pack=>{
     if(pack.ports.size<2)for(const [n,degree] of pack.degree)if(degree===1)pack.ports.add(n);
     if(pack.ports.size<2){const first=[...pack.ports][0]??node(pack.batteries[0].a);pack.ports.add(first);const furthest=[...pack.vertices].reduce((a,b)=>Math.abs(voltage[a]-voltage[first])>=Math.abs(voltage[b]-voltage[first])?a:b,first);pack.ports.add(furthest);}
@@ -140,6 +142,37 @@ function solveGraph(vertexCount, edges, injection) {
   return { potential, connected };
 }
 
+function sourceLoop(from,to,source,parent){
+  const ancestors=new Set([from]);
+  for(let edge=parent[from];edge;edge=parent[edge.from])ancestors.add(edge.from);
+  const loop=[{source,sign:source.a===from?1:-1}];
+  let common=to;
+  while(!ancestors.has(common)){
+    const edge=parent[common];
+    loop.push({source:edge.source,sign:edge.source.a===common?1:-1});
+    common=edge.from;
+  }
+  for(let end=from;end!==common;end=parent[end].from){
+    const edge=parent[end];
+    loop.push({source:edge.source,sign:edge.source.b===end?1:-1});
+  }
+  return loop;
+}
+
+function waveformsConflict(loop){
+  // Compare coefficients separately at each frequency, including the DC term.
+  // Opposing constraints still conflict when their instantaneous EMFs are zero.
+  const terms=new Map();
+  for(const {source,sign} of loop){
+    const frequency=frequencyOf(source),value=sourceStrength(source);
+    const term=terms.get(frequency)??{sum:0,scale:1};
+    term.sum+=sign*value;
+    term.scale=Math.max(term.scale,Math.abs(value));
+    terms.set(frequency,term);
+  }
+  return [...terms.values()].some(({sum,scale})=>Math.abs(sum)>VOLTAGE_EPSILON*scale);
+}
+
 function idealSourceConstraints(count,sources,zeroUnion){
   const adjacency=Array.from({length:count},()=>[]);
   for(const source of sources){
@@ -147,7 +180,7 @@ function idealSourceConstraints(count,sources,zeroUnion){
     adjacency[source.b].push({node:source.a,difference:source.emf,source});
   }
   const group=new Array(count).fill(-1),offset=new Array(count).fill(0),parent=new Array(count);
-  const shorted=new Set();
+  const shorted=new Set(),containsAc=sources.some(source=>source.type==='acSource');
   let groupCount=0;
   for(let start=0;start<count;start++){
     if(group[start]!==-1)continue;
@@ -162,21 +195,22 @@ function idealSourceConstraints(count,sources,zeroUnion){
           offset[node]=expected;
           parent[node]={from,source};
           queue.push(node);
-        }else if(Math.abs(offset[node]-expected)>VOLTAGE_EPSILON*Math.max(1,Math.abs(offset[node]),Math.abs(expected))){
-          // Remove the shared path to the root to isolate this loop.
-          const ancestors=new Set([from]);
-          for(let edge=parent[from];edge;edge=parent[edge.from])ancestors.add(edge.from);
-          const loop=[source];
-          let common=node;
-          while(!ancestors.has(common)){loop.push(parent[common].source);common=parent[common].from;}
-          for(let end=from;end!==common;end=parent[end].from)loop.push(parent[end].source);
-          const batteries=loop.filter(edge=>edge.emf!==0);
-          const positive=edge=>zeroUnion.find(edge.emf>0?edge.a:edge.b);
-          const negative=edge=>zeroUnion.find(edge.emf>0?edge.b:edge.a);
-          if(batteries.length===2&&positive(batteries[0])===positive(batteries[1])&&negative(batteries[0])===negative(batteries[1])){
-            return {error:'理想电源的电压互相冲突，请检查电池方向与连接。'};
+        }else if(parent[from]?.source!==source&&parent[node]?.source!==source){
+          const instantaneousConflict=Math.abs(offset[node]-expected)>VOLTAGE_EPSILON*Math.max(1,Math.abs(offset[node]),Math.abs(expected));
+          if(!instantaneousConflict&&!containsAc)continue;
+          const loop=sourceLoop(from,node,source,parent);
+          const supplies=loop.map(edge=>edge.source).filter(sourceStrength);
+          const alternating=supplies.some(supply=>supply.type==='acSource');
+          if(!(alternating?waveformsConflict(loop):instantaneousConflict))continue;
+          const positive=edge=>zeroUnion.find(edge.value>0?edge.a:edge.b);
+          const negative=edge=>zeroUnion.find(edge.value>0?edge.b:edge.a);
+          if(supplies.length===2){
+            const [a,b]=supplies;
+            const parallel=positive(a)===positive(b)&&negative(a)===negative(b);
+            const reversed=positive(a)===negative(b)&&negative(a)===positive(b);
+            if(parallel||(alternating&&reversed))return {error:'理想电源的电压互相冲突，请检查电源参数与连接。'};
           }
-          for(const battery of batteries)shorted.add(battery.id);
+          for(const supply of supplies)shorted.add(supply.id);
         }
       }
     }
@@ -195,9 +229,10 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     if (!component || typeof component.id !== 'string' || !component.id ||
       ids.has(component.id) || !TYPES.has(component.type)) return invalid();
     if(component.type==='spdt'&&![1,2].includes(component.position))return invalid('请选择双掷开关的支路 1 或 2。');
-    if(component.type==='battery'&&component.internalResistance!==undefined&&!validInternalResistance(component.internalResistance))return invalid('电源内阻必须是非负有限数值。');
+    if(isVoltageSource(component.type)&&component.internalResistance!==undefined&&!validInternalResistance(component.internalResistance))return invalid('电源内阻必须是非负有限数值。');
+    if(component.type==='acSource'&&!validAcFrequency(frequencyOf(component)))return invalid('交流频率须在 0.1–100 Hz 之间。');
     if(component.type==='rheostat'&&component.slider!==undefined&&(!Number.isFinite(component.slider)||component.slider<0||component.slider>1))return invalid('滑片位置须在 0%–100% 之间。');
-    if ((component.type === 'battery' || RESISTIVE_TYPES.has(component.type) || ['capacitor','inductor','fuse','led'].includes(component.type)) &&
+    if ((isVoltageSource(component.type) || RESISTIVE_TYPES.has(component.type) || ['capacitor','inductor','fuse','led'].includes(component.type)) &&
       !validComponentValue(component.type==='buzzer'?'bell':component.type,component.value)) return invalid();
     ids.add(component.id);
     for(const index of terminalIndices(component.type))terminals.set(`${component.id}:${index}`,terminals.size);
@@ -217,13 +252,17 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     union.join(a, b);
     wireEdges.push({ a, b, weight: 1, wireId: wire.id });
   }
+  const containsAc=components.some(c=>c.type==='acSource');
+  const dynamicInductors=containsAc&&transient?.dt>0;
+  const time=transient?.time??0;
+  if(containsAc&&!Number.isFinite(time))return invalid('交流仿真时间必须是有限数值。');
   for (const component of components) {
     if(component.type==='ammeter'||component.type==='voltmeter'){
       const low=wires.some(w=>w.a===`${component.id}:2`||w.b===`${component.id}:2`),high=wires.some(w=>w.a===`${component.id}:0`||w.b===`${component.id}:0`);
       if(low&&high)return invalid('同一电表的两个正接线柱不能同时接线，请选择一个量程。');
       const a=terminals.get(`${component.id}:0`),b=terminals.get(`${component.id}:2`);union.join(a,b);wireEdges.push({a,b,weight:1});
     }
-    if ((component.type === 'switch' && component.closed) || component.type === 'spdt' || component.type === 'inductor') {
+    if ((component.type === 'switch' && component.closed) || component.type === 'spdt' || (component.type === 'inductor'&&!dynamicInductors)) {
       const a = terminals.get(`${component.id}:0`), b = terminals.get(`${component.id}:${contactIndex(component)}`);
       union.join(a, b);
       wireEdges.push({ a, b, weight: 1, id: component.id });
@@ -245,19 +284,22 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     const make=(id,one,two,value=component.value)=>({...component,id,value,terminalA:`${component.id}:${one}`,terminalB:`${component.id}:${two}`,a:terminalNodes[terminals.get(`${component.id}:${one}`)],b:terminalNodes[terminals.get(`${component.id}:${two}`)]});
     return component.type==='rheostat'?[make(component.id,0,1,component.value*(component.slider??1)),make(`${component.id}~right`,1,2,component.value*(1-(component.slider??1)))]:[make(component.id,0,contactIndex(component))];
   });
-  let sources = branches.filter((branch) => (branch.type === 'battery'&&!(branch.internalResistance>0)) || branch.type === 'ammeter')
-    .map((branch) => ({ ...branch, emf: branch.type === 'battery' ? branch.value : 0, weight: 1 }));
+  const sourceEmf=branch=>branch.type==='acSource'
+    ? branch.value*Math.SQRT2*Math.sin(2*Math.PI*((frequencyOf(branch)*time)%1))
+    : sourceStrength(branch);
+  let sources = branches.filter(branch => (isVoltageSource(branch.type)&&!(branch.internalResistance>0)) || branch.type === 'ammeter')
+    .map(branch => ({ ...branch, emf: sourceEmf(branch), weight: 1 }));
   const zeroUnion = new UnionFind(count);
-  for (const source of sources) if (source.emf === 0) zeroUnion.join(source.a, source.b);
+  for (const source of sources) if (sourceStrength(source) === 0) zeroUnion.join(source.a, source.b);
   const directlyShorted=source=>zeroUnion.find(source.a)===zeroUnion.find(source.b);
-  const shorted=new Set(sources.filter(source=>source.emf!==0&&directlyShorted(source)).map(source=>source.id));
+  const shorted=new Set(sources.filter(source=>sourceStrength(source)!==0&&directlyShorted(source)).map(source=>source.id));
   sources=sources.filter(source=>!shorted.has(source.id));
   let constraints=idealSourceConstraints(count,sources,zeroUnion);
   if(constraints.error)return invalid(constraints.error);
   for(const id of constraints.shorted)shorted.add(id);
   if(shorted.size){
     // An ideal voltage source has no finite short-circuit current. Use the
-    // battery model's series resistance for just the batteries in that loop.
+    // fallback series resistance for just the supplies in that loop.
     for(const branch of branches)if(shorted.has(branch.id))branch.internalResistance=SHORT_SOURCE_RESISTANCE;
     sources=sources.filter(source=>!shorted.has(source.id));
     constraints=idealSourceConstraints(count,sources,zeroUnion);
@@ -266,7 +308,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
   const {group,offset,groupCount}=constraints;
 
   try {
-    const loads = branches.filter(branch=>(RESISTIVE_TYPES.has(branch.type)&&branch.value>0)||(branch.type==='fuse'&&!branch.blown)||branch.type==='led'||(branch.type==='battery'&&branch.internalResistance>0)||(branch.type==='capacitor'&&transient?.dt>0));
+    const loads = branches.filter(branch=>(RESISTIVE_TYPES.has(branch.type)&&branch.value>0)||(branch.type==='fuse'&&!branch.blown)||branch.type==='led'||(isVoltageSource(branch.type)&&branch.internalResistance>0)||(branch.type==='capacitor'&&transient?.dt>0)||(branch.type==='inductor'&&dynamicInductors));
     const models=new Map(),guess=new Map(loads.map(load=>[load.id,0]));
     const nonlinear=loads.some(load=>load.type==='led'||(load.type==='motor'&&!transient));
     let voltage=offset.slice();
@@ -274,9 +316,10 @@ export function solveCircuit(components, wires, junctions = [], transient = null
       const conductanceEdges=[],injection=new Array(groupCount).fill(0);
       for(const load of loads){
         let resistance=resistanceOf(load),emf=0;
-        if(load.type==='battery'){resistance=load.internalResistance;emf=load.value;}
+        if(isVoltageSource(load.type)){resistance=load.internalResistance;emf=sourceEmf(load);}
         if(load.type==='motor')emf=load.stalled?0:transient?(transient.motors?.[load.id]??0):motorBackEmf(guess.get(load.id),load.value);
         if(load.type==='capacitor'){resistance=transient.dt/(load.value*1e-6)+.05;emf=transient.capacitors?.[load.id]??load.chargeVoltage??0;}
+        if(load.type==='inductor'){resistance=load.value*.001/transient.dt;emf=-resistance*(transient.inductors?.[load.id]??0);}
         if(load.type==='led'){const on=guess.get(load.id)>load.value;resistance=on?10:1e12;emf=on?load.value:0;}
         const weight=1/resistance,bias=-emf*weight,a=group[load.a],b=group[load.b];models.set(load.id,{weight,bias,emf,resistance});conductanceEdges.push({a,b,weight});
         const current=weight*(offset[load.a]-offset[load.b])+bias;injection[a]-=current;injection[b]+=current;
@@ -292,7 +335,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
       currents.set(load.id, current);
       passiveOutflow[load.a] += current;
       passiveOutflow[load.b] -= current;
-      if(load.type!=='battery'){externalOutflow[load.a]+=current;externalOutflow[load.b]-=current;}
+      if(!isVoltageSource(load.type)){externalOutflow[load.a]+=current;externalOutflow[load.b]-=current;}
     }
     // Compatible ideal-source loops can have non-unique branch currents.
     // The least-norm KCL solution gives deterministic, symmetric sharing.
@@ -312,12 +355,13 @@ export function solveCircuit(components, wires, junctions = [], transient = null
 
     const electrical = new UnionFind(count);
     for (const branch of [...loads, ...sources]) electrical.join(branch.a, branch.b);
-    // Ground each independent circuit at its first battery's negative terminal.
+    // Ground each independent circuit at its first supply's reference terminal.
     const reference = new Map();
+    const acIslands = new Set();
     for (const branch of branches) {
-      if (branch.type === 'battery' && !reference.has(electrical.find(branch.a))) {
-        reference.set(electrical.find(branch.a), voltage[branch.b]);
-      }
+      const island=electrical.find(branch.a);
+      if(isVoltageSource(branch.type)&&!reference.has(island))reference.set(island,voltage[branch.b]);
+      if(branch.type==='acSource')acIslands.add(island);
     }
     for (let i = 0; i < count; i++) voltage[i] -= reference.get(electrical.find(i)) || 0;
 
@@ -331,9 +375,10 @@ export function solveCircuit(components, wires, junctions = [], transient = null
       const power = drop * current;
       if (![drop, current, power].every(Number.isFinite)) throw new Error('Non-finite result');
       readings[branch.id] = { voltage: clean(drop), current: clean(current), power: clean(power) };
-      if(branch.type==='battery')readings[branch.id].internalPower=current*current*(branch.internalResistance??0);
+      if(isVoltageSource(branch.type))readings[branch.id].internalPower=current*current*(branch.internalResistance??0);
+      if(sameIsland&&acIslands.has(electrical.find(branch.a)))readings[branch.id].alternating=true;
       if(branch.type==='motor'){readings[branch.id].backEmf=models.get(branch.id)?.emf??0;readings[branch.id].heatPower=current*current*branch.value;readings[branch.id].mechanicalPower=power-readings[branch.id].heatPower;}
-      if (branch.type === 'battery' && power < -1e-12) {
+      if (isVoltageSource(branch.type) && power < -1e-12) {
         outputCurrent += Math.abs(current);
         outputPower -= power;
       }
@@ -342,11 +387,11 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     for(const c of components.filter(c=>c.type==='rheostat')){
       const left=readings[c.id],right=readings[`${c.id}~right`],connected=index=>wires.some(w=>w.a===`${c.id}:${index}`||w.b===`${c.id}:${index}`);
       const useRight=!connected(0)&&connected(2),bothFixed=!connected(1)&&connected(0)&&connected(2);
-      readings[c.id]={voltage:clean(bothFixed?left.voltage+right.voltage:useRight?-right.voltage:left.voltage),current:clean(useRight?-right.current:left.current),power:clean(left.power+right.power),leftResistance:c.value*(c.slider??1),rightResistance:c.value*(1-(c.slider??1))};delete readings[`${c.id}~right`];
+      readings[c.id]={voltage:clean(bothFixed?left.voltage+right.voltage:useRight?-right.voltage:left.voltage),current:clean(useRight?-right.current:left.current),power:clean(left.power+right.power),leftResistance:c.value*(c.slider??1),rightResistance:c.value*(1-(c.slider??1)),...(left.alternating||right.alternating?{alternating:true}:{})};delete readings[`${c.id}~right`];
     }
-    const directShorts=branches.filter(b=>b.type==='battery'&&b.internalResistance>0&&b.value!==0&&directlyShorted(b));
+    const directShorts=branches.filter(b=>sourceStrength(b)!==0&&b.internalResistance>0&&directlyShorted(b));
     const short=shorted.size>0||directShorts.length>0;
-    const powered = short||outputPower > 1e-12||loads.some(load=>['capacitor','motor'].includes(load.type)&&cleanCurrent(currents.get(load.id)??0)*(models.get(load.id)?.emf??0)<-1e-12);
+    const powered = short||outputPower > 1e-12||loads.some(load=>['capacitor','inductor','motor'].includes(load.type)&&cleanCurrent(currents.get(load.id)??0)*(models.get(load.id)?.emf??0)<-1e-12);
     const wireReadings = Object.create(null);
     for (const edge of wireEdges) {
       if (edge.wireId) {
@@ -355,21 +400,20 @@ export function solveCircuit(components, wires, junctions = [], transient = null
         wireReadings[edge.wireId] = current;
       }
     }
-    const batteries = branches.filter((branch) => branch.type === 'battery');
-    const packUnion=new UnionFind(count),allSources=[...sources,...loads.filter(b=>b.type==='battery')];for(const source of allSources)packUnion.join(source.a,source.b);
+    const packUnion=new UnionFind(count),allSources=[...sources,...loads.filter(b=>isVoltageSource(b.type))];for(const source of allSources)packUnion.join(source.a,source.b);
     const packGroup=Array.from({length:count},(_,i)=>packUnion.find(i));
-    const packs=batteryPacks(branches,allSources,packGroup,voltage,externalOutflow,readings,zeroUnion);
+    const packs=sourcePacks(branches,allSources,packGroup,voltage,externalOutflow,readings,zeroUnion);
     const sourceVoltage=packs.length===1?packs[0].voltage:null;
     const sourceMode=!packs.length?'none':packs.length>1?'multiple':sourceVoltage===null?'tapped':'pack';
     const shortCurrent=directShorts.reduce((sum,b)=>sum+Math.abs(currents.get(b.id)??0),0);
     const loopCurrent=Math.max(0,...[...shorted].map(id=>Math.abs(currents.get(id)??0)));
     const reportedCurrent=cleanCurrent(Math.max(shortCurrent,loopCurrent,packs.reduce((sum,pack)=>sum+pack.current,0)));
-    const resistance=short?0:powered&&sourceVoltage!==null&&reportedCurrent>0?sourceVoltage/reportedCurrent:null;
+    const resistance=short?0:!containsAc&&powered&&sourceVoltage!==null&&reportedCurrent>0?sourceVoltage/reportedCurrent:null;
     const nodes = Object.create(null);
     for (const [terminal, i] of terminals) nodes[terminal] = clean(voltage[terminalNodes[i]]);
     return { status: short?'short':powered ? 'ok' : 'open',
       message: powered ? '电路已接通，电压与电流已实时计算。' :
-        batteries.length ? '电路未形成有电流的闭合回路，请连接导线并闭合开关。' : '请加入电源并连接闭合回路。',
+        packs.length ? '电路未形成有电流的闭合回路，请连接导线并闭合开关。' : '请加入电源并连接闭合回路。',
       components: readings, current: reportedCurrent, sourceVoltage, sourceMode,
       resistance: resistance === null ? null : clean(resistance), powered, nodes, wires: wireReadings };
   } catch {

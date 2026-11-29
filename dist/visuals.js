@@ -1,7 +1,8 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
+import {isVoltageSource} from './models.js?v=2.11.0-beta.1';
 import {terminalIndices} from './terminals.js?v=2.6';
 export function terminalOffset(type,index,mode='schematic') {
-  if(type==='battery')return {x:index===0?54:-54,y:0};
+  if(isVoltageSource(type))return {x:index===0?54:-54,y:0};
   if(type==='ammeter'||type==='voltmeter')return mode==='physical'?{x:index===1?-32:index===2?0:32,y:34}:{x:index===1?-54:54,y:0};
   if(type==='spdt')return index===0?{x:-54,y:0}:{x:54,y:index===1?-24:24};
   if(type==='rheostat') return index===1?{x:0,y:-54}:{x:index===0?-54:54,y:18};
@@ -23,7 +24,7 @@ export function labelOffset(c) {
 /** Pointer target follows the symbol, with a small margin and no name/value labels. */
 export function componentHitBounds(c) {
   const extents={
-    battery:[-54,-24,54,24],resistor:[-54,-13,54,13],
+    battery:[-54,-24,54,24],acSource:[-54,-26,54,26],resistor:[-54,-13,54,13],
     switch:[-54,c.closed?-3:-27,54,3],spdt:[-54,-27,54,27],
     rheostat:[-54,-54,54,18],bell:[-25,-25,25,54],led:[-54,-32,54,16],
     heater:[-54,-35,54,15],capacitor:[-54,-23,54,23],

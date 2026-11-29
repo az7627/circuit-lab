@@ -1,5 +1,6 @@
 export const definitions = {
   battery: { name: '电源', english: 'DC power', prefix: 'E', note:'电动势与内阻可调 · 支持串联或并联', value: 6, unit: 'V', min: 0, max: 24, step: .5 },
+  acSource: { name: '交流电源', english: 'AC power', prefix: 'AC', idPrefix: 'u', note: '正弦波 · 电压按有效值设定 · 慢放可观察电流换向', value: 6, unit: 'V', min: 0, max: 24, step: .5 },
   lamp: { name: '小灯泡', english: 'Light bulb', prefix: 'L', value: 10, unit: 'Ω', min: .5, max: 100, step: .5 },
   resistor: { name: '电阻', english: 'Resistor', prefix: 'R', value: 10, unit: 'Ω', min: .5, max: 220, step: .5 },
   switch: { name: '开关', english: 'Switch', prefix: 'S', value: 0 },
@@ -12,21 +13,27 @@ export const definitions = {
   heater: { name:'电热丝',english:'Heater',prefix:'H',value:20,unit:'Ω',min:.5,max:200,step:.5,note:'固定电阻模型 · 红热程度随功率变化' },
   capacitor: { name:'电容',english:'Capacitor',prefix:'C',value:1000,unit:'μF',min:10,max:220000,step:10,note:'模拟充电、储能与放电 · 可慢放观察' },
   led: { name:'发光二极管',english:'LED',prefix:'LED',idPrefix:'g',value:2.4,unit:'V',min:1.2,max:4.5,step:.1,note:'正向导通、反向截止 · 建议串联限流电阻' },
-  inductor: { name:'线圈',english:'Inductor',prefix:'Co',idPrefix:'q',value:100,unit:'mH',min:1,max:2200,step:1,note:'稳态直流理想短路 · 不模拟暂态' },
+  inductor: { name:'线圈',english:'Inductor',prefix:'Co',idPrefix:'q',value:100,unit:'mH',min:1,max:2200,step:1,note:'交流中模拟感抗与相位滞后 · 稳态直流视为理想短路' },
   fuse: { name:'保险丝',english:'Fuse',prefix:'F',value:1,unit:'A',min:.05,max:10,step:.05,note:'冷态电阻 0.2 Ω · 超过额定电流熔断' }
 };
+export const DEFAULT_VIEW_MODE = 'physical';
+export const acFrequency = { default: 50, min: .1, max: 100 };
+export const isVoltageSource = type => type === 'battery' || type === 'acSource';
+export const validAcFrequency = value => Number.isFinite(value) && value >= acFrequency.min && value <= acFrequency.max;
 export const validComponentValue = (type, value) => Number.isFinite(value) &&
-  (type === 'battery' || !definitions[type]?.unit || (value > 0 && Number.isFinite(1 / value)));
+  (type === 'battery' || (type === 'acSource' ? value >= 0 && Number.isFinite(value * Math.SQRT2) :
+    !definitions[type]?.unit || (value > 0 && Number.isFinite(1 / value))));
 export const validInternalResistance = value => Number.isFinite(value) && value >= 0 &&
   (value === 0 || Number.isFinite(1 / value));
 
-export const component = (id, type, x, y, value, angle = 0) => ({ id, type, x, y, value: value ?? definitions[type].value, angle, closed: true, ...(type==='fuse'?{blown:false}:{}), ...(type==='spdt'?{position:1}:{}),...(type==='battery'?{internalResistance:0}:{}),...(type==='rheostat'?{slider:.5}:{}),...(type==='capacitor'?{chargeVoltage:0}:{}),...(type==='motor'?{stalled:false}:{}) });
+export const component = (id, type, x, y, value, angle = 0) => ({ id, type, x, y, value: value ?? definitions[type].value, angle, closed: true, ...(type==='fuse'?{blown:false}:{}), ...(type==='spdt'?{position:1}:{}),...(isVoltageSource(type)?{internalResistance:0}:{}),...(type==='acSource'?{frequency:acFrequency.default}:{}),...(type==='rheostat'?{slider:.5}:{}),...(type==='capacitor'?{chargeVoltage:0}:{}),...(type==='motor'?{stalled:false}:{}) });
 
 export function normalizeComponentPreset(type, input) {
   const preset = {};
   if (!input || !Object.hasOwn(definitions, type)) return preset;
   if (definitions[type].unit && validComponentValue(type, input.value)) preset.value = input.value;
-  if (type === 'battery' && validInternalResistance(input.internalResistance)) preset.internalResistance = input.internalResistance;
+  if (isVoltageSource(type) && validInternalResistance(input.internalResistance)) preset.internalResistance = input.internalResistance;
+  if (type === 'acSource' && validAcFrequency(input.frequency)) preset.frequency = input.frequency;
   if (type === 'rheostat' && Number.isFinite(input.slider) && input.slider >= 0 && input.slider <= 1) preset.slider = input.slider;
   if (type === 'switch' && typeof input.closed === 'boolean') preset.closed = input.closed;
   if (type === 'spdt' && [1, 2].includes(input.position)) preset.position = input.position;
@@ -53,6 +60,6 @@ export function createPreset(name,records=[]) {
     w('a1:1', 'r1:0', [{ x: 730, y: 135 }, { x: 730, y: 370 }]); w('r1:1', 'e1:1', [{ x: 145, y: 370 }]);
     w('r1:1', 'v1:1', [{ x: 505, y: 370 }, { x: 505, y: 255 }]); w('r1:0', 'v1:0', [{ x: 700, y: 370 }, { x: 700, y: 255 }]);
   }
-  return { preset: name, components, wires, junctions, running: true, showCurrent: true, records, nextId: 20,viewModelVersion:2,viewMode:'schematic',routingVersion:1 };
+  return { preset: name, components, wires, junctions, running: true, showCurrent: true, records, nextId: 20,viewModelVersion:2,viewMode:components.length?'schematic':DEFAULT_VIEW_MODE,routingVersion:1 };
 }
 
