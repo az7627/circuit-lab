@@ -1,12 +1,13 @@
-import {meterRanges,meterScale} from './meters.js?v=2.11.0-beta.1';
-import {feedbackLevel,lampAppearance} from './visuals.js?v=2.11.0-beta.1';
+import {meterRanges,meterScale} from './meters.js?v=2.11.0-beta.2';
+import {feedbackLevel,lampAppearance} from './visuals.js?v=2.11.0-beta.2';
 import {terminalIndices} from './terminals.js?v=2.6';
-import {componentTerminal} from './visuals.js?v=2.11.0-beta.1';
+import {componentTerminal} from './visuals.js?v=2.11.0-beta.2';
 import {bellResponse} from './audio.js?v=2.6';
 import {ledLevel} from './led.js';
+import {definitions,sourceFrequency} from './models.js?v=2.11.0-beta.2';
 
 // Terminal identities stay stable; student meters expose three physical binding posts.
-const extents={battery:[-58,-32,58,32],acSource:[-58,-32,58,32],lamp:[-58,-56,58,29],resistor:[-58,-19,58,19],switch:[-58,-39,58,24],spdt:[-58,-42,58,42],ammeter:[-58,-45,58,49],voltmeter:[-58,-45,58,49],rheostat:[-58,-58,58,31],motor:[-58,-33,58,37],bell:[-37,-36,37,58],heater:[-58,-28,58,28],capacitor:[-58,-29,58,29],led:[-58,-32,58,18],inductor:[-58,-25,58,25],fuse:[-58,-17,58,17]};
+const extents={battery:[-58,-32,58,32],acSource:[-58,-32,58,32],mains:[-58,-32,58,32],lamp:[-58,-56,58,29],householdLamp:[-58,-40,58,28],householdKettle:[-58,-44,58,30],resistor:[-58,-19,58,19],switch:[-58,-39,58,24],breaker:[-58,-29,58,29],spdt:[-58,-42,58,42],ammeter:[-58,-45,58,49],voltmeter:[-58,-45,58,49],rheostat:[-58,-58,58,31],motor:[-58,-33,58,37],bell:[-37,-36,37,58],heater:[-58,-28,58,28],capacitor:[-58,-29,58,29],led:[-58,-32,58,18],inductor:[-58,-25,58,25],fuse:[-58,-17,58,17]};
 
 /** Routing uses actual solids rather than the selection rectangle's empty corners. */
 export function physicalObstacleBoxes(c) {
@@ -22,7 +23,18 @@ export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,ra
   const defs=`<defs><linearGradient id="${id}-metal" x2="0" y2="1"><stop stop-color="#edf2f5"/><stop offset=".45" stop-color="#aab6c0"/><stop offset=".7" stop-color="#e0e7ec"/><stop offset="1" stop-color="#8796a3"/></linearGradient><linearGradient id="${id}-base" x2="0" y2="1"><stop stop-color="#405167"/><stop offset="1" stop-color="#253345"/></linearGradient><linearGradient id="${id}-copper" x2="0" y2="1"><stop stop-color="#e9bb7d"/><stop offset=".5" stop-color="#b97a3b"/><stop offset=".7" stop-color="#e4a96a"/><stop offset="1" stop-color="#98612e"/></linearGradient></defs>`;
   let body='';
   if(c.type==='battery')body=`<g transform="scale(-1 1)"><rect x="-47" y="-31" width="94" height="62" rx="8" fill="${base}" stroke="#1f2d40"/><rect x="-40" y="-24" width="80" height="48" rx="5" fill="#172433"/><rect x="-35" y="-20" width="70" height="40" rx="5" fill="#ddd6c4"/><path d="M-35-15q0-5 5-5H8v40h-38q-5 0-5-5Z" fill="#c77b4e"/><path d="M8-20h21q6 0 6 6v28q0 6-6 6H8Z" fill="#e4dfd0"/><path d="M-33-15H31" stroke="#fff" opacity=".38" stroke-width="4"/><rect x="-40" y="-7" width="5" height="14" rx="1" fill="${metal}"/></g>${lead('M-47 0h-7M47 0h7')}${text(c,-22,5,'−',14)}${text(c,23,5,'+',14,'#fff8ee')}${text(c,0,28,`${c.value??6} V`,7,'#cbd5e1')}`;
-  else if(c.type==='acSource'){
+  else if(c.type==='mains'){
+    body=`${lead('M-54 0h8M46 0h8')}<rect x="-46" y="-30" width="92" height="60" rx="7" fill="${base}" stroke="#243344"/><rect x="-29" y="-18" width="58" height="33" rx="4" fill="#172836" stroke="#64768b"/><path d="M-18 5c6 0 6-8 9-8s5 8 9 8 6 8 9 8 4-8 9-8" fill="none" stroke="#9de1c2" stroke-width="1.5"/>${text(c,0,-6,`${definitions.mains.value} V`,10,'#e7f5fa')}${text(c,0,24,`${sourceFrequency(c)} Hz`,8,'#d6dfe7')}<circle cx="-37" r="6" fill="#a9c4de"/><circle cx="37" r="6" fill="#cc8767"/>${text(c,-37,3,'N',8,'#142532')}${text(c,37,3,'L',8,'#292028')}`;
+  }else if(c.type==='breaker'){
+    const status=c.tripped?'TRIP':c.closed?'I':'O',color=c.tripped?'#e99b59':c.closed?'#81d2ad':'#95a0ae';
+    body=`${lead('M-54 0h17M37 0h17')}<rect x="-38" y="-27" width="76" height="54" rx="5" fill="#d6dce0" stroke="#83919d"/><rect x="-29" y="-21" width="58" height="42" rx="4" fill="#eef1ef" stroke="#b1bcc4"/><circle cx="-33" r="4" fill="${metal}"/><circle cx="33" r="4" fill="${metal}"/><rect x="-13" y="-15" width="26" height="22" rx="4" fill="#233143"/><rect x="-9" y="${c.closed?-13:-6}" width="18" height="10" rx="2" fill="#586979"/><rect x="-12" y="11" width="24" height="8" rx="2" fill="${color}"/>${text(c,0,17,status,7,'#233143')}`;
+  }else if(c.type==='householdLamp'){
+    const brightness=thumbnail?0:feedbackLevel(power,25);
+    body=`${lead('M-54 0h16M38 0h16')}<rect x="-38" y="-18" width="76" height="35" rx="8" fill="${base}" stroke="#1f2d40"/><path d="M-32-4c0-18 14-33 32-33S32-22 32-4v9h-64Z" fill="color-mix(in srgb, #e6eef0, #ffe6a2 ${brightness*100}%)" stroke="#9eaeb7"/><path d="M-22-11q3-17 18-20" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3"/><rect x="-39" y="1" width="78" height="14" rx="4" fill="${metal}"/>${brightness>.01?`<ellipse class="lamp-glow" cy="-15" rx="46" ry="29" fill="#ffd66c" opacity="${brightness*.28}"/>`:''}`;
+  }else if(c.type==='householdKettle'){
+    const heat=thumbnail?0:feedbackLevel(power,400);
+    body=`${lead('M-54 0h21M33 0h21')}<path d="M-25-17q-17-2-24-12l13 28 11 5" fill="${metal}" stroke="#768791"/><path d="M24-29h9c17 0 17 21 3 24h-8" fill="none" stroke="#394858" stroke-width="7"/><path d="M-23-26q-8 20-8 41 0 9 31 9 31 0 31-9 0-21-8-41Z" fill="${metal}" stroke="#768791"/><ellipse cy="-27" rx="24" ry="6" fill="#475767" stroke="#263747"/><rect x="-9" y="-37" width="18" height="7" rx="3" fill="#394858"/><path d="M-17-16q-5 15-5 25" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3"/><rect x="-33" y="16" width="66" height="11" rx="4" fill="#3c4b5c"/><circle cx="17" cy="21" r="2.5" fill="color-mix(in srgb,#75818c,#ff8050 ${heat*100}%)"/>`;
+  }else if(c.type==='acSource'){
     body=`${lead('M-47 0h-7M47 0h7')}<rect x="-47" y="-31" width="94" height="62" rx="8" fill="${base}" stroke="#1f2d40"/><rect x="-30" y="-23" width="60" height="32" rx="4" fill="#152330" stroke="#64788c"/><path d="M-23-7h46m-23-11V4" stroke="#4a6277"/><path d="M-22-7c7 0 7-13 11-13s5 13 11 13 7 13 11 13 4-13 11-13" fill="none" stroke="#94e2bd" stroke-width="2"/><circle cx="-36" cy="0" r="4" fill="#94a5b8"/><circle cx="36" cy="0" r="4" fill="#94a5b8"/>${text(c,0,23,thumbnail?'AC':`${c.frequency} Hz`,9,'#d6dfe7')}`;
   }
   else if(c.type==='lamp'){

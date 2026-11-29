@@ -1,6 +1,6 @@
-import {isVoltageSource} from './models.js?v=2.11.0-beta.1';
-import {circuitNets} from './topology.js?v=2.11.0-beta.1';
-import {componentTerminal,terminalOffset} from './visuals.js?v=2.11.0-beta.1';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.2';
+import {circuitNets} from './topology.js?v=2.11.0-beta.2';
+import {componentTerminal,terminalOffset} from './visuals.js?v=2.11.0-beta.2';
 import {wirePoints} from './wiring.js?v=2.6';
 import {terminalIndices} from './terminals.js?v=2.6';
 

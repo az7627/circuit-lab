@@ -406,3 +406,4 @@ dialog{
 @media(max-width:480px){
   .layout-controls:not(.in-toolbar){top:calc(9px + var(--safe-top));left:calc(8px + var(--safe-left))}
 }
+.guide-tabs{flex-wrap:wrap}

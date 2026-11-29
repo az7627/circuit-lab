@@ -1,11 +1,55 @@
-import {solveCircuit,motorBackEmf} from './solver.js?v=2.11.0-beta.1';
-import {acFrequency,validAcFrequency} from './models.js?v=2.11.0-beta.1';
+import {solveCircuit,motorBackEmf} from './solver.js?v=2.11.0-beta.2';
+import {isAlternatingSource,sourceFrequency,validAcFrequency} from './models.js?v=2.11.0-beta.2';
+
+const isClosedBreaker = component => component.type==='breaker'&&component.closed&&!component.tripped;
+
+function measurementKey(components,wires,junctions){
+  return JSON.stringify([
+    components.map(c=>[c.id,c.type,c.value,c.frequency,c.internalResistance,c.slider,c.closed,c.blown,c.tripped,c.position,c.stalled]),
+    wires.map(w=>[w.id,w.a,w.b]),
+    junctions.map(n=>n.id)
+  ]);
+}
+
+class CycleMeasurements {
+  constructor(){this.reset(null);}
+  reset(key){
+    this.key=key;
+    this.values=null;
+    this.previous=null;
+    this.clearWindow();
+  }
+  clearWindow(){
+    this.elapsed=0;
+    this.sums=Object.create(null);
+  }
+  add(readings,dt,period){
+    const halfStep=dt/2;
+    for(const [id,reading] of Object.entries(readings)){
+      const sum=this.sums[id]??={voltage:0,current:0,power:0};
+      const previous=this.previous[id];
+      sum.voltage+=(previous.voltage**2+reading.voltage**2)*halfStep;
+      sum.current+=(previous.current**2+reading.current**2)*halfStep;
+      sum.power+=(previous.power+reading.power)*halfStep;
+    }
+    this.previous=readings;
+    this.elapsed+=dt;
+    if(this.elapsed+1e-10<period)return null;
+    this.values=Object.fromEntries(Object.entries(this.sums).map(([id,sum])=>[id,{
+      voltage:Math.sqrt(sum.voltage/this.elapsed),
+      current:Math.sqrt(sum.current/this.elapsed),
+      power:sum.power/this.elapsed
+    }]));
+    this.clearWindow();
+    return this.values;
+  }
+}
 
 /** Runtime memory is separate from drawing history. Merely selecting or moving
  * a part never advances time, recharges a capacitor or restarts a motor. */
 export class CircuitSimulation {
-  constructor(){this.capacitors=new Map();this.motors=new Map();this.inductors=new Map();this.time=0;}
-  reset(){this.capacitors.clear();this.motors.clear();this.inductors.clear();this.time=0;}
+  constructor(){this.capacitors=new Map();this.motors=new Map();this.inductors=new Map();this.time=0;this.measurements=new CycleMeasurements();}
+  reset(){this.capacitors.clear();this.motors.clear();this.inductors.clear();this.time=0;this.measurements.reset(null);}
   context(components,dt){
     const ids=new Set(components.map(c=>c.id));
     for(const map of [this.capacitors,this.motors,this.inductors])for(const id of map.keys())if(!ids.has(id))map.delete(id);
@@ -20,26 +64,60 @@ export class CircuitSimulation {
     }
     return {dt,time:this.time,capacitors:Object.fromEntries([...this.capacitors].map(([id,m])=>[id,m.voltage])),motors:Object.fromEntries(this.motors),inductors:Object.fromEntries(this.inductors)};
   }
-  read(components,wires,junctions=[]){return solveCircuit(components,wires,junctions,this.context(components,.00001));}
+  syncMeasurements(components,wires,junctions){
+    const enabled=components.some(c=>c.type==='mains'||isClosedBreaker(c))&&components.some(c=>isAlternatingSource(c.type));
+    const key=enabled?measurementKey(components,wires,junctions):null;
+    if(this.measurements.key!==key)this.measurements.reset(key);
+    return enabled;
+  }
+  read(components,wires,junctions=[]){
+    this.syncMeasurements(components,wires,junctions);
+    const result=solveCircuit(components,wires,junctions,this.context(components,.00001));
+    return this.measurements.values&&result.status!=='invalid'?{...result,measurements:this.measurements.values}:result;
+  }
   advance(components,wires,junctions=[],elapsed=.04){
     const duration=Math.min(.1,Math.max(.000001,elapsed));
-    const frequencies=components.filter(c=>c.type==='acSource').map(c=>c.frequency??acFrequency.default);
+    const frequencies=components.filter(c=>isAlternatingSource(c.type)).map(sourceFrequency);
     if(frequencies.some(frequency=>!validAcFrequency(frequency)))return this.read(components,wires,junctions);
     const alternating=frequencies.length>0;
     const fuses=alternating?components.filter(c=>c.type==='fuse'&&!c.blown):[];
+    const breakers=components.filter(isClosedBreaker);
+    let measure=this.syncMeasurements(components,wires,junctions);
+    const period=measure?1/Math.min(...frequencies):null;
     const energyStores=components.filter(c=>c.type==='capacitor'||c.type==='motor'||(alternating&&c.type==='inductor'));
-    // Resolve reactive components and fuse peaks across each AC cycle. A
-    // purely resistive AC circuit only needs its endpoint sample.
+    // Resolve transients, fuse peaks and cycle measurements at the fastest AC frequency.
     const maxStep=alternating?1/(64*Math.max(...frequencies)):.01;
-    const steps=alternating&&!energyStores.length&&!fuses.length?1:Math.max(1,Math.ceil(duration/maxStep));
-    const dt=duration/steps,peakCurrents=Object.create(null);
+    const step=alternating&&!energyStores.length&&!fuses.length&&!measure?duration:duration/Math.ceil(duration/maxStep);
+    const peakCurrents=Object.create(null),trippedBreakers=[];
     if(!alternating)this.inductors.clear();
     let result;
-    for(let i=0;i<steps;i++){
+    for(let remaining=duration;remaining>1e-10;){
+      const dt=Math.min(remaining,step,measure?period-this.measurements.elapsed:Infinity);
+      remaining-=dt;
       const context=this.context(components,dt);
+      if(measure&&!this.measurements.previous){
+        const initial=solveCircuit(components,wires,junctions,context);
+        if(initial.status==='invalid')return initial;
+        this.measurements.previous=initial.components;
+      }
       context.time+=dt;
       result=solveCircuit(components,wires,junctions,context);if(result.status==='invalid')return result;
       this.time=context.time;
+      if(breakers.length||measure){
+        const observed=measure?this.measurements.add(result.components,dt,period):!alternating?result.components:null;
+        const overloaded=observed?breakers.filter(c=>c.closed&&Math.abs(observed[c.id].current)>c.value+1e-9):[];
+        if(overloaded.length){
+          for(const breaker of overloaded){
+            breaker.closed=false;
+            breaker.tripped=true;
+            trippedBreakers.push(breaker.id);
+          }
+          measure=this.syncMeasurements(components,wires,junctions);
+          result=solveCircuit(components,wires,junctions,context);
+          if(result.status==='invalid')return result;
+          if(measure)this.measurements.previous=result.components;
+        }
+      }
       for(const fuse of fuses)peakCurrents[fuse.id]=Math.max(peakCurrents[fuse.id]??0,Math.abs(result.components[fuse.id].current));
       for(const c of energyStores){
         const r=result.components[c.id];
@@ -51,7 +129,8 @@ export class CircuitSimulation {
         }
       }
     }
-    return alternating?{...result,peakCurrents}:this.read(components,wires,junctions);
+    if(!alternating)result=this.read(components,wires,junctions);
+    return {...result,peakCurrents,trippedBreakers,...(this.measurements.values?{measurements:this.measurements.values}:{})};
   }
   discharge(id,components){const c=components.find(c=>c.id===id&&c.type==='capacitor');if(c){c.chargeVoltage=0;this.capacitors.set(id,{voltage:0,capacity:c.value});}}
 }

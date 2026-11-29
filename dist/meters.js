@@ -16,5 +16,6 @@ export function terminalLabel(c,index,wires=[],mode='physical') {
   if(isMeter(c.type)){if(index===1)return '负接线柱 −';const range=mode==='schematic'?meterConnection(c,wires).range:meterRanges(c.type)[index===2?0:1];return `正接线柱 + ${range} ${c.type==='ammeter'?'A':'V'}`;}
   if(c.type==='battery')return index===0?'正极 +':'负极 −';
   if(c.type==='acSource')return index===0?'交流输出端 A':'交流参考端 B';
+  if(c.type==='mains')return index===0?'火线 L':'零线 N';
   return c.type==='spdt'?(index===0?'公共端 C':`支路 ${index} 接线端`):c.type==='rheostat'?(index===1?'上端滑片 P':index===0?'左下固定端 A':'右下固定端 B'):c.type==='led'?(index===0?'阳极 +':'阴极 −'):`接线端 ${index}`;
 }

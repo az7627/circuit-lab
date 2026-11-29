@@ -1,4 +1,4 @@
-import {lampAppearance,heaterAppearance} from './visuals.js?v=2.11.0-beta.1';
+import {lampAppearance,heaterAppearance} from './visuals.js?v=2.11.0-beta.2';
 import {ledLevel} from './led.js';
 import {bellResponse} from './audio.js?v=2.6';
 export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0}={}) {
@@ -6,7 +6,15 @@ export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0}
   const active=!thumbnail && Math.abs(current)>1e-8;
   if(c.type==='junction') return '<path d="M-48 0H48M0-25v50"/><circle r="8" fill="#8c70b2"/>';
   if (c.type === 'battery') return '<path d="M-54 0h46M8 0h46M-8-13v26M8-24v48"/><text class="battery-polarity" x="-28" y="-12">−</text><text class="battery-polarity" x="24" y="-12">+</text>';
-  if(c.type==='acSource')return '<path d="M-54 0h28m52 0h28"/><circle r="26"/><path d="M-17 0c6 0 6-10 10-10S-4 0 0 0s3 10 7 10S11 0 17 0"/>';
+  if(c.type==='acSource'||c.type==='mains'){
+    const contacts=c.type==='mains'?'<text class="battery-polarity" x="-44" y="-9">N</text><text class="battery-polarity" x="35" y="-9">L</text>':'';
+    return '<path d="M-54 0h28m52 0h28"/><circle r="26"/><path d="M-17 0c6 0 6-10 10-10S-4 0 0 0s3 10 7 10S11 0 17 0"/>'+contacts;
+  }
+  if(c.type==='breaker'){
+    const contact=c.closed?'M-23 0h46':'M-23 0l44-20';
+    return `<path d="M-54 0h29M25 0h29${contact}M-8-14v-12h16v12" stroke="${c.tripped?'#bf6243':'var(--diagram-stroke, #8c78ac)'}"/><circle cx="-25" r="3"/><circle cx="25" r="3"/>`;
+  }
+  if(c.type==='householdKettle')return '<path d="M-54 0h26m56 0h26"/><rect x="-28" y="-20" width="56" height="40" rx="3"/><path d="M-19 4l6-8 7 8 6-8 7 8 6-8 6 8" fill="none"/>';
   if(c.type==='spdt'){const upright=thumbnail?0:-(c.angle??0);return `<path d="M-54 0h27M26-24h28M26 24h28M-23 0 23 ${c.position===2?24:-24}"/><circle cx="-25" r="3"/><circle cx="25" cy="-24" r="3"/><circle cx="25" cy="24" r="3"/><text class="switch-port-label" x="-43" y="-12" transform="rotate(${upright} -43 -12)">C</text><text class="switch-port-label" x="42" y="-35" transform="rotate(${upright} 42 -35)">1</text><text class="switch-port-label" x="42" y="39" transform="rotate(${upright} 42 39)">2</text>`;}
   if (c.type === 'resistor') return '<path d="M-54 0h26m56 0h26"/><rect x="-28" y="-13" width="56" height="26" rx="2"/><path d="M-21-6h42" opacity=".16"/>';
   if(c.type==='rheostat') {const slider=thumbnail?0:-28+56*(c.slider??1);return `<path d="M-54 18h11V0h15m56 0h15v18h11"/><rect x="-28" y="-12" width="56" height="24" rx="2"/><path class="rheostat-slider" d="M0-54v18H${slider}v24m-5-8 5 8 5-8"/>`;}
@@ -17,8 +25,8 @@ export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0}
   if(c.type==='motor') return `<path d="M-54 0h28m52 0h28"/><circle r="26"/>${thumbnail?'<text class="motor-letter" y="8">M</text>':''}`;
   if(c.type==='bell'){const response=bellResponse(Math.abs(power));return `<path class="bell-body" d="M-25 0a25 25 0 0 1 50 0Z" fill="${active?'var(--purple-soft, #f0e8fa)':'var(--diagram-fill, #fdfcff)'}"/><path d="M-14 0v54M14 0v54"/>${active?`<path class="bell-hammer ${motion?'bell-vibrating':''}" style="--bell-period:${response.period}s;--bell-amplitude:${response.amplitude}px;animation-delay:-${time%response.period}s" d="M26 9h9m-4-4v8"/>`:''}`;}
   if(c.type==='fuse') return `<path d="M-54 0h27m54 0h27"/><rect x="-27" y="-12" width="54" height="24" rx="3"/><path d="${c.blown?'M-22 0h10m24 0h10m-15-7 14 14m-14 0 14-14':'M-22 0h44'}" stroke="${c.blown?'#d97882':'#8c78ac'}"/>`;
-  if (c.type === 'lamp') {
-    const lampPower=Math.abs(power);
+  if (c.type === 'lamp'||c.type==='householdLamp') {
+    const lampPower=Math.abs(power)/(c.type==='householdLamp'?22:1);
     const appearance=lampAppearance(thumbnail?0:lampPower);
     return `${appearance.opacity>.001?`<circle class="lamp-glow" r="${appearance.radius}" fill="url(#lampGlow)" stroke="none" opacity="${appearance.opacity}"/>`:''}<path d="M-54 0h28m52 0h28"/><circle class="lamp-body" r="26" fill="color-mix(in srgb, var(--diagram-fill, #fdfcff), ${appearance.fill} ${appearance.level*100}%)" stroke="color-mix(in srgb, var(--diagram-stroke, #8c78ac), ${appearance.ring} ${appearance.level*100}%)"/><path class="lamp-filament" d="m-17-17 34 34m-34 0 34-34" stroke="color-mix(in srgb, var(--diagram-stroke, #8c78ac), ${appearance.filament} ${appearance.level*100}%)"/>`;
   }

@@ -1,5 +1,5 @@
-import {clone,normalizeState} from './data.js?v=2.11.0-beta.1';
-import {definitions,normalizeComponentPreset} from './models.js?v=2.11.0-beta.1';
+import {clone,normalizeState} from './data.js?v=2.11.0-beta.2';
+import {definitions,normalizeComponentPreset} from './models.js?v=2.11.0-beta.2';
 import {normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
 export const EXPERIMENTS_KEY='circuit-lab-experiments-v2';
 const defaultSettings={sound:true,volume:.35,motion:true,theme:'system',uiScale:1,fitPhysicalWires:false};

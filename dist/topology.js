@@ -1,6 +1,6 @@
-import {isVoltageSource} from './models.js?v=2.11.0-beta.1';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.2';
 import {terminalIndices} from './terminals.js?v=2.6';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0-beta.1';
+import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0-beta.2';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -58,7 +58,7 @@ const branchSize=tree=>tree.kind==='leaf'?1:tree.children.reduce((sum,child)=>su
 export const branchOrder=(a,b)=>branchSize(a)-branchSize(b)||ordered(a.key,b.key);
 function loadStructure(tree){
   if(!tree)return null;
-  if(tree.kind==='leaf')return tree.component.type==='voltmeter'?null:['ammeter','switch'].includes(tree.component.type)?{kind:'connection',key:tree.key}:tree;
+  if(tree.kind==='leaf')return tree.component.type==='voltmeter'?null:['ammeter','switch','breaker'].includes(tree.component.type)?{kind:'connection',key:tree.key}:tree;
   let children=tree.children.map(loadStructure).filter(Boolean);
   if(tree.kind==='series')children=children.filter(c=>c.kind!=='connection');
   if(!children.length)return {kind:'connection'};

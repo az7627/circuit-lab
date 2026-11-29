@@ -37,6 +37,68 @@ async function check(label){
   for(const flow of report){assert.ok(flow.connected&&flow.sameNode&&flow.sameAnimation&&flow.startPreserved,`${label}: animation restarted: ${JSON.stringify(flow)}`);assert.ok(flow.elapsed>400,`${label}: animation must keep progressing`);}
   results.push({label,wires:report.length,continuous:true});
 }
+async function buildHouseholdCircuit(){
+  const workbench=await browser.newPage({viewport:{width:1440,height:1000}});
+  workbench.on('pageerror',error=>errors.push(error.stack));
+  try{
+    await workbench.goto(`http://127.0.0.1:${port}`);
+    await workbench.locator('#helpButton').click();
+    await workbench.locator('[data-guide="household"]').click();
+    assert.match(await workbench.locator('#guideContent').textContent(),/在空白画布中/);
+    assert.match(await workbench.locator('#startGuideExperiment').textContent(),/回到实验室/);
+    await workbench.locator('#startGuideExperiment').click();
+    await workbench.locator('#emptyCreateButton').click();
+    await workbench.locator('#experimentNameInput').fill('手动搭建家庭电路');
+    await workbench.locator('#nameSubmit').click();
+    assert.equal(await workbench.locator('#board [data-component]').count(),0);
+    assert.equal(await workbench.locator('#board').getAttribute('data-view-mode'),'physical');
+
+    for(const type of ['mains','breaker','switch','householdLamp','switch','householdKettle']){
+      await workbench.locator(`[data-add="${type}"]`).click();
+    }
+    assert.match(await workbench.locator('[data-terminal="y1:0"]').getAttribute('aria-label'),/火线 L/);
+    assert.match(await workbench.locator('[data-terminal="y1:1"]').getAttribute('aria-label'),/零线 N/);
+    await workbench.locator('button[data-tool="junction"]').click();
+    for(const [a,b] of [
+      ['y1:0','k1:0'],['k1:1','s1:0'],['s1:1','h1:0'],['h1:1','y1:1'],
+      ['k1:1','s2:0'],['s2:1','j1:0'],['j1:1','y1:1']
+    ]){
+      for(const key of [a,b]){
+        await workbench.locator(`[data-terminal="${key}"]`).focus();
+        await workbench.keyboard.press('Enter');
+      }
+    }
+    assert.equal(await workbench.locator('#board [data-wire]').count(),7);
+    await workbench.locator('button[data-tool="select"]').click();
+    const choose=async id=>{await workbench.locator(`[data-component="${id}"]`).focus();await workbench.keyboard.press('Enter');};
+    const seePower=watts=>workbench.waitForFunction(watts=>{
+      const power=document.getElementById('componentPhysics')?.textContent.match(/输出有功功率 (\d+\.\d+) W/);
+      return power&&Math.abs(Number(power[1])-watts)<.25;
+    },watts);
+    await choose('y1');await seePower(1060);
+    await choose('s2');await workbench.locator('#switchToggle').click();
+    await choose('y1');await seePower(60);
+    await choose('s2');await workbench.locator('#switchToggle').click();
+    await choose('k1');await workbench.locator('#propertyNumber').fill('4.7');await workbench.locator('#propertyNumber').press('Tab');
+    await workbench.waitForFunction(()=>document.getElementById('breakerStatus')?.textContent==='已跳闸');
+    await workbench.waitForFunction(()=>{
+      const data=JSON.parse(localStorage.getItem('circuit-lab-experiments-v2'));
+      return data.experiments.find(e=>e.id===data.activeId)?.state.components.find(c=>c.id==='k1')?.tripped===true;
+    });
+    await workbench.reload();
+    await choose('k1');
+    assert.equal(await workbench.locator('#breakerStatus').textContent(),'已跳闸');
+    await choose('s2');await workbench.locator('#switchToggle').click();
+    await choose('k1');await workbench.locator('#breakerToggle').click();
+    assert.equal(await workbench.locator('#breakerStatus').textContent(),'已合闸');
+    await choose('y1');await seePower(60);
+    await workbench.locator('button[data-view-mode="schematic"]').click();
+    await workbench.waitForFunction(()=>document.getElementById('board').dataset.viewMode==='schematic');
+    assert.equal(await workbench.locator('#board [data-wire]').count(),7);
+    await seePower(60);
+    results.push({label:'household: placement, wiring, branch switches, overload, reset and view conversion'});
+  }finally{await workbench.close();}
+}
 try{
   await page.goto(`http://127.0.0.1:${port}`);await page.waitForSelector('[data-add]',{state:'attached'});
   for(const mode of ['schematic','physical']){
@@ -81,6 +143,7 @@ try{
       }
       results.push({label:`${mode}: alternating current and signed meter readings`});
     }
+    await buildHouseholdCircuit();
   }
   assert.deepEqual(errors,[]);await mkdir('artifacts/current-flow',{recursive:true});await writeFile('artifacts/current-flow/report.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results));
 }finally{await browser.close();server.kill();}
