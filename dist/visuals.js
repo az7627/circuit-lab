@@ -1,6 +1,6 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource} from './models.js?v=2.11.0-beta.3';
-import {terminalIndices} from './terminals.js?v=2.11.0-beta.3';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.4';
+import {terminalIndices} from './terminals.js?v=2.11.0-beta.4';
 export function terminalOffset(type,index,mode='schematic') {
   if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
   if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};
@@ -34,7 +34,7 @@ export function componentHitBounds(c) {
     energyMeter:[-54,-37,54,37],socket:[-54,-54,54,27],ground:[-24,-38,24,20],
     switch:[-54,c.closed?-3:-27,54,3],spdt:[-54,-27,54,27],
     rheostat:[-54,-54,54,18],bell:[-25,-25,25,54],led:[-54,-32,54,16],
-    heater:[-54,-35,54,15],capacitor:[-54,-23,54,23],
+    heater:[-54,-35,54,15],householdHeater:[-54,-35,54,15],capacitor:[-54,-23,54,23],
     inductor:[-54,-19,54,0],fuse:[-54,-12,54,12]
   }[c.type]??[-54,-26,54,26];
   const [left,top,right,bottom]=extents,r=c.angle*Math.PI/180,points=[];

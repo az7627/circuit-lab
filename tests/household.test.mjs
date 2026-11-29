@@ -8,6 +8,7 @@ import {terminalLabel} from '../dist/meters.js';
 import {component,createPreset} from '../dist/models.js';
 import {CircuitSimulation} from '../dist/simulation.js';
 import {solveCircuit} from '../dist/solver.js';
+import {advanceKettle,KETTLE_MODEL,refillKettle,storedWaterHeat} from '../dist/thermal.js';
 
 const wires = pairs => pairs.map(([a,b],i)=>({id:`w${i+1}`,a,b}));
 const near = (actual,expected,tolerance=1e-3) => assert.ok(Math.abs(actual-expected)<tolerance,`${actual} != ${expected}`);
@@ -20,7 +21,7 @@ function parallelCircuit(){
     component('s1','switch',170,120),
     component('s2','switch',170,270),
     component('h1','householdLamp',560,120),
-    component('j1','householdKettle',560,270)
+    {...component('j1','householdKettle',560,270),heaterOn:true}
   ];
   state.wires=wires([
     ['y1:0','k1:0'],['k1:1','s1:0'],['s1:1','h1:0'],['h1:1','y1:1'],
@@ -99,8 +100,8 @@ function meteredSocket(){
     component('y1','mains',180,380),
     component('b1','energyMeter',390,380),
     component('k1','breaker',570,275),
-    {...component('x1','socket',750,380),pluggedKettle:'j1'},
-    component('j1','householdKettle',930,380),
+    {...component('x1','socket',750,380),pluggedAppliance:'j1'},
+    {...component('j1','householdKettle',930,380),heaterOn:true},
     component('p1','ground',750,190)
   ];
   state.wires=wires([
@@ -124,8 +125,8 @@ test('the energy meter measures real power drawn through the socket and saves ac
   const signature=electricalSignature(loaded);
   convertView(loaded,'schematic');convertView(loaded,'physical');
   assert.equal(electricalSignature(loaded),signature);
-  assert.equal(loaded.components[3].pluggedKettle,kettle.id);
-  socket.pluggedKettle=null;
+  assert.equal(loaded.components[3].pluggedAppliance,kettle.id);
+  socket.pluggedAppliance=null;
   const unplugged=simulation.advance(components,leads,[],.02);
   near(unplugged.measurements.x1.voltage,220);
   near(unplugged.measurements.j1.power,0);
@@ -151,13 +152,77 @@ test('a line-to-case fault raises floating case voltage and trips the breaker th
   near(trip.components.j1.current,0);
 });
 
-test('a socket cannot share a kettle or add manual conductors to a plugged appliance',()=>{
+test('a socket cannot share an appliance or add manual conductors to a plugged appliance',()=>{
   const state=meteredSocket();
-  state.components.push({...component('x2','socket',700,180),pluggedKettle:'j1'});
+  state.components.push({...component('x2','socket',700,180),pluggedAppliance:'j1'});
   assert.equal(normalizeState(state),null);
   assert.equal(solveCircuit(state.components,state.wires).status,'invalid');
-  state.components.at(-1).pluggedKettle=null;
+  state.components.at(-1).pluggedAppliance=null;
   state.wires.push({id:'w7',a:'j1:1',b:'y1:1'});
   assert.equal(normalizeState(state),null);
   assert.equal(solveCircuit(state.components,state.wires).status,'invalid');
+});
+
+test('electric heating raises the temperature according to water mass and loses heat to the room',()=>{
+  const small={...component('j1','householdKettle',100,100),heaterOn:true,waterLiters:.2};
+  const large={...small,id:'j2',waterLiters:.8};
+  for(const kettle of [small,large]){
+    advanceKettle(kettle,1000,10);
+    near(kettle.heatingJoules,10000);
+    assert.ok(storedWaterHeat(kettle)<kettle.heatingJoules);
+  }
+  assert.ok(small.temperature-KETTLE_MODEL.roomTemperature>3.9*(large.temperature-KETTLE_MODEL.roomTemperature));
+  const hot=small.temperature,stored=storedWaterHeat(small);
+  small.heaterOn=false;
+  advanceKettle(small,1000,10);
+  assert.ok(small.temperature<hot);
+  assert.ok(storedWaterHeat(small)<stored);
+  near(small.heatingJoules,10000);
+  refillKettle(small);
+  near(small.temperature,KETTLE_MODEL.roomTemperature);
+  near(small.heatingJoules,0);
+  assert.equal(small.heaterOn,false);
+});
+
+test('the kettle switch stops electrical draw and the boiling thermostat opens the branch',()=>{
+  const {components,wires:leads}=meteredSocket(),kettle=components[4],simulation=new CircuitSimulation();
+  kettle.heaterOn=false;
+  near(simulation.advance(components,leads,[],.02).measurements.j1.power,0);
+  near(kettle.temperature,20);
+  kettle.heaterOn=true;
+  near(simulation.advance(components,leads,[],.1).measurements.j1.power,1000);
+  near(kettle.heatingJoules,100);
+  assert.ok(kettle.temperature>20);
+  kettle.temperature=99.99;
+  kettle.waterLiters=.1;
+  const result=simulation.advance(components,leads,[],.1);
+  assert.deepEqual(result.boiledKettles,['j1']);
+  assert.equal(kettle.boiled,true);
+  assert.equal(kettle.heaterOn,false);
+  near(kettle.temperature,100,.1);
+  near(result.components.j1.current,0);
+  const loaded=parseExperiment(serializeExperiment({...meteredSocket(),components,wires:leads},'烧水')).state;
+  assert.equal(loaded.components[4].temperature,kettle.temperature);
+  assert.equal(loaded.components[4].boiled,true);
+});
+
+test('a socket powers two-pin lighting and heaters while preserving legacy kettle plugs',()=>{
+  const state=meteredSocket(),simulation=new CircuitSimulation();
+  const socket=state.components[3],kettle=state.components[4];
+  delete socket.pluggedAppliance;
+  socket.pluggedKettle='j1';
+  delete kettle.heaterOn;
+  const restored=normalizeState(state);
+  assert.equal(restored.components[3].pluggedAppliance,'j1');
+  assert.equal(restored.components[3].pluggedKettle,undefined);
+  assert.equal(restored.components[4].heaterOn,true);
+  const lamp=component('h1','householdLamp',500,100),heater=component('i1','householdHeater',700,100);
+  restored.components.push(lamp,heater);
+  for(const appliance of [lamp,heater]){
+    restored.components[3].pluggedAppliance=appliance.id;
+    const {measurements}=simulation.advance(restored.components,restored.wires,[],.02);
+    near(measurements[appliance.id].power,appliance.value);
+    near(measurements.j1.power,0);
+    near(measurements.b1.power,appliance.value);
+  }
 });

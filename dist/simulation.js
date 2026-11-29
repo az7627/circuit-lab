@@ -1,11 +1,13 @@
-import {solveCircuit,motorBackEmf} from './solver.js?v=2.11.0-beta.3';
-import {isAlternatingSource,sourceFrequency,validAcFrequency} from './models.js?v=2.11.0-beta.3';
+import {solveCircuit,motorBackEmf} from './solver.js?v=2.11.0-beta.4';
+import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.11.0-beta.4';
+import {socketAppliance} from './terminals.js?v=2.11.0-beta.4';
+import {advanceKettle} from './thermal.js?v=2.11.0-beta.4';
 
 const isClosedBreaker = component => component.type==='breaker'&&component.closed&&!component.tripped;
 
 function measurementKey(components,wires,junctions){
   return JSON.stringify([
-    components.map(c=>[c.id,c.type,c.value,c.frequency,c.internalResistance,c.slider,c.closed,c.blown,c.tripped,c.position,c.stalled,c.pluggedKettle,c.caseFault]),
+    components.map(c=>[c.id,c.type,c.value,c.frequency,c.internalResistance,c.slider,c.closed,c.blown,c.tripped,c.position,c.stalled,socketAppliance(c),c.caseFault,c.heaterOn]),
     wires.map(w=>[w.id,w.a,w.b]),
     junctions.map(n=>n.id)
   ]);
@@ -67,7 +69,7 @@ export class CircuitSimulation {
     return {dt,time:this.time,capacitors:Object.fromEntries([...this.capacitors].map(([id,m])=>[id,m.voltage])),motors:Object.fromEntries(this.motors),inductors:Object.fromEntries(this.inductors)};
   }
   syncMeasurements(components,wires,junctions){
-    const enabled=components.some(c=>c.type==='mains'||c.type==='energyMeter'||isClosedBreaker(c))&&components.some(c=>isAlternatingSource(c.type));
+    const enabled=components.some(c=>c.type==='mains'||c.type==='energyMeter'||isClosedBreaker(c)||isHouseholdLoad(c.type))&&components.some(c=>isAlternatingSource(c.type));
     const key=enabled?measurementKey(components,wires,junctions):null;
     if(this.measurements.key!==key)this.measurements.reset(key);
     return enabled;
@@ -85,13 +87,14 @@ export class CircuitSimulation {
     const fuses=alternating?components.filter(c=>c.type==='fuse'&&!c.blown):[];
     const breakers=components.filter(isClosedBreaker);
     const energyMeters=components.filter(c=>c.type==='energyMeter');
+    const kettles=components.filter(c=>c.type==='householdKettle');
     let measure=this.syncMeasurements(components,wires,junctions);
     const period=measure?1/Math.min(...frequencies):null;
     const energyStores=components.filter(c=>c.type==='capacitor'||c.type==='motor'||(alternating&&c.type==='inductor'));
     // Resolve transients, fuse peaks and cycle measurements at the fastest AC frequency.
     const maxStep=alternating?1/(64*Math.max(...frequencies)):.01;
     const step=alternating&&!energyStores.length&&!fuses.length&&!measure?duration:duration/Math.ceil(duration/maxStep);
-    const peakCurrents=Object.create(null),trippedBreakers=[];
+    const peakCurrents=Object.create(null),trippedBreakers=[],boiledKettles=[];
     if(!alternating)this.inductors.clear();
     let result;
     for(let remaining=duration;remaining>1e-10;){
@@ -111,22 +114,29 @@ export class CircuitSimulation {
         const previous=measure?this.measurements.previous[meter.id].power:power;
         meter.energyKWh=(meter.energyKWh??0)+(previous+power)/2*dt/3_600_000;
       }
-      if(breakers.length||measure){
-        const observed=measure?this.measurements.add(result.components,dt,period):!alternating?result.components:null;
-        const overloaded=observed?breakers.filter(c=>c.closed&&Math.abs(observed[c.id].current)>c.value+1e-9):[];
-        if(overloaded.length){
-          for(const breaker of overloaded){
-            breaker.closed=false;
-            breaker.tripped=true;
-            trippedBreakers.push(breaker.id);
-          }
-          measure=this.syncMeasurements(components,wires,junctions);
-          result=solveCircuit(components,wires,junctions,context);
-          if(result.status==='invalid')return result;
-          if(measure)this.measurements.previous=result.components;
+      let thermostatOpened=false;
+      for(const kettle of kettles){
+        const power=result.components[kettle.id].power;
+        const previous=measure?this.measurements.previous[kettle.id].power:power;
+        if(advanceKettle(kettle,(previous+power)/2,dt)){
+          thermostatOpened=true;
+          boiledKettles.push(kettle.id);
         }
       }
       for(const fuse of fuses)peakCurrents[fuse.id]=Math.max(peakCurrents[fuse.id]??0,Math.abs(result.components[fuse.id].current));
+      const observed=measure?this.measurements.add(result.components,dt,period):!alternating?result.components:null;
+      const overloaded=observed?breakers.filter(c=>c.closed&&Math.abs(observed[c.id].current)>c.value+1e-9):[];
+      for(const breaker of overloaded){
+        breaker.closed=false;
+        breaker.tripped=true;
+        trippedBreakers.push(breaker.id);
+      }
+      if(thermostatOpened||overloaded.length){
+        measure=this.syncMeasurements(components,wires,junctions);
+        result=solveCircuit(components,wires,junctions,context);
+        if(result.status==='invalid')return result;
+        if(measure)this.measurements.previous=result.components;
+      }
       for(const c of energyStores){
         const r=result.components[c.id];
         if(c.type==='capacitor'){const memory=this.capacitors.get(c.id);memory.voltage=r.voltage-r.current*.05;c.chargeVoltage=memory.voltage;}
@@ -138,7 +148,7 @@ export class CircuitSimulation {
       }
     }
     if(!alternating)result=this.read(components,wires,junctions);
-    return {...result,peakCurrents,trippedBreakers,...(this.measurements.values?{measurements:this.measurements.values}:{})};
+    return {...result,peakCurrents,trippedBreakers,boiledKettles,...(this.measurements.values?{measurements:this.measurements.values}:{})};
   }
   discharge(id,components){const c=components.find(c=>c.id===id&&c.type==='capacitor');if(c){c.chargeVoltage=0;this.capacitors.set(id,{voltage:0,capacity:c.value});}}
 }

@@ -76,6 +76,7 @@ async function buildHouseholdCircuit(){
     ]);
     assert.equal(await workbench.locator('#board [data-wire]').count(),7);
     const choose=id=>choosePart(workbench,id);
+    await choose('j1');await workbench.locator('#kettleToggle').click();
     const seePower=watts=>workbench.waitForFunction(watts=>{
       const power=document.getElementById('componentPhysics')?.textContent.match(/输出有功功率 (\d+\.\d+) W/);
       return power&&Math.abs(Number(power[1])-watts)<.25;
@@ -112,7 +113,7 @@ async function buildMeteredSocketCircuit(){
     await workbench.locator('#emptyCreateButton').click();
     await workbench.locator('#experimentNameInput').fill('电能表和三孔插座');
     await workbench.locator('#nameSubmit').click();
-    for(const type of ['mains','energyMeter','breaker','socket','householdKettle','ground']){
+    for(const type of ['mains','energyMeter','breaker','socket','householdKettle','ground','householdLamp','householdHeater']){
       await workbench.locator(`[data-add="${type}"]`).click();
     }
     assert.match(await workbench.locator('[data-add="breaker"]').getAttribute('aria-label'),/空气开关/);
@@ -120,9 +121,33 @@ async function buildMeteredSocketCircuit(){
     assert.equal(await workbench.locator('[data-owner-component="x1"]').count(),3);
     await connectPairs(workbench,[['y1:0','b1:0'],['y1:1','b1:2'],['b1:1','k1:0'],['k1:1','x1:0'],['b1:3','x1:1']]);
     const choose=id=>choosePart(workbench,id);
+    for(const [appliance,watts] of [['h1',60],['i1',1200]]){
+      await choose('x1');await workbench.locator('#socketPlug').selectOption(appliance);
+      await choose('b1');await workbench.waitForFunction(watts=>{
+        const power=document.getElementById('componentPhysics')?.textContent.match(/有功功率 (\d+(?:\.\d+)?) W/);
+        return power&&Math.abs(Number(power[1])-watts)<.25;
+      },watts);
+    }
+    await choose('k1');await workbench.locator('#propertyNumber').fill('16');await workbench.locator('#propertyNumber').press('Tab');
     await choose('x1');await workbench.locator('#socketPlug').selectOption('j1');
     assert.equal(await workbench.locator('[data-plug="x1"]').count(),1);
     assert.equal(await workbench.locator('[data-owner-component="j1"]').count(),0);
+    const kettle=workbench.locator('[data-component="j1"]');
+    await choose('j1');
+    assert.equal(await workbench.locator('#kettleHeatStatus').textContent(),'关闭');
+    const offColor=await kettle.locator('.kettle-indicator').getAttribute('fill');
+    await workbench.locator('#waterLiters').fill('0.1');await workbench.locator('#waterLiters').press('Tab');
+    await workbench.locator('#propertyNumber').fill('2400');await workbench.locator('#propertyNumber').press('Tab');
+    await workbench.locator('#kettleToggle').click();
+    await kettle.locator('[data-kettle-state="heating"]').waitFor();
+    assert.notEqual(await kettle.locator('.kettle-indicator').getAttribute('fill'),offColor);
+    await workbench.waitForFunction(()=>parseFloat(document.getElementById('kettleTemperature')?.textContent)>20.2);
+    await workbench.locator('#kettleToggle').click();
+    assert.equal(await kettle.locator('.kettle-indicator').getAttribute('fill'),offColor);
+    await workbench.locator('#kettleToggle').click();
+    await workbench.waitForFunction(()=>document.getElementById('kettleHeatStatus')?.textContent==='沸腾断电',null,{timeout:60000});
+    await kettle.locator('.kettle-steam').waitFor();
+    assert.equal(await kettle.locator('.kettle-indicator').getAttribute('fill'),offColor);
     await choose('b1');
     await workbench.waitForFunction(()=>parseFloat(document.getElementById('energyKWh')?.textContent)>.00001);
     await choose('j1');await workbench.locator('#caseFault').click();
@@ -139,7 +164,7 @@ async function buildMeteredSocketCircuit(){
     await choose('x1');await workbench.locator('#socketPlug').selectOption('');
     assert.equal(await workbench.locator('[data-plug="x1"]').count(),0);
     assert.equal(await workbench.locator('[data-owner-component="j1"]').count(),3);
-    results.push({label:'household: wired meter, socket plug, grounding, live case and overcurrent trip'});
+    results.push({label:'household: outlet appliance selection, heating indication, boiling cutoff, energy and grounding'});
   }finally{await workbench.close();}
 }
 try{

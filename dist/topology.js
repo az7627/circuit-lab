@@ -1,6 +1,6 @@
-import {isVoltageSource} from './models.js?v=2.11.0-beta.3';
-import {terminalIndices} from './terminals.js?v=2.11.0-beta.3';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0-beta.3';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.4';
+import {socketAppliance,terminalIndices} from './terminals.js?v=2.11.0-beta.4';
+import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0-beta.4';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -151,7 +151,7 @@ export function analyzeCircuit(state) {
     if(!meter(c))for(const index of terminalIndices(c.type).filter(i=>!ports.includes(i))){
       connectivity.push({a:edge.a,b:nets.find(`${key}:${index}`)});
     }
-    if(c.type==='socket'&&c.pluggedKettle)connectivity.push({a:edge.a,b:nets.find(`${c.pluggedKettle}:0`)});
+    if(c.type==='socket'&&socketAppliance(c))connectivity.push({a:edge.a,b:nets.find(`${socketAppliance(c)}:0`)});
   }
   const pending=new Set(edges),clusters=[];
   while(pending.size){

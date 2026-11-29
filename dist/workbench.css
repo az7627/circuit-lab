@@ -409,3 +409,8 @@ dialog{
 .guide-tabs{flex-wrap:wrap}
 .appliance-cord{fill:none;stroke:var(--text-secondary,#505c68);stroke-width:4;stroke-linecap:round;pointer-events:none}
 #board[data-view-mode="schematic"] .appliance-cord{stroke-width:2;stroke-dasharray:5 4}
+.kettle-steam{pointer-events:none}
+.kettle-steam-moving{animation:kettle-steam 1.5s ease-in-out infinite}
+@keyframes kettle-steam{50%{transform:translateY(-5px)}}
+.kettle-heat-status{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.kettle-heat-status strong{color:var(--text-main);font-size:17px}

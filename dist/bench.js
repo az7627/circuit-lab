@@ -1,11 +1,11 @@
-import {analyzeCircuit,branchOrder} from './topology.js?v=2.11.0-beta.3';
-import {physicalBounds} from './physical.js?v=2.11.0-beta.3';
+import {analyzeCircuit,branchOrder} from './topology.js?v=2.11.0-beta.4';
+import {physicalBounds} from './physical.js?v=2.11.0-beta.4';
 
 const probe=t=>t.kind==='leaf'?t.component.type==='voltmeter':t.children.every(probe);
 const control=t=>t.kind==='leaf'&&['ammeter','switch','breaker'].includes(t.component.type);
 const loadCount=t=>t.kind==='leaf'?Number(!['ammeter','voltmeter','switch','breaker'].includes(t.component.type)):t.children.reduce((sum,c)=>sum+loadCount(c),0);
 const fork=t=>t.kind==='parallel'&&t.children.filter(c=>!probe(c)).length>1;
-const reversible=c=>['lamp','resistor','switch','heater','fuse','inductor','led','breaker','householdLamp','householdKettle'].includes(c.type);
+const reversible=c=>['lamp','resistor','switch','heater','fuse','inductor','led','breaker','householdLamp','householdKettle','householdHeater'].includes(c.type);
 const instrumentSide=(tree,port,fallback)=>tree.kind==='leaf'&&tree.component.type==='ammeter'?(port===1?-1:1):fallback;
 const extent=parts=>{
   const boxes=parts.map(p=>physicalBounds({...p.component,...p}));

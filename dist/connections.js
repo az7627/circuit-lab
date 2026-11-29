@@ -1,8 +1,8 @@
-import {isVoltageSource} from './models.js?v=2.11.0-beta.3';
-import {circuitNets} from './topology.js?v=2.11.0-beta.3';
-import {componentTerminal,terminalOffset} from './visuals.js?v=2.11.0-beta.3';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.4';
+import {circuitNets} from './topology.js?v=2.11.0-beta.4';
+import {componentTerminal,terminalOffset} from './visuals.js?v=2.11.0-beta.4';
 import {wirePoints} from './wiring.js?v=2.6';
-import {terminalIndices} from './terminals.js?v=2.11.0-beta.3';
+import {socketAppliance,terminalIndices} from './terminals.js?v=2.11.0-beta.4';
 
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
 const degreeOf=state=>{const degree=new Map();for(const w of state.wires)for(const key of [w.a,w.b])degree.set(key,(degree.get(key)??0)+1);return degree;};
@@ -14,7 +14,7 @@ export function electricalSignature(state) {
   const groups=[...nets.groups.values()].map(keys=>{const floating=!keys.some(k=>parts.has(k.split(':')[0]));return keys.filter(key=>floating||parts.has(key.split(':')[0])||(degree.get(key)??0)<2).sort(ordered);}).filter(keys=>keys.length).sort((a,b)=>ordered(a.join(','),b.join(',')));
   // Positive range posts are electrically aliased, but they are distinct
   // physical connections. A range change must invalidate the other view too.
-  const components=state.components.map(c=>[c.id,c.type,...(['ammeter','voltmeter'].includes(c.type)?[[0,2].filter(i=>degree.has(`${c.id}:${i}`))]:[]),...(c.type==='socket'?[c.pluggedKettle??null]:[])]).sort((a,b)=>ordered(a[0],b[0]));
+  const components=state.components.map(c=>[c.id,c.type,...(['ammeter','voltmeter'].includes(c.type)?[[0,2].filter(i=>degree.has(`${c.id}:${i}`))]:[]),...(c.type==='socket'?[socketAppliance(c)]:[])]).sort((a,b)=>ordered(a[0],b[0]));
   return JSON.stringify([components,groups]);
 }
 

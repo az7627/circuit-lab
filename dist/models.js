@@ -1,3 +1,5 @@
+import {KETTLE_MODEL} from './thermal.js?v=2.11.0-beta.4';
+
 export const definitions = {
   battery: { name: '电源', english: 'DC power', prefix: 'E', note:'电动势与内阻可调 · 支持串联或并联', value: 6, unit: 'V', min: 0, max: 24, step: .5 },
   acSource: { name: '交流电源', english: 'AC power', prefix: 'AC', idPrefix: 'u', note: '正弦波 · 电压按有效值设定 · 慢放可观察电流换向', value: 6, unit: 'V', min: 0, max: 24, step: .5 },
@@ -18,10 +20,11 @@ export const definitions = {
   mains: { name:'家庭交流电源',english:'Household AC supply',prefix:'PS',idPrefix:'y',value:220,note:'单相 220 V 有效值 · 50 Hz · L 火线和 N 零线' },
   breaker: { name:'空气开关',english:'Circuit breaker',prefix:'QF',idPrefix:'k',value:6,unit:'A',min:1,max:32,step:.5,note:'单极断路器 · 模拟过载与短路跳闸 · 排除故障后可复位' },
   energyMeter: { name:'电能表',english:'Energy meter',prefix:'Wh',idPrefix:'b',value:0,note:'独立的 L 与 N 进出端 · 按实际有功功率累计净电能' },
-  socket: { name:'三孔插座',english:'Three-pin socket',prefix:'XS',idPrefix:'x',value:0,note:'L、N、PE 相互独立 · 从属性中插入或拔出电热水壶的插头' },
+  socket: { name:'三孔插座',english:'Three-pin socket',prefix:'XS',idPrefix:'x',value:0,note:'从属性中插拔家用电器 · 两脚插头接 L、N，三脚插头还接 PE' },
   ground: { name:'保护接地',english:'Protective earth',prefix:'PE',idPrefix:'p',value:0,note:'教学模型的公共参考地 · 与电源侧零线相连' },
   householdLamp: { name:'照明灯',english:'Household lamp',prefix:'EL',idPrefix:'h',value:60,unit:'W',min:5,max:150,step:5,note:'以 220 V 下的额定功率换算固定电阻' },
-  householdKettle: { name:'电热水壶',english:'Electric kettle',prefix:'EK',idPrefix:'j',value:1000,unit:'W',min:200,max:2400,step:50,note:'以 220 V 下的额定功率换算固定电阻 · 可接三孔插座，观察外壳故障与保护接地' }
+  householdKettle: { name:'电热水壶',english:'Electric kettle',prefix:'EK',idPrefix:'j',value:1000,unit:'W',min:200,max:2400,step:50,note:'电热丝将电能转化为热量 · 水量、实际功率和散热共同影响升温速度' },
+  householdHeater: { name:'电暖器',english:'Electric heater',prefix:'EH',idPrefix:'i',value:1200,unit:'W',min:200,max:2400,step:50,note:'两脚插头 · 以 220 V 下的额定功率换算固定电阻' }
 };
 export const DEFAULT_VIEW_MODE = 'physical';
 export const acFrequency = { default: 50, min: .1, max: 100 };
@@ -31,7 +34,7 @@ export const sourceFrequency = source => source.type === 'mains' ? 50 :
   source.type === 'acSource' ? source.frequency ?? acFrequency.default : 0;
 export const isVoltageSource = type => type === 'battery' || isAlternatingSource(type);
 export const isManualSwitch = type => type === 'switch' || type === 'breaker' || type === 'spdt';
-export const isHouseholdLoad = type => type === 'householdLamp' || type === 'householdKettle';
+export const isHouseholdLoad = type => type==='householdLamp'||type==='householdKettle'||type==='householdHeater';
 export const householdResistance = power => HOUSEHOLD_VOLTAGE ** 2 / power;
 export const validAcFrequency = value => Number.isFinite(value) && value >= acFrequency.min && value <= acFrequency.max;
 export function validComponentValue(type,value) {
@@ -49,8 +52,8 @@ export const component = (id, type, x, y, value, angle = 0) => ({
   ...(type==='fuse'?{blown:false}:{}),
   ...(type==='breaker'?{tripped:false}:{}),
   ...(type==='energyMeter'?{energyKWh:0}:{}),
-  ...(type==='socket'?{pluggedKettle:null}:{}),
-  ...(type==='householdKettle'?{caseFault:false}:{}),
+  ...(type==='socket'?{pluggedAppliance:null}:{}),
+  ...(type==='householdKettle'?{caseFault:false,heaterOn:false,boiled:false,waterLiters:KETTLE_MODEL.defaultLiters,temperature:KETTLE_MODEL.roomTemperature,heatingJoules:0}:{}),
   ...(type==='spdt'?{position:1}:{}),
   ...(isVoltageSource(type)?{internalResistance:0}:{}),
   ...(type==='acSource'?{frequency:acFrequency.default}:{}),

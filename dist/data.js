@@ -1,6 +1,7 @@
-import {acFrequency,definitions,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.3';
-import {upgradeStoredState} from './visuals.js?v=2.11.0-beta.3';
-import {socketConnections,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.3';
+import {acFrequency,definitions,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.4';
+import {upgradeStoredState} from './visuals.js?v=2.11.0-beta.4';
+import {socketAppliance,socketConnections,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.4';
+import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.11.0-beta.4';
 export const clone=value=>JSON.parse(JSON.stringify(value));
 /** Editing can delete a part that an inactive drawing still references. Its
  * wiring cache is disposable; the active circuit and surviving poses are not.
@@ -33,8 +34,18 @@ export function normalizeState(input){
     if(c.type==='spdt'&&![1,2].includes(c.position))return null;
     if(c.type==='breaker'){c.tripped??=false;if(typeof c.tripped!=='boolean'||(c.closed&&c.tripped))return null;}
     if(c.type==='energyMeter'){c.energyKWh??=0;if(!Number.isFinite(c.energyKWh))return null;}
-    if(c.type==='socket'){c.pluggedKettle??=null;if(c.pluggedKettle!==null&&typeof c.pluggedKettle!=='string')return null;}
-    if(c.type==='householdKettle'){c.caseFault??=false;if(typeof c.caseFault!=='boolean')return null;}
+    if(c.type==='socket'){
+      c.pluggedAppliance=socketAppliance(c);
+      delete c.pluggedKettle;
+      if(c.pluggedAppliance!==null&&typeof c.pluggedAppliance!=='string')return null;
+    }
+    if(c.type==='householdKettle'){
+      c.caseFault??=false;c.heaterOn??=true;c.boiled??=false;
+      c.waterLiters??=KETTLE_MODEL.defaultLiters;c.temperature??=KETTLE_MODEL.roomTemperature;c.heatingJoules??=0;
+      if(typeof c.caseFault!=='boolean'||typeof c.heaterOn!=='boolean'||typeof c.boiled!=='boolean'||(c.heaterOn&&c.boiled)||
+        !validWaterVolume(c.waterLiters)||!Number.isFinite(c.temperature)||c.temperature<KETTLE_MODEL.roomTemperature||c.temperature>KETTLE_MODEL.boilingTemperature||
+        !Number.isFinite(c.heatingJoules)||c.heatingJoules<0)return null;
+    }
     if(c.physicalFlip!==undefined&&typeof c.physicalFlip!=='boolean')return null;
     if(isVoltageSource(c.type)){c.internalResistance??=0;if(!validInternalResistance(c.internalResistance))return null;}
     if(c.type==='mains'&&c.internalResistance!==0)return null;

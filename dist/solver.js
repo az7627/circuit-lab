@@ -4,11 +4,12 @@
  * have infinite resistance. A voltage supernode formulation avoids the
  * singular matrices caused by open circuits and floating components.
  */
-import {contactIndex,socketConnections,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.3';
-import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.3';
-const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','energyMeter','socket','ground']);
+import {contactIndex,socketConnections,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.4';
+import {kettleSwitchOn} from './thermal.js?v=2.11.0-beta.4';
+import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.4';
+const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','householdHeater','energyMeter','socket','ground']);
 const HOUSEHOLD_CONTACTS = new Set(['energyMeter','socket','ground']);
-const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater','householdLamp','householdKettle']);
+const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater','householdLamp','householdKettle','householdHeater']);
 const resistanceOf = (component) => component.type === 'fuse' ? 0.2 : isHouseholdLoad(component.type) ? householdResistance(component.value) : component.value;
 const VOLTAGE_EPSILON = 1e-9;
 const SHORT_SOURCE_RESISTANCE = .5;
@@ -263,10 +264,10 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     union.join(a, b);
     wireEdges.push({ a, b, weight: 1, wireId: wire.id });
   }
-  for(const [socket,kettle] of plugs.sockets){
-    joinContact(`${socket}:0`,`${kettle}:0`,socket);
-    joinContact(`${socket}:1`,`${kettle}:1`);
-    joinContact(`${socket}:2`,`${kettle}:2`);
+  for(const [socket,appliance] of plugs.sockets){
+    joinContact(`${socket}:0`,`${appliance.id}:0`,socket);
+    joinContact(`${socket}:1`,`${appliance.id}:1`);
+    if(terminalIndices(appliance.type).includes(2))joinContact(`${socket}:2`,`${appliance.id}:2`);
   }
   const grounds=components.filter(c=>c.type==='ground');
   const grounded=new Set();
@@ -343,7 +344,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
   const {group,offset,groupCount}=constraints;
 
   try {
-    const loads = branches.filter(branch=>(RESISTIVE_TYPES.has(branch.type)&&branch.value>0)||(branch.type==='fuse'&&!branch.blown)||branch.type==='led'||(isVoltageSource(branch.type)&&branch.internalResistance>0)||(branch.type==='capacitor'&&transient?.dt>0)||(branch.type==='inductor'&&dynamicInductors));
+    const loads = branches.filter(branch=>(RESISTIVE_TYPES.has(branch.type)&&branch.value>0&&(branch.type!=='householdKettle'||kettleSwitchOn(branch)))||(branch.type==='fuse'&&!branch.blown)||branch.type==='led'||(isVoltageSource(branch.type)&&branch.internalResistance>0)||(branch.type==='capacitor'&&transient?.dt>0)||(branch.type==='inductor'&&dynamicInductors));
     const models=new Map(),guess=new Map(loads.map(load=>[load.id,0]));
     const nonlinear=loads.some(load=>load.type==='led'||(load.type==='motor'&&!transient));
     let voltage=offset.slice();
