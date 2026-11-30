@@ -142,7 +142,15 @@ async function buildMeteredSocketCircuit(){
     await kettle.locator('[data-kettle-state="heating"]').waitFor();
     assert.notEqual(await kettle.locator('.kettle-indicator').getAttribute('fill'),offColor);
     await workbench.waitForFunction(()=>parseFloat(document.getElementById('kettleTemperature')?.textContent)>20.2);
-    await workbench.locator('#kettleToggle').click();
+    const stopped=await workbench.evaluate(()=>{
+      const toggle=document.getElementById('kettleToggle');
+      toggle.focus();
+      toggle.click();
+      const data=JSON.parse(localStorage.getItem('circuit-lab-experiments-v2'));
+      const kettle=data.experiments.find(exp=>exp.id===data.activeId).state.components.find(part=>part.id==='j1');
+      return {heaterOn:kettle.heaterOn,focused:document.activeElement===toggle};
+    });
+    assert.deepEqual(stopped,{heaterOn:false,focused:true});
     assert.equal(await kettle.locator('.kettle-indicator').getAttribute('fill'),offColor);
     await workbench.locator('#kettleToggle').click();
     await workbench.waitForFunction(()=>document.getElementById('kettleHeatStatus')?.textContent==='沸腾断电',null,{timeout:60000});

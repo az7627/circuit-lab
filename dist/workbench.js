@@ -353,7 +353,7 @@ function renderKettleControls(c){
   const {minLiters,maxLiters}=KETTLE_MODEL;
   const heading=$('componentProperties').querySelector('.selected-info');
   heading.insertAdjacentHTML('afterend',`<div class="kettle-heat-status"><strong id="kettleTemperature"></strong><span id="kettleHeatStatus" role="status"></span></div>
-    <button id="kettleToggle" class="switch-action"></button>
+    <button id="kettleToggle" type="button" class="switch-action"></button>
     <label class="property-label" for="waterLiters">水量<span>${minLiters}–${maxLiters} L</span></label>
     <label class="value-input"><input id="waterLiters" type="number" min="${minLiters}" max="${maxLiters}" step=".1" value="${c.waterLiters}"><span>L</span></label>
     <div id="kettleThermal" class="component-physics"></div>
@@ -363,7 +363,11 @@ function renderKettleControls(c){
     pushHistory();
     c.heaterOn=!kettleSwitchOn(c);
     c.boiled=false;
-    update({route:false});
+    persist();
+    recompute();
+    renderBoard();
+    renderReadings();
+    audio.sync(state.components,solution.components,store.data.settings);
   };
   $('waterLiters').onchange=event=>{
     const input=event.target,liters=input.valueAsNumber;
