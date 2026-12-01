@@ -47,7 +47,10 @@ try{
     await page.screenshot({path:`artifacts/ui/drag-active-${scenario.label}.png`});
     const sourceColor=await card.evaluate(el=>getComputedStyle(el).backgroundColor);assert.ok(!/rgb\(2[0-9]{2}, 2[0-9]{2}, 2[0-9]{2}\)/.test(sourceColor),'Dark dragging must not expose a light active background');
     await input('up');assert.equal(await count(),1,'A drop must create exactly one component');
-    await page.waitForTimeout(350);
+    await page.waitForFunction(()=>{
+      const data=JSON.parse(localStorage.getItem('circuit-lab-experiments-v2'));
+      return data?.experiments.find(experiment=>experiment.id===data.activeId)?.state.components.length===1;
+    });
     const saved=await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('circuit-lab-experiments-v2'));return d.experiments.find(e=>e.id===d.activeId).state.components[0];});
     near(saved.x,expected.x);near(saved.y,expected.y);
     assert.equal(await page.locator('.library-drag-preview').count(),0);

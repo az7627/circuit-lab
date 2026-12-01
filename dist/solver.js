@@ -4,9 +4,9 @@
  * have infinite resistance. A voltage supernode formulation avoids the
  * singular matrices caused by open circuits and floating components.
  */
-import {contactIndex,socketConnections,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.4';
-import {kettleSwitchOn} from './thermal.js?v=2.11.0-beta.4';
-import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.4';
+import {contactIndex,socketConnections,socketCurrentId,socketPins,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.6';
+import {kettleSwitchOn} from './thermal.js?v=2.11.0-beta.6';
+import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.6';
 const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','householdHeater','energyMeter','socket','ground']);
 const HOUSEHOLD_CONTACTS = new Set(['energyMeter','socket','ground']);
 const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater','householdLamp','householdKettle','householdHeater']);
@@ -232,8 +232,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
       ids.has(component.id) || !TYPES.has(component.type)) return invalid();
     if(component.type==='spdt'&&![1,2].includes(component.position))return invalid('请选择双掷开关的支路 1 或 2。');
     if(isVoltageSource(component.type)&&component.internalResistance!==undefined&&!validInternalResistance(component.internalResistance))return invalid('电源内阻必须是非负有限数值。');
-    if(component.type==='acSource'&&!validAcFrequency(sourceFrequency(component)))return invalid('交流频率须在 0.1–100 Hz 之间。');
-    if(component.type==='mains'&&component.internalResistance>0)return invalid('家庭交流电源使用固定电压的理想模型。');
+    if(isAC(component)&&!validAcFrequency(sourceFrequency(component)))return invalid('交流频率须在 0.1–100 Hz 之间。');
     if(component.type==='breaker'&&component.closed&&component.tripped)return invalid('断路器跳闸后须复位才能合闸。');
     if(component.type==='householdKettle'&&component.caseFault!==undefined&&typeof component.caseFault!=='boolean')return invalid();
     if(component.type==='rheostat'&&component.slider!==undefined&&(!Number.isFinite(component.slider)||component.slider<0||component.slider>1))return invalid('滑片位置须在 0%–100% 之间。');
@@ -250,7 +249,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
   const wireIds = new Set();
   const union = new UnionFind(terminals.size);
   const plugs=socketConnections(components);
-  if(!plugs)return invalid('插座的电器连接无效或重复。');
+  if(!plugs)return invalid('插头与插孔不匹配，或同一个电器被重复插接。');
   function joinContact(from,to,id){
     const a=terminals.get(from),b=terminals.get(to);
     union.join(a,b);
@@ -264,10 +263,10 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     union.join(a, b);
     wireEdges.push({ a, b, weight: 1, wireId: wire.id });
   }
-  for(const [socket,appliance] of plugs.sockets){
-    joinContact(`${socket}:0`,`${appliance.id}:0`,socket);
-    joinContact(`${socket}:1`,`${appliance.id}:1`);
-    if(terminalIndices(appliance.type).includes(2))joinContact(`${socket}:2`,`${appliance.id}:2`);
+  for(const {socket,appliance,pins} of plugs.connections){
+    joinContact(`${socket.id}:0`,`${appliance.id}:0`,socketCurrentId(socket.id,pins));
+    joinContact(`${socket.id}:1`,`${appliance.id}:1`);
+    if(pins===3)joinContact(`${socket.id}:2`,`${appliance.id}:2`);
   }
   const grounds=components.filter(c=>c.type==='ground');
   const grounded=new Set();
@@ -437,7 +436,8 @@ export function solveCircuit(components, wires, junctions = [], transient = null
       const a=node(c,0),b=node(c,c.type==='energyMeter'?2:1);
       const sameIsland=electrical.find(a)===electrical.find(b);
       const drop=sameIsland?clean(voltage[a]-voltage[b]):0;
-      const current=cleanCurrent(currents.get(c.id)??0);
+      const current=cleanCurrent(c.type==='socket'?
+        socketPins.reduce((sum,pins)=>sum+(currents.get(socketCurrentId(c.id,pins))??0),0):currents.get(c.id)??0);
       readings[c.id]={voltage:drop,current,power:clean(drop*current)};
       if(sameIsland&&acIslands.has(electrical.find(a)))readings[c.id].alternating=true;
       if(c.type==='socket')readings[c.id].grounded=grounded.has(c.id);

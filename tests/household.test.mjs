@@ -3,12 +3,13 @@ import {test} from 'node:test';
 import {normalizeState} from '../dist/data.js';
 import {electricalSignature} from '../dist/connections.js';
 import {parseExperiment,serializeExperiment} from '../dist/files.js';
-import {convertView} from '../dist/layout.js';
+import {convertView,routeApplianceCord,routeIsClear} from '../dist/layout.js';
 import {terminalLabel} from '../dist/meters.js';
 import {component,createPreset} from '../dist/models.js';
 import {CircuitSimulation} from '../dist/simulation.js';
 import {solveCircuit} from '../dist/solver.js';
 import {advanceKettle,KETTLE_MODEL,refillKettle,storedWaterHeat} from '../dist/thermal.js';
+import {applianceCordPorts,componentPoint,socketCordPorts} from '../dist/visuals.js';
 
 const wires = pairs => pairs.map(([a,b],i)=>({id:`w${i+1}`,a,b}));
 const near = (actual,expected,tolerance=1e-3) => assert.ok(Math.abs(actual-expected)<tolerance,`${actual} != ${expected}`);
@@ -100,7 +101,7 @@ function meteredSocket(){
     component('y1','mains',180,380),
     component('b1','energyMeter',390,380),
     component('k1','breaker',570,275),
-    {...component('x1','socket',750,380),pluggedAppliance:'j1'},
+    {...component('x1','socket',750,380),pluggedThree:'j1'},
     {...component('j1','householdKettle',930,380),heaterOn:true},
     component('p1','ground',750,190)
   ];
@@ -120,13 +121,13 @@ test('the energy meter measures real power drawn through the socket and saves ac
   near(measurements.j1.power,1000);
   near(meter.energyKWh,1000*.1/3_600_000,1e-9);
   assert.equal(simulation.read(components,leads).components.j1.grounded,true);
-  const loaded=parseExperiment(serializeExperiment(state,'电能表与三孔插座')).state;
+  const loaded=parseExperiment(serializeExperiment(state,'电能表与五孔插座')).state;
   assert.equal(loaded.components[1].energyKWh,meter.energyKWh);
   const signature=electricalSignature(loaded);
   convertView(loaded,'schematic');convertView(loaded,'physical');
   assert.equal(electricalSignature(loaded),signature);
-  assert.equal(loaded.components[3].pluggedAppliance,kettle.id);
-  socket.pluggedAppliance=null;
+  assert.equal(loaded.components[3].pluggedThree,kettle.id);
+  socket.pluggedThree=null;
   const unplugged=simulation.advance(components,leads,[],.02);
   near(unplugged.measurements.x1.voltage,220);
   near(unplugged.measurements.j1.power,0);
@@ -154,10 +155,10 @@ test('a line-to-case fault raises floating case voltage and trips the breaker th
 
 test('a socket cannot share an appliance or add manual conductors to a plugged appliance',()=>{
   const state=meteredSocket();
-  state.components.push({...component('x2','socket',700,180),pluggedAppliance:'j1'});
+  state.components.push({...component('x2','socket',700,180),pluggedThree:'j1'});
   assert.equal(normalizeState(state),null);
   assert.equal(solveCircuit(state.components,state.wires).status,'invalid');
-  state.components.at(-1).pluggedAppliance=null;
+  state.components.at(-1).pluggedThree=null;
   state.wires.push({id:'w7',a:'j1:1',b:'y1:1'});
   assert.equal(normalizeState(state),null);
   assert.equal(solveCircuit(state.components,state.wires).status,'invalid');
@@ -209,20 +210,82 @@ test('the kettle switch stops electrical draw and the boiling thermostat opens t
 test('a socket powers two-pin lighting and heaters while preserving legacy kettle plugs',()=>{
   const state=meteredSocket(),simulation=new CircuitSimulation();
   const socket=state.components[3],kettle=state.components[4];
-  delete socket.pluggedAppliance;
+  delete socket.pluggedThree;
+  delete socket.pluggedTwo;
   socket.pluggedKettle='j1';
   delete kettle.heaterOn;
   const restored=normalizeState(state);
-  assert.equal(restored.components[3].pluggedAppliance,'j1');
+  assert.equal(restored.components[3].pluggedThree,'j1');
   assert.equal(restored.components[3].pluggedKettle,undefined);
   assert.equal(restored.components[4].heaterOn,true);
   const lamp=component('h1','householdLamp',500,100),heater=component('i1','householdHeater',700,100);
   restored.components.push(lamp,heater);
+  restored.components[3].pluggedThree=null;
   for(const appliance of [lamp,heater]){
-    restored.components[3].pluggedAppliance=appliance.id;
+    restored.components[3].pluggedTwo=appliance.id;
     const {measurements}=simulation.advance(restored.components,restored.wires,[],.02);
     near(measurements[appliance.id].power,appliance.value);
     near(measurements.j1.power,0);
     near(measurements.b1.power,appliance.value);
   }
+  delete socket.pluggedKettle;
+  state.components.push(lamp);
+  socket.pluggedAppliance=lamp.id;
+  const migrated=normalizeState(state).components[3];
+  assert.equal(migrated.pluggedTwo,lamp.id);
+  assert.equal(migrated.pluggedThree,null);
+  assert.equal(migrated.pluggedAppliance,undefined);
+});
+
+test('the five-hole socket powers both plugs and only the three-pin plug exposes PE',()=>{
+  const state=meteredSocket(),socket=state.components[3],lamp=component('h1','householdLamp',750,570);
+  state.components.push(lamp);
+  socket.pluggedTwo=lamp.id;
+  const simulation=new CircuitSimulation(),result=simulation.advance(state.components,state.wires,[],.02);
+  near(result.measurements.h1.power,60);
+  near(result.measurements.j1.power,1000);
+  near(result.measurements.x1.power,1060);
+  near(result.measurements.b1.power,1060);
+  assert.equal(result.components.j1.grounded,true);
+  assert.equal(result.components.h1.grounded,undefined);
+  const loaded=parseExperiment(serializeExperiment(state,'双插头')).state;
+  assert.equal(loaded.components[3].pluggedTwo,'h1');
+  assert.equal(loaded.components[3].pluggedThree,'j1');
+  [socket.pluggedTwo,socket.pluggedThree]=[socket.pluggedThree,socket.pluggedTwo];
+  assert.equal(normalizeState(state),null);
+  assert.equal(solveCircuit(state.components,state.wires).status,'invalid');
+});
+
+test('appliance cords meet the rotated and flipped molded exits and avoid intervening cases',()=>{
+  const state=createPreset('free'),socket=component('x1','socket',180,300),kettle=component('j1','householdKettle',540,300);
+  const lamp=component('h1','householdLamp',540,130),breaker=component('k1','breaker',352,317);
+  state.components=[socket,kettle,lamp,breaker];
+  for(const [angle,flip] of [[0,false],[90,false],[180,true],[270,true]]){
+    socket.angle=angle;socket.physicalFlip=flip;kettle.physicalFlip=!flip;
+    for(const [pins,appliance] of [[2,lamp],[3,kettle]]){
+      const points=routeApplianceCord(state,socket,appliance,pins);
+      assert.deepEqual(points[0],componentPoint(socket,socketCordPorts[pins],'physical'));
+      assert.deepEqual(points.at(-1),componentPoint(appliance,applianceCordPorts[appliance.type],'physical'));
+      assert.equal(routeIsClear(points,state,{a:'unused:0',b:'unused:1'},'physical'),true,`angle ${angle}, ${pins} pins`);
+    }
+  }
+});
+
+test('mains voltage, frequency and series resistance affect the delivered waveform',()=>{
+  const state=createPreset('free'),mains=component('y1','mains',100,100,120),load=component('r1','resistor',300,100,110);
+  mains.frequency=60;mains.internalResistance=10;
+  state.components=[mains,load];state.wires=wires([['y1:0','r1:0'],['r1:1','y1:1']]);
+  const loaded=parseExperiment(serializeExperiment(state,'可调交流电')).state,source=loaded.components[0];
+  assert.deepEqual([source.value,source.frequency,source.internalResistance],[120,60,10]);
+  const peak=solveCircuit(loaded.components,loaded.wires,[],{time:1/240});
+  near(Math.abs(peak.components.r1.voltage),110*Math.SQRT2);
+  near(Math.abs(peak.components.r1.current),Math.SQRT2);
+  near(solveCircuit(loaded.components,loaded.wires,[],{time:1/120}).components.r1.current,0);
+  const rms=new CircuitSimulation().advance(loaded.components,loaded.wires,[],.1);
+  near(rms.measurements.r1.voltage,110);
+  near(rms.measurements.r1.power,110);
+  delete mains.frequency;
+  delete mains.internalResistance;
+  const legacy=normalizeState(state).components[0];
+  assert.deepEqual([legacy.frequency,legacy.internalResistance],[50,0]);
 });

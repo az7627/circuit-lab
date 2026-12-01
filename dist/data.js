@@ -1,7 +1,7 @@
-import {acFrequency,definitions,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.4';
-import {upgradeStoredState} from './visuals.js?v=2.11.0-beta.4';
-import {socketAppliance,socketConnections,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.4';
-import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.11.0-beta.4';
+import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.6';
+import {upgradeStoredState} from './visuals.js?v=2.11.0-beta.6';
+import {socketConnections,socketFields,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.6';
+import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.11.0-beta.6';
 export const clone=value=>JSON.parse(JSON.stringify(value));
 /** Editing can delete a part that an inactive drawing still references. Its
  * wiring cache is disposable; the active circuit and surviving poses are not.
@@ -34,11 +34,6 @@ export function normalizeState(input){
     if(c.type==='spdt'&&![1,2].includes(c.position))return null;
     if(c.type==='breaker'){c.tripped??=false;if(typeof c.tripped!=='boolean'||(c.closed&&c.tripped))return null;}
     if(c.type==='energyMeter'){c.energyKWh??=0;if(!Number.isFinite(c.energyKWh))return null;}
-    if(c.type==='socket'){
-      c.pluggedAppliance=socketAppliance(c);
-      delete c.pluggedKettle;
-      if(c.pluggedAppliance!==null&&typeof c.pluggedAppliance!=='string')return null;
-    }
     if(c.type==='householdKettle'){
       c.caseFault??=false;c.heaterOn??=true;c.boiled??=false;
       c.waterLiters??=KETTLE_MODEL.defaultLiters;c.temperature??=KETTLE_MODEL.roomTemperature;c.heatingJoules??=0;
@@ -48,14 +43,18 @@ export function normalizeState(input){
     }
     if(c.physicalFlip!==undefined&&typeof c.physicalFlip!=='boolean')return null;
     if(isVoltageSource(c.type)){c.internalResistance??=0;if(!validInternalResistance(c.internalResistance))return null;}
-    if(c.type==='mains'&&c.internalResistance!==0)return null;
-    if(c.type==='acSource'){c.frequency??=acFrequency.default;if(!validAcFrequency(c.frequency))return null;}
+    if(isAlternatingSource(c.type)){c.frequency??=acFrequency.default;if(!validAcFrequency(c.frequency))return null;}
     if(c.type==='rheostat'){c.slider??=1;if(!Number.isFinite(c.slider)||c.slider<0||c.slider>1)return null;}
     if(c.type==='capacitor'){c.chargeVoltage??=0;if(!Number.isFinite(c.chargeVoltage)||Math.abs(c.chargeVoltage)>1000000)return null;}
     if(c.type==='motor'){c.stalled??=false;if(typeof c.stalled!=='boolean')return null;}
     ids.add(c.id);for(const index of terminalIndices(c.type))terminals.add(`${c.id}:${index}`);
   }
   const plugs=socketConnections(d.components);if(!plugs)return null;
+  for(const c of d.components.filter(c=>c.type==='socket')){
+    c.pluggedTwo=null;c.pluggedThree=null;
+    delete c.pluggedKettle;delete c.pluggedAppliance;
+  }
+  for(const {socket,appliance,pins} of plugs.connections)socket[socketFields[pins]]=appliance.id;
   for(const n of d.junctions){if(!n||!/^n\d+$/.test(n.id)||!Number.isSafeInteger(Number(n.id.slice(1)))||Number(n.id.slice(1))>=Number.MAX_SAFE_INTEGER||ids.has(n.id)||!Number.isFinite(n.x)||!Number.isFinite(n.y))return null;ids.add(n.id);terminals.add(`${n.id}:0`);}
   const validRoute=(route,limit)=>Array.isArray(route)&&route.length<=limit&&route.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y));
   for(const w of d.wires){if(!w||!/^w\d+$/.test(w.id)||wireIds.has(w.id)||!terminals.has(w.a)||!terminals.has(w.b)||w.a===w.b||usesPluggedTerminal(w,plugs.plugged)||(w.via!=null&&!validRoute(w.via,100))||(w.physicalVia!==undefined&&!validRoute(w.physicalVia,2048)))return null;wireIds.add(w.id);}

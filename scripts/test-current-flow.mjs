@@ -111,7 +111,7 @@ async function buildMeteredSocketCircuit(){
   try{
     await workbench.goto(`http://127.0.0.1:${port}`);
     await workbench.locator('#emptyCreateButton').click();
-    await workbench.locator('#experimentNameInput').fill('电能表和三孔插座');
+    await workbench.locator('#experimentNameInput').fill('电能表和五孔插座');
     await workbench.locator('#nameSubmit').click();
     for(const type of ['mains','energyMeter','breaker','socket','householdKettle','ground','householdLamp','householdHeater']){
       await workbench.locator(`[data-add="${type}"]`).click();
@@ -121,15 +121,32 @@ async function buildMeteredSocketCircuit(){
     assert.equal(await workbench.locator('[data-owner-component="x1"]').count(),3);
     await connectPairs(workbench,[['y1:0','b1:0'],['y1:1','b1:2'],['b1:1','k1:0'],['k1:1','x1:0'],['b1:3','x1:1']]);
     const choose=id=>choosePart(workbench,id);
+    await choose('y1');
+    for(const [selector,value] of [['#propertyNumber','125'],['#sourceFrequency','60'],['#internalResistance','2']]){
+      await workbench.locator(selector).fill(value);await workbench.locator(selector).press('Tab');
+    }
+    assert.match(await workbench.locator('[data-component="y1"]').textContent(),/125 V.*60 Hz/s);
+    for(const [selector,value] of [['#propertyNumber','220'],['#sourceFrequency','50'],['#internalResistance','0']]){
+      await workbench.locator(selector).fill(value);await workbench.locator(selector).press('Tab');
+    }
+    assert.equal(await workbench.locator('[data-owner-component="h1"]').count(),2);
+    await choose('x1');
+    assert.deepEqual(await workbench.locator('#socketPlug2 option').evaluateAll(options=>options.map(option=>option.value)),['','h1','i1']);
+    assert.deepEqual(await workbench.locator('#socketPlug3 option').evaluateAll(options=>options.map(option=>option.value)),['','j1']);
     for(const [appliance,watts] of [['h1',60],['i1',1200]]){
-      await choose('x1');await workbench.locator('#socketPlug').selectOption(appliance);
+      await choose('x1');await workbench.locator('#socketPlug2').selectOption(appliance);
       await choose('b1');await workbench.waitForFunction(watts=>{
         const power=document.getElementById('componentPhysics')?.textContent.match(/有功功率 (\d+(?:\.\d+)?) W/);
         return power&&Math.abs(Number(power[1])-watts)<.25;
       },watts);
     }
     await choose('k1');await workbench.locator('#propertyNumber').fill('16');await workbench.locator('#propertyNumber').press('Tab');
-    await choose('x1');await workbench.locator('#socketPlug').selectOption('j1');
+    await choose('x1');
+    await workbench.locator('#socketPlug2').selectOption('h1');
+    await workbench.locator('#socketPlug3').selectOption('j1');
+    assert.equal(await workbench.locator('[data-plug="x1"][data-plug-pins="2"]').count(),1);
+    assert.equal(await workbench.locator('[data-plug="x1"][data-plug-pins="3"]').count(),1);
+    await workbench.locator('#socketPlug2').selectOption('');
     assert.equal(await workbench.locator('[data-plug="x1"]').count(),1);
     assert.equal(await workbench.locator('[data-owner-component="j1"]').count(),0);
     const kettle=workbench.locator('[data-component="j1"]');
@@ -169,7 +186,7 @@ async function buildMeteredSocketCircuit(){
     await choose('j1');assert.match(await workbench.locator('#caseStatus').textContent(),/外壳已接地/);
     await choose('b1');await workbench.locator('#resetEnergy').click();
     assert.equal(await workbench.locator('#energyKWh').textContent(),'0.000000 kWh');
-    await choose('x1');await workbench.locator('#socketPlug').selectOption('');
+    await choose('x1');await workbench.locator('#socketPlug3').selectOption('');
     assert.equal(await workbench.locator('[data-plug="x1"]').count(),0);
     assert.equal(await workbench.locator('[data-owner-component="j1"]').count(),3);
     results.push({label:'household: outlet appliance selection, heating indication, boiling cutoff, energy and grounding'});

@@ -1,4 +1,4 @@
-import {KETTLE_MODEL} from './thermal.js?v=2.11.0-beta.4';
+import {KETTLE_MODEL} from './thermal.js?v=2.11.0-beta.6';
 
 export const definitions = {
   battery: { name: '电源', english: 'DC power', prefix: 'E', note:'电动势与内阻可调 · 支持串联或并联', value: 6, unit: 'V', min: 0, max: 24, step: .5 },
@@ -17,10 +17,10 @@ export const definitions = {
   led: { name:'发光二极管',english:'LED',prefix:'LED',idPrefix:'g',value:2.4,unit:'V',min:1.2,max:4.5,step:.1,note:'正向导通、反向截止 · 建议串联限流电阻' },
   inductor: { name:'线圈',english:'Inductor',prefix:'Co',idPrefix:'q',value:100,unit:'mH',min:1,max:2200,step:1,note:'交流中模拟感抗与相位滞后 · 稳态直流视为理想短路' },
   fuse: { name:'保险丝',english:'Fuse',prefix:'F',value:1,unit:'A',min:.05,max:10,step:.05,note:'冷态电阻 0.2 Ω · 超过额定电流熔断' },
-  mains: { name:'家庭交流电源',english:'Household AC supply',prefix:'PS',idPrefix:'y',value:220,note:'单相 220 V 有效值 · 50 Hz · L 火线和 N 零线' },
+  mains: { name:'家庭交流电源',english:'Household AC supply',prefix:'PS',idPrefix:'y',value:220,unit:'V',min:0,max:250,step:1,note:'单相交流教学电源 · 电压有效值、频率与内阻可调 · L 和 N' },
   breaker: { name:'空气开关',english:'Circuit breaker',prefix:'QF',idPrefix:'k',value:6,unit:'A',min:1,max:32,step:.5,note:'单极断路器 · 模拟过载与短路跳闸 · 排除故障后可复位' },
   energyMeter: { name:'电能表',english:'Energy meter',prefix:'Wh',idPrefix:'b',value:0,note:'独立的 L 与 N 进出端 · 按实际有功功率累计净电能' },
-  socket: { name:'三孔插座',english:'Three-pin socket',prefix:'XS',idPrefix:'x',value:0,note:'从属性中插拔家用电器 · 两脚插头接 L、N，三脚插头还接 PE' },
+  socket: { name:'五孔插座',english:'Two- and three-pin socket',prefix:'XS',idPrefix:'x',value:0,note:'两孔接两脚插头，三孔接三脚带地线插头。两组插孔可独立使用。' },
   ground: { name:'保护接地',english:'Protective earth',prefix:'PE',idPrefix:'p',value:0,note:'教学模型的公共参考地 · 与电源侧零线相连' },
   householdLamp: { name:'照明灯',english:'Household lamp',prefix:'EL',idPrefix:'h',value:60,unit:'W',min:5,max:150,step:5,note:'以 220 V 下的额定功率换算固定电阻' },
   householdKettle: { name:'电热水壶',english:'Electric kettle',prefix:'EK',idPrefix:'j',value:1000,unit:'W',min:200,max:2400,step:50,note:'电热丝将电能转化为热量 · 水量、实际功率和散热共同影响升温速度' },
@@ -30,8 +30,7 @@ export const DEFAULT_VIEW_MODE = 'physical';
 export const acFrequency = { default: 50, min: .1, max: 100 };
 export const HOUSEHOLD_VOLTAGE = definitions.mains.value;
 export const isAlternatingSource = type => type === 'acSource' || type === 'mains';
-export const sourceFrequency = source => source.type === 'mains' ? 50 :
-  source.type === 'acSource' ? source.frequency ?? acFrequency.default : 0;
+export const sourceFrequency = source => isAlternatingSource(source.type) ? source.frequency ?? acFrequency.default : 0;
 export const isVoltageSource = type => type === 'battery' || isAlternatingSource(type);
 export const isManualSwitch = type => type === 'switch' || type === 'breaker' || type === 'spdt';
 export const isHouseholdLoad = type => type==='householdLamp'||type==='householdKettle'||type==='householdHeater';
@@ -39,8 +38,7 @@ export const householdResistance = power => HOUSEHOLD_VOLTAGE ** 2 / power;
 export const validAcFrequency = value => Number.isFinite(value) && value >= acFrequency.min && value <= acFrequency.max;
 export function validComponentValue(type,value) {
   if(!Number.isFinite(value))return false;
-  if(type==='mains')return value===HOUSEHOLD_VOLTAGE;
-  if(type==='acSource')return value>=0&&Number.isFinite(value*Math.SQRT2);
+  if(isAlternatingSource(type))return value>=0&&Number.isFinite(value*Math.SQRT2);
   if(isHouseholdLoad(type))return value>0&&Number.isFinite(householdResistance(value));
   return type==='battery'||!definitions[type]?.unit||(value>0&&Number.isFinite(1/value));
 }
@@ -52,11 +50,11 @@ export const component = (id, type, x, y, value, angle = 0) => ({
   ...(type==='fuse'?{blown:false}:{}),
   ...(type==='breaker'?{tripped:false}:{}),
   ...(type==='energyMeter'?{energyKWh:0}:{}),
-  ...(type==='socket'?{pluggedAppliance:null}:{}),
+  ...(type==='socket'?{pluggedTwo:null,pluggedThree:null}:{}),
   ...(type==='householdKettle'?{caseFault:false,heaterOn:false,boiled:false,waterLiters:KETTLE_MODEL.defaultLiters,temperature:KETTLE_MODEL.roomTemperature,heatingJoules:0}:{}),
   ...(type==='spdt'?{position:1}:{}),
   ...(isVoltageSource(type)?{internalResistance:0}:{}),
-  ...(type==='acSource'?{frequency:acFrequency.default}:{}),
+  ...(isAlternatingSource(type)?{frequency:acFrequency.default}:{}),
   ...(type==='rheostat'?{slider:.5}:{}),
   ...(type==='capacitor'?{chargeVoltage:0}:{}),
   ...(type==='motor'?{stalled:false}:{})
@@ -66,8 +64,8 @@ export function normalizeComponentPreset(type, input) {
   const preset = {};
   if (!input || !Object.hasOwn(definitions, type)) return preset;
   if (definitions[type].unit && validComponentValue(type, input.value)) preset.value = input.value;
-  if (isVoltageSource(type) && type !== 'mains' && validInternalResistance(input.internalResistance)) preset.internalResistance = input.internalResistance;
-  if (type === 'acSource' && validAcFrequency(input.frequency)) preset.frequency = input.frequency;
+  if (isVoltageSource(type) && validInternalResistance(input.internalResistance)) preset.internalResistance = input.internalResistance;
+  if (isAlternatingSource(type) && validAcFrequency(input.frequency)) preset.frequency = input.frequency;
   if (type === 'rheostat' && Number.isFinite(input.slider) && input.slider >= 0 && input.slider <= 1) preset.slider = input.slider;
   if ((type === 'switch' || type === 'breaker') && typeof input.closed === 'boolean') preset.closed = input.closed;
   if (type === 'spdt' && [1, 2].includes(input.position)) preset.position = input.position;

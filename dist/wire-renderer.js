@@ -1,4 +1,5 @@
-const key=element=>element.dataset.wire??element.dataset.component??element.dataset.plug??`${element.localName}:${element.classList[0]??''}`;
+const key=element=>element.dataset.wire??element.dataset.component??
+  (element.dataset.plug?`${element.dataset.plug}:${element.dataset.plugPins}`:`${element.localName}:${element.classList[0]??''}`);
 
 function patch(parent,source){
   const wanted=[...source.children],keys=new Set(wanted.map(key)),available=new Map();
