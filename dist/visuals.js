@@ -1,6 +1,6 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource} from './models.js?v=2.11.0-beta.6';
-import {terminalIndices} from './terminals.js?v=2.11.0-beta.6';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.7';
+import {terminalIndices} from './terminals.js?v=2.11.0-beta.7';
 export function terminalOffset(type,index,mode='schematic') {
   if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
   if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};
@@ -21,11 +21,18 @@ export function componentPoint(c,{x,y},mode='schematic') {
   if(mode==='physical'&&c.physicalFlip)x=-x;
   return {x:c.x+x*Math.cos(r)-y*Math.sin(r),y:c.y+x*Math.sin(r)+y*Math.cos(r)};
 }
-export const socketCordPorts={2:{x:48,y:-23},3:{x:48,y:32}};
+export const socketCordPorts={2:{x:20,y:-23},3:{x:19,y:29}};
 export const applianceCordPorts={
-  householdLamp:{x:51,y:14},
-  householdKettle:{x:51,y:25},
-  householdHeater:{x:51,y:25}
+  physical:{
+    householdLamp:{x:38,y:12,clearanceX:43},
+    householdKettle:{x:32,y:24,clearanceX:53},
+    householdHeater:{x:43,y:24,clearanceX:49}
+  },
+  schematic:{
+    householdLamp:{x:21,y:14,clearanceX:62},
+    householdKettle:{x:27,y:15,clearanceX:62},
+    householdHeater:{x:33,y:0,clearanceX:62}
+  }
 };
 export function labelOffset(c) {
   if(c.type==='spdt')return c.angle%180===90?{x:-72,y:4}:{x:0,y:61};

@@ -256,7 +256,7 @@ test('the five-hole socket powers both plugs and only the three-pin plug exposes
   assert.equal(solveCircuit(state.components,state.wires).status,'invalid');
 });
 
-test('appliance cords meet the rotated and flipped molded exits and avoid intervening cases',()=>{
+test('appliance cords meet rotated and flipped plugs and route around intervening cases',()=>{
   const state=createPreset('free'),socket=component('x1','socket',180,300),kettle=component('j1','householdKettle',540,300);
   const lamp=component('h1','householdLamp',540,130),breaker=component('k1','breaker',352,317);
   state.components=[socket,kettle,lamp,breaker];
@@ -264,9 +264,31 @@ test('appliance cords meet the rotated and flipped molded exits and avoid interv
     socket.angle=angle;socket.physicalFlip=flip;kettle.physicalFlip=!flip;
     for(const [pins,appliance] of [[2,lamp],[3,kettle]]){
       const points=routeApplianceCord(state,socket,appliance,pins);
-      assert.deepEqual(points[0],componentPoint(socket,socketCordPorts[pins],'physical'));
-      assert.deepEqual(points.at(-1),componentPoint(appliance,applianceCordPorts[appliance.type],'physical'));
-      assert.equal(routeIsClear(points,state,{a:'unused:0',b:'unused:1'},'physical'),true,`angle ${angle}, ${pins} pins`);
+      for(const [part,port,point] of [[socket,socketCordPorts[pins],points[0]],[appliance,applianceCordPorts.physical[appliance.type],points.at(-1)]]){
+        assert.ok([-1,1].some(side=>{
+          const anchor=componentPoint(part,{x:port.x*side,y:port.y},'physical');
+          return Math.hypot(point.x-anchor.x,point.y-anchor.y)<1e-6;
+        }));
+      }
+      assert.equal(routeIsClear(points.slice(1,-1),state,{a:'unused:0',b:'unused:1'},'physical'),true,`angle ${angle}, ${pins} pins`);
+    }
+  }
+});
+
+test('moving an appliance to the opposite side picks the facing exits in both views',()=>{
+  const state=createPreset('free'),socket=component('x1','socket',400,300);
+  for(const mode of ['physical','schematic']){
+    state.viewMode=mode;
+    for(const [type,pins] of [['householdLamp',2],['householdKettle',3]]){
+      const appliance=component('load',type,0,300);
+      state.components=[socket,appliance];
+      for(const side of [-1,1]){
+        appliance.x=socket.x+side*220;
+        const points=routeApplianceCord(state,socket,appliance,pins);
+        assert.equal(points[0].x,socket.x+side*socketCordPorts[pins].x);
+        assert.equal(points.at(-1).x,appliance.x-side*applianceCordPorts[mode][type].x);
+        assert.ok(points.every(point=>point.x>=Math.min(socket.x,appliance.x)&&point.x<=Math.max(socket.x,appliance.x)));
+      }
     }
   }
 });

@@ -414,9 +414,7 @@ dialog{
 }
 .guide-tabs{flex-wrap:wrap}
 .appliance-cord{fill:none;stroke:var(--text-secondary,#505c68);stroke-width:4;stroke-linecap:round;pointer-events:none}
-.appliance-sleeve{fill:none;stroke:#3e5161;stroke-width:6;stroke-linecap:round}
 #board[data-view-mode="schematic"] .appliance-cord{stroke-width:2;stroke-dasharray:5 4}
-#board[data-view-mode="schematic"] .appliance-sleeve{stroke-width:2}
 .kettle-steam{pointer-events:none}
 .kettle-steam-moving{animation:kettle-steam 1.5s ease-in-out infinite}
 @keyframes kettle-steam{50%{transform:translateY(-5px)}}

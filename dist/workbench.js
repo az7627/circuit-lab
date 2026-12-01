@@ -1,29 +1,29 @@
-import {convertView,routeCircuit,moveItem,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.11.0-beta.6';
-import {isMeter,meterConnection,meterScale,visibleTerminals,terminalLabel} from './meters.js?v=2.11.0-beta.6';
-import {acFrequency,DEFAULT_VIEW_MODE,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.6';
-import {symbol,thumbnail} from './symbols.js?v=2.11.0-beta.6';
-import {physicalSymbol,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.11.0-beta.6';
+import {convertView,routeCircuit,moveItem,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.11.0-beta.7';
+import {isMeter,meterConnection,meterScale,visibleTerminals,terminalLabel} from './meters.js?v=2.11.0-beta.7';
+import {acFrequency,DEFAULT_VIEW_MODE,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.7';
+import {symbol,thumbnail} from './symbols.js?v=2.11.0-beta.7';
+import {physicalSymbol,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.11.0-beta.7';
 import {icons,icon} from './icons.js?v=2.10.0-beta.5';
-import {componentTerminal,componentBounds,componentHitBounds,labelOffset,fitCamera,viewportGeometry,panCamera} from './visuals.js?v=2.11.0-beta.6';
+import {componentTerminal,componentBounds,componentHitBounds,labelOffset,fitCamera,viewportGeometry,panCamera} from './visuals.js?v=2.11.0-beta.7';
 import {wirePoints,projectOnWire,splitWire,simplifyTrace,tracedRoute,nearestConnection} from './wiring.js?v=wire-curve-1';
-import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.11.0-beta.6';
-import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.11.0-beta.6';
-import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.11.0-beta.6';
+import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.11.0-beta.7';
+import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.11.0-beta.7';
+import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.11.0-beta.7';
 import {BellAudio} from './audio.js?v=2.6';
 import {RotorMotion} from './motion.js?v=2.6';
-import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.11.0-beta.6';
+import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.11.0-beta.7';
 import {saveFile,androidSystemBars,systemDesktop} from './platform.js?v=2.9.1';
 import {zoomView,startPinch,movePinch} from './camera.js';
-import {schematicJunctionDots} from './connections.js?v=2.11.0-beta.6';
-import {CircuitSimulation} from './simulation.js?v=2.11.0-beta.6';
+import {schematicJunctionDots} from './connections.js?v=2.11.0-beta.7';
+import {CircuitSimulation} from './simulation.js?v=2.11.0-beta.7';
 import {bindLibraryDrag} from './library-drag.js?v=2.10.0-beta.4';
-import {renderBoardLayer} from './wire-renderer.js?v=2.11.0-beta.6';
+import {renderBoardLayer} from './wire-renderer.js?v=2.11.0-beta.7';
 import {physicalWireCurve,physicalWirePolyline,straightWire} from './cable-curve.js?v=wire-display-3';
 import {bindWindowGestures} from './window-gestures.js?v=2.10.0';
 import {displayReadings} from './readings.js';
 import {uiScale,normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
-import {appliancePlugPins,socketConnections,socketFields,socketPins} from './terminals.js?v=2.11.0-beta.6';
-import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.11.0-beta.6';
+import {appliancePlugPins,socketConnections,socketFields,socketPins} from './terminals.js?v=2.11.0-beta.7';
+import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.11.0-beta.7';
 
 if(location.protocol==='circuit:'||globalThis.Capacitor?.getPlatform?.()==='android'){
   document.querySelector('.settings-backup p').textContent='实验保存在当前设备。导出备份可保留全部实验与归档内容。';
@@ -227,7 +227,10 @@ function componentDetail(c,reading){
   if(c.type==='breaker'&&c.tripped)return '已跳闸';
   if(c.type==='mains')return `${c.value} V~`;
   if(c.type==='energyMeter')return 'kWh';
-  if(c.type==='socket')return '3＋2 孔';
+  if(c.type==='socket')return socketPins.map(pins=>{
+    const appliance=getComponent(c[socketFields[pins]]);
+    return appliance?label(appliance):'空';
+  }).join(' / ');
   if(c.type==='ground')return 'PE';
   if(c.type==='householdKettle')return kettleStatusText[kettleAppearance(c,componentPower(c,reading)).state];
   if(unit)return `${c.value} ${unit}`;
@@ -270,7 +273,7 @@ function renderBoard(){
   const nodes=state.junctions.map(n=>`<g class="junction-group ${selected===n.id?'selected':''}" data-junction="${n.id}" data-terminal="${n.id}:0" role="button" tabindex="0" aria-label="接线节点 ${n.id.toUpperCase()}"><circle class="junction-hit" cx="${n.x}" cy="${n.y}" r="14"/><circle class="junction-ring" cx="${n.x}" cy="${n.y}" r="11"/><circle class="${physical?'junction-dot':'junction-anchor'} ${pendingTerminal===`${n.id}:0`?'pending':''}" cx="${n.x}" cy="${n.y}" r="5"/></g>`).join('');
   const empty=!state.components.length&&!state.junctions.length?`<g class="empty-board"><text class="canvas-empty" x="${camera.x}" y="${camera.y-15}">一个想法，一次新的实验。</text><text class="canvas-empty" x="${camera.x}" y="${camera.y+15}" style="font-size:11px">添加元件开始搭建 · 拖动空白处自由探索</text></g>`:'';
   const board=$('board');
-  if(!board.querySelector('[data-layer="wires"]'))board.innerHTML=defs+'<g data-layer="cords"/><g data-layer="components"/><g data-layer="wires"/><g data-layer="terminals"/><path id="wirePreview" class="wire-preview"/><g data-layer="empty"/>';
+  if(!board.querySelector('[data-layer="wires"]'))board.innerHTML=defs+'<g data-layer="components"/><g data-layer="cords"/><g data-layer="wires"/><g data-layer="terminals"/><path id="wirePreview" class="wire-preview"/><g data-layer="empty"/>';
   const cords=applianceCords(plugs.connections).map(({id,pins,points})=>`<path class="appliance-cord" data-plug="${id}" data-plug-pins="${pins}" d="${straightWire(points)}"/>`).join('');
   renderBoardLayer(board.querySelector('[data-layer="cords"]'),cords);
   renderBoardLayer(board.querySelector('[data-layer="components"]'),components);

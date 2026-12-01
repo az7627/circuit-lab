@@ -1,4 +1,4 @@
-import {terminalIndices} from './terminals.js?v=2.11.0-beta.6';
+import {terminalIndices} from './terminals.js?v=2.11.0-beta.7';
 
 export const isMeter=type=>type==='ammeter'||type==='voltmeter';
 export const meterRanges=type=>type==='ammeter'?[.6,3]:[3,15];

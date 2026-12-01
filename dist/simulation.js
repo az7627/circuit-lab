@@ -1,6 +1,6 @@
-import {solveCircuit,motorBackEmf} from './solver.js?v=2.11.0-beta.6';
-import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.11.0-beta.6';
-import {advanceKettle} from './thermal.js?v=2.11.0-beta.6';
+import {solveCircuit,motorBackEmf} from './solver.js?v=2.11.0-beta.7';
+import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.11.0-beta.7';
+import {advanceKettle} from './thermal.js?v=2.11.0-beta.7';
 
 const isClosedBreaker = component => component.type==='breaker'&&component.closed&&!component.tripped;
 

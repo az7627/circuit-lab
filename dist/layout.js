@@ -1,11 +1,11 @@
-import {isVoltageSource} from './models.js?v=2.11.0-beta.6';
-import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,labelOffset,socketCordPorts} from './visuals.js?v=2.11.0-beta.6';
-import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.11.0-beta.6';
+import {isVoltageSource} from './models.js?v=2.11.0-beta.7';
+import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,labelOffset,socketCordPorts} from './visuals.js?v=2.11.0-beta.7';
+import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.11.0-beta.7';
 import {wirePoints,simplifyTrace} from './wiring.js?v=2.6';
-import {circuitNets,layoutSchematic} from './topology.js?v=2.11.0-beta.6';
-import {arrangeBench} from './bench.js?v=2.11.0-beta.6';
-import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.11.0-beta.6';
-import {pruneLayoutCaches} from './data.js?v=2.11.0-beta.6';
+import {circuitNets,layoutSchematic} from './topology.js?v=2.11.0-beta.7';
+import {arrangeBench} from './bench.js?v=2.11.0-beta.7';
+import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.11.0-beta.7';
+import {pruneLayoutCaches} from './data.js?v=2.11.0-beta.7';
 
 const eps=1e-6,copy=p=>({x:p.x,y:p.y}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inflate=(b,p)=>({x:b.x-p,y:b.y-p,width:b.width+p*2,height:b.height+p*2});
@@ -405,30 +405,44 @@ function cubicCable(a,b,u,v,reach,bow=0){
 }
 export function routeApplianceCord(state,socket,appliance,pins){
   const mode=state.viewMode,physical=mode==='physical';
-  const end=(component,port)=>{
-    const position=componentPoint(component,port,mode);
-    const outside=componentPoint(component,{x:port.x+1,y:port.y},mode);
-    return {position,direction:{x:Math.round(outside.x-position.x),y:Math.round(outside.y-position.y)}};
-  };
-  const {position:a,direction:u}=end(socket,socketCordPorts[pins]);
-  const {position:b,direction:v}=end(appliance,applianceCordPorts[appliance.type]);
-  const solids=boxesFor(state,mode,2).filter(box=>physical||box.id!==socket.id&&box.id!==appliance.id);
-  const labels=physical?teachingLabels(state):[];
+  const ends=(component,{x,y},clearanceX)=>[-1,1].map(side=>{
+    const anchor=componentPoint(component,{x:side*x,y},mode);
+    const exit=componentPoint(component,{x:side*clearanceX,y},mode);
+    const reach=clearanceX-x;
+    return {anchor,exit,direction:{x:Math.round((exit.x-anchor.x)/reach),y:Math.round((exit.y-anchor.y)/reach)},reach};
+  });
+  const socketEnds=ends(socket,socketCordPorts[pins],physical?44:62);
+  const appliancePort=applianceCordPorts[mode][appliance.type];
+  const applianceEnds=ends(appliance,appliancePort,appliancePort.clearanceX);
+  const pairs=socketEnds.flatMap(from=>applianceEnds.map(to=>{
+    const span=distance(from.exit,to.exit),reach=Math.min(170,span*.34);
+    return {from,to,minLength:span+from.reach+to.reach,curve:cubicCable(from.exit,to.exit,from.direction,to.direction,reach)};
+  })).sort((a,b)=>a.minLength-b.minLength);
+  const solids=boxesFor(state,mode,2),labels=physical?teachingLabels(state):[];
   const clear=(points,boxes)=>points.every((p,i)=>i===0||!boxes.some(box=>clippedLength(points[i-1],p,box)>eps));
-  const reach=Math.min(170,Math.max(28,distance(a,b)*.34));
-  const cable=cubicCable(a,b,u,v,reach);
-  const nearby=[...solids,...labels.filter(box=>!inside(a,box)&&!inside(b,box))];
-  if(clear(cable,nearby))return cable;
-  const stub=(point,direction)=>({x:point.x+direction.x*18,y:point.y+direction.y*18});
-  const start=stub(a,u),endPoint=stub(b,v);
-  for(const obstacles of [nearby,solids]){
-    const path=routeOrthogonal(start,endPoint,obstacles,[],{localMargin:150});
-    if(!path)continue;
-    const full=[a,...path,b],smooth=rounded(full,14);
-    if(clear(smooth,obstacles))return smooth;
-    if(clear(full,obstacles))return full;
+  const complete=({from,to},path)=>[from.anchor,...path,to.anchor];
+  const stub=({exit,direction})=>({x:exit.x+direction.x*12,y:exit.y+direction.y*12});
+  for(const obstacles of physical?[[...solids,...labels],solids]:[solids]){
+    const socketObstacles=obstacles.filter(box=>box.id!==socket.id),applianceObstacles=obstacles.filter(box=>box.id!==appliance.id);
+    let best=null,bestLength=Infinity;
+    for(const pair of pairs){
+      if(pair.minLength>=bestLength)break;
+      const {from,to,curve}=pair;
+      if(!clear([from.anchor,from.exit],socketObstacles)||!clear([to.anchor,to.exit],applianceObstacles))continue;
+      let path=curve;
+      if(!clear(path,obstacles)){
+        const route=routeOrthogonal(stub(from),stub(to),obstacles,[],{localMargin:150});
+        if(!route)continue;
+        const full=[from.exit,...route,to.exit],smooth=rounded(full,14);
+        path=clear(smooth,obstacles)?smooth:full;
+        if(path===full&&!clear(path,obstacles))continue;
+      }
+      const length=lengthOf(path)+from.reach+to.reach;
+      if(length<bestLength){best=complete(pair,path);bestLength=length;}
+    }
+    if(best)return best;
   }
-  return cable;
+  return complete(pairs[0],pairs[0].curve);
 }
 function cableDirections(state,key,boxes){
   const p=pointIn(state,key,'physical'),d=direction(state,key,'physical'),c=state.components.find(c=>c.id===key.split(':')[0]);

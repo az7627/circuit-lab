@@ -131,6 +131,8 @@ async function buildMeteredSocketCircuit(){
     }
     assert.equal(await workbench.locator('[data-owner-component="h1"]').count(),2);
     await choose('x1');
+    const socketLabel=workbench.locator('[data-component="x1"] .component-value');
+    assert.equal(await socketLabel.textContent(),'空 / 空');
     assert.deepEqual(await workbench.locator('#socketPlug2 option').evaluateAll(options=>options.map(option=>option.value)),['','h1','i1']);
     assert.deepEqual(await workbench.locator('#socketPlug3 option').evaluateAll(options=>options.map(option=>option.value)),['','j1']);
     for(const [appliance,watts] of [['h1',60],['i1',1200]]){
@@ -144,9 +146,11 @@ async function buildMeteredSocketCircuit(){
     await choose('x1');
     await workbench.locator('#socketPlug2').selectOption('h1');
     await workbench.locator('#socketPlug3').selectOption('j1');
+    assert.equal(await socketLabel.textContent(),'EL1 / EK1');
     assert.equal(await workbench.locator('[data-plug="x1"][data-plug-pins="2"]').count(),1);
     assert.equal(await workbench.locator('[data-plug="x1"][data-plug-pins="3"]').count(),1);
     await workbench.locator('#socketPlug2').selectOption('');
+    assert.equal(await socketLabel.textContent(),'空 / EK1');
     assert.equal(await workbench.locator('[data-plug="x1"]').count(),1);
     assert.equal(await workbench.locator('[data-owner-component="j1"]').count(),0);
     const kettle=workbench.locator('[data-component="j1"]');
@@ -187,6 +191,7 @@ async function buildMeteredSocketCircuit(){
     await choose('b1');await workbench.locator('#resetEnergy').click();
     assert.equal(await workbench.locator('#energyKWh').textContent(),'0.000000 kWh');
     await choose('x1');await workbench.locator('#socketPlug3').selectOption('');
+    assert.equal(await socketLabel.textContent(),'空 / 空');
     assert.equal(await workbench.locator('[data-plug="x1"]').count(),0);
     assert.equal(await workbench.locator('[data-owner-component="j1"]').count(),3);
     results.push({label:'household: outlet appliance selection, heating indication, boiling cutoff, energy and grounding'});
