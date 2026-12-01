@@ -33,7 +33,7 @@ async function undoReload(original,edited){
   await page.reload();await page.waitForSelector('[data-component="e1"]');await page.waitForTimeout(300);assert.deepEqual((await stored()).wires,edited.wires);
 }
 try{
-  await page.goto(`http://127.0.0.1:${port}`);await page.waitForFunction(()=>document.querySelectorAll('[data-add]').length===15);
+  await page.goto(`http://127.0.0.1:${port}`);await page.waitForFunction(()=>document.querySelector('[data-add="acSource"]') !== null);
   await load(voltmeterTapCircuit(),'电压表端子接线');const measurement=await stored();
   await connect('v1:1','l1:1',measurement.wires.length+1);const measured=await stored();stable(measurement,measured);assert.deepEqual(measured.junctions,measurement.junctions);assert.equal(countWireCrossings(measured),0);close(solveCircuit(measured.components,measured.wires,measured.junctions).components.v1.voltage,0);
   await undoReload(measurement,measured);await shot('voltmeter-tap');

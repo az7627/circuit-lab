@@ -1,6 +1,7 @@
-import {clone,normalizeState} from './data.js?v=2.10.0-beta.5';
-import {definitions,normalizeComponentPreset} from './models.js?v=2.10.0-beta.5';
+import {clone,normalizeState} from './data.js?v=2.11.0';
+import {definitions,normalizeComponentPreset} from './models.js?v=2.11.0';
 import {normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
+import {normalizeLibrarySettings} from './library-settings.js?v=2.11.0';
 export const EXPERIMENTS_KEY='circuit-lab-experiments-v2';
 const defaultSettings={sound:true,volume:.35,motion:true,theme:'system',uiScale:1,fitPhysicalWires:false};
 export function saveErrorMessage(error){
@@ -9,7 +10,7 @@ export function saveErrorMessage(error){
   if(error?.name==='ExperimentDataError')return error.message;
   return `保存失败：${error?.message||'未知错误'}。本次修改尚未保存。`;
 }
-export function emptyCollection(){return {version:2,experiments:[],activeId:null,draft:null,draftName:'未保存的实验',settings:{...defaultSettings,hideTitleBar:false,componentPresets:{}}};}
+export function emptyCollection(){return {version:2,experiments:[],activeId:null,draft:null,draftName:'未保存的实验',settings:{...defaultSettings,...normalizeLibrarySettings(),hideTitleBar:false,componentPresets:{}}};}
 export function normalizeCollection(input){
   if(!input||input.version!==2||!Array.isArray(input.experiments)||input.experiments.length>500)return null;
   const output=emptyCollection(),ids=new Set();
@@ -19,6 +20,7 @@ export function normalizeCollection(input){
   output.settings={sound:input.settings?.sound!==false,volume:Number.isFinite(input.settings?.volume)?Math.max(0,Math.min(1,input.settings.volume)):.35,motion:input.settings?.motion!==false,theme:['system','light','dark'].includes(input.settings?.theme)?input.settings.theme:'system',uiScale:normalizeUiScale(input.settings?.uiScale)};
   output.settings.hideTitleBar=input.settings?.hideTitleBar===true;
   output.settings.fitPhysicalWires=input.settings?.fitPhysicalWires===true;
+  Object.assign(output.settings,normalizeLibrarySettings(input.settings));
   output.settings.componentPresets={};
   for(const type of Object.keys(definitions)){
     const preset=normalizeComponentPreset(type,input.settings?.componentPresets?.[type]);
@@ -43,5 +45,5 @@ export class ExperimentStore{
       d.settings.componentPresets[type]={...d.settings.componentPresets[type],...values};
     });
   }
-  import(input){const valid=normalizeCollection(input);if(!valid)throw new Error('备份文件格式不正确');this.transact(d=>{const ids=new Set(d.experiments.map(e=>e.id));let first=null;for(const e of valid.experiments){if(ids.has(e.id))e.id=`exp_${globalThis.crypto?.randomUUID?.()??Date.now()+'_'+Math.random().toString(36).slice(2)}`;ids.add(e.id);d.experiments.push(e);if(!first&&!e.archived)first=e.id;}if(first)d.activeId=first;else if(valid.draft&&!d.activeId){d.draft=valid.draft;d.draftName=valid.draftName;}if(input.settings?.componentPresets)d.settings.componentPresets=valid.settings.componentPresets;});}
+  import(input){const valid=normalizeCollection(input);if(!valid)throw new Error('备份文件格式不正确');this.transact(d=>{const ids=new Set(d.experiments.map(e=>e.id));let first=null;for(const e of valid.experiments){if(ids.has(e.id))e.id=`exp_${globalThis.crypto?.randomUUID?.()??Date.now()+'_'+Math.random().toString(36).slice(2)}`;ids.add(e.id);d.experiments.push(e);if(!first&&!e.archived)first=e.id;}if(first)d.activeId=first;else if(valid.draft&&!d.activeId){d.draft=valid.draft;d.draftName=valid.draftName;}if(input.settings?.componentPresets)d.settings.componentPresets=valid.settings.componentPresets;if(input.settings&&Object.hasOwn(input.settings,'libraryPreset'))Object.assign(d.settings,normalizeLibrarySettings(valid.settings));});}
 }

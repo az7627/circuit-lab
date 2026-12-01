@@ -86,7 +86,7 @@ test('a common series return follows the lower row without crossing the parallel
 test('mixed series and parallel arrangements never trade a crossing for a shorter cable',()=>{
   const shapes=[['S','L','L'],{parallel:['L','L']},['S','L',{parallel:['L','L','V']}],[{parallel:['L','L','V']},'S','L'],['S',{parallel:[['L',{parallel:['L','L']}],'L']},'R'],[{parallel:['L','L']},{parallel:['L','L']}],{parallel:[['S','L'],['R','L'],'L']},{parallel:['L','L','L','V','V']}];
   for(const shape of shapes){
-    const state=createPreset('free'),counts={};let nextNode=0,nextWire=0;
+    const state=({...createPreset('free'),viewMode:'schematic'}),counts={};let nextNode=0,nextWire=0;
     const node=()=>{const id=`n${++nextNode}`;state.junctions.push({id,x:0,y:0});return `${id}:0`;},connect=(a,b)=>state.wires.push({id:`w${++nextWire}`,a,b});
     state.components=[component('e1','battery',0,0,6)];const start=node(),end=node();connect('e1:1',start);connect('e1:0',end);
     const build=(block,a,b)=>{if(Array.isArray(block)){let previous=a;block.forEach((child,i)=>{const next=i===block.length-1?b:node();build(child,previous,next);previous=next;});}else if(block.parallel)block.parallel.forEach(child=>build(child,a,b));else{const type={S:'switch',L:'lamp',R:'resistor',V:'voltmeter'}[block],id={S:'s',L:'l',R:'r',V:'v'}[block]+(counts[block]=(counts[block]??0)+1);state.components.push(component(id,type,0,0));connect(`${id}:0`,a);connect(`${id}:1`,b);}};
@@ -105,7 +105,7 @@ test('a correctly connected low-range branch ammeter keeps its positive post and
 });
 
 test('successive nested parallel banks retain series order without overlapping equipment',()=>{
-  const state=createPreset('free');state.components=['e1','s1','r0','r1','l1','l2','l3','a1','r2','l4'].map(id=>component(id,id[0]==='e'?'battery':id[0]==='s'?'switch':id[0]==='r'?'resistor':id[0]==='a'?'ammeter':'lamp',0,0));
+  const state=({...createPreset('free'),viewMode:'schematic'});state.components=['e1','s1','r0','r1','l1','l2','l3','a1','r2','l4'].map(id=>component(id,id[0]==='e'?'battery':id[0]==='s'?'switch':id[0]==='r'?'resistor':id[0]==='a'?'ammeter':'lamp',0,0));
   state.wires=[['e1:0','s1:0'],['s1:1','r0:0'],['r0:1','r1:0'],['r0:1','l3:0'],['r1:1','l1:0'],['r1:1','l2:0'],['l1:1','a1:0'],['l2:1','a1:0'],['l3:1','a1:0'],['a1:1','r2:0'],['a1:1','l4:0'],['r2:1','e1:1'],['l4:1','e1:1']].map(([a,b],i)=>({id:`w${i+1}`,a,b}));
   const signature=electricalSignature(state),before=readings(state),hierarchy=tree(analyzeCircuit(state).clusters[0].tree);
   assert.equal(analyzeCircuit(state).clusters[0].kind,'mixed');convertView(state,'physical');assert.equal(electricalSignature(state),signature);assert.deepEqual(tree(analyzeCircuit(state).clusters[0].tree),hierarchy);close(readings(state).current,before.current);
@@ -114,7 +114,7 @@ test('successive nested parallel banks retain series order without overlapping e
 });
 
 test('real mixed circuits and open switches keep their structure',()=>{
-  const state=createPreset('free');state.components=[component('e1','battery',0,0),component('s1','switch',100,0),component('r1','resistor',200,0),component('l1','lamp',300,0),component('l2','lamp',300,200)];state.components[1].closed=false;
+  const state=({...createPreset('free'),viewMode:'schematic'});state.components=[component('e1','battery',0,0),component('s1','switch',100,0),component('r1','resistor',200,0),component('l1','lamp',300,0),component('l2','lamp',300,200)];state.components[1].closed=false;
   state.wires=[['e1:0','s1:0'],['s1:1','r1:0'],['r1:1','l1:0'],['r1:1','l2:0'],['l1:1','e1:1'],['l2:1','e1:1']].map(([a,b],i)=>({id:`w${i+1}`,a,b}));
   assert.equal(analyzeCircuit(state).clusters[0].kind,'mixed');const signature=electricalSignature(state);convertView(state,'physical');assert.equal(electricalSignature(state),signature);assert.equal(readings(state).current,0);
   state.components.find(c=>c.id==='s1').closed=true;const closed=readings(state);close(closed.current,.4);close(Math.abs(closed.components.l1.current),.2);close(Math.abs(closed.components.l2.current),.2);
@@ -129,7 +129,7 @@ test('voltmeter probes attach to the measured load without carrying the main pat
 });
 
 test('independent circuits remain separate even when their original positions coincide',()=>{
-  const state=createPreset('free');state.components=[component('e1','battery',0,0,6),component('e2','battery',0,0,9),component('r1','resistor',200,0,10),component('r2','resistor',200,0,30)];
+  const state=({...createPreset('free'),viewMode:'schematic'});state.components=[component('e1','battery',0,0,6),component('e2','battery',0,0,9),component('r1','resistor',200,0,10),component('r2','resistor',200,0,30)];
   state.wires=[['e1:0','r1:0'],['e1:1','r1:1'],['e2:0','r2:0'],['e2:1','r2:1']].map(([a,b],i)=>({id:`w${i+1}`,a,b}));
   const signature=electricalSignature(state);assert.equal(analyzeCircuit(state).clusters.length,2);convertView(state,'physical');assert.equal(electricalSignature(state),signature);close(readings(state).current,.9);assert.equal(countWireCrossings(state),0);
 });

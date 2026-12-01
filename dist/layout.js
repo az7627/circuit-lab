@@ -1,10 +1,11 @@
-import {componentTerminal,componentHitBounds,labelOffset} from './visuals.js?v=2.6';
-import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.6';
+import {isVoltageSource} from './models.js?v=2.11.0';
+import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,labelOffset,socketCordPorts} from './visuals.js?v=2.11.0';
+import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.11.0';
 import {wirePoints,simplifyTrace} from './wiring.js?v=2.6';
-import {circuitNets,layoutSchematic} from './topology.js?v=2.6';
-import {arrangeBench} from './bench.js';
-import {electricalSignature,directPhysicalConnections} from './connections.js';
-import {pruneLayoutCaches} from './data.js?v=2.6';
+import {circuitNets,layoutSchematic} from './topology.js?v=2.11.0';
+import {arrangeBench} from './bench.js?v=2.11.0';
+import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.11.0';
+import {pruneLayoutCaches} from './data.js?v=2.11.0';
 
 const eps=1e-6,copy=p=>({x:p.x,y:p.y}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inflate=(b,p)=>({x:b.x-p,y:b.y-p,width:b.width+p*2,height:b.height+p*2});
@@ -24,7 +25,10 @@ function direction(state,key,mode) {
 }
 function portDirection(c,index,mode) {
   let d={x:index===0?-1:1,y:0};
-  if(c.type==='battery'||['ammeter','voltmeter'].includes(c.type))d={x:index===1?-1:1,y:0};
+  if(isVoltageSource(c.type)||['ammeter','voltmeter'].includes(c.type))d={x:index===1?-1:1,y:0};
+  if(c.type==='energyMeter')d={x:index%2===0?-1:1,y:0};
+  if(c.type==='socket')d=index===2?{x:0,y:-1}:{x:index===0?1:-1,y:0};
+  if(c.type==='ground'||(c.type==='householdKettle'&&index===2))d={x:0,y:-1};
   if(['ammeter','voltmeter'].includes(c.type)&&mode==='physical')d={x:0,y:1};
   if(c.type==='bell')d={x:0,y:1};
   if(c.type==='rheostat')d=index===1?{x:0,y:-1}:{x:index===0?-1:1,y:0};
@@ -399,6 +403,47 @@ function cubicCable(a,b,u,v,reach,bow=0){
   const one={x:a.x+u.x*reach+n.x*bow,y:a.y+u.y*reach+n.y*bow},two={x:b.x+v.x*reach+n.x*bow,y:b.y+v.y*reach+n.y*bow};
   return Array.from({length:25},(_,i)=>{const t=i/24,s=1-t;return {x:s*s*s*a.x+3*s*s*t*one.x+3*s*t*t*two.x+t*t*t*b.x,y:s*s*s*a.y+3*s*s*t*one.y+3*s*t*t*two.y+t*t*t*b.y};});
 }
+export function routeApplianceCord(state,socket,appliance,pins){
+  const mode=state.viewMode,physical=mode==='physical';
+  const ends=(component,{x,y},clearanceX)=>[-1,1].map(side=>{
+    const anchor=componentPoint(component,{x:side*x,y},mode);
+    const exit=componentPoint(component,{x:side*clearanceX,y},mode);
+    const reach=clearanceX-x;
+    return {anchor,exit,direction:{x:Math.round((exit.x-anchor.x)/reach),y:Math.round((exit.y-anchor.y)/reach)},reach};
+  });
+  const socketEnds=ends(socket,socketCordPorts[pins],physical?44:62);
+  const appliancePort=applianceCordPorts[mode][appliance.type];
+  const applianceEnds=ends(appliance,appliancePort,appliancePort.clearanceX);
+  const pairs=socketEnds.flatMap(from=>applianceEnds.map(to=>{
+    const span=distance(from.exit,to.exit),reach=Math.min(170,span*.34);
+    return {from,to,minLength:span+from.reach+to.reach,curve:cubicCable(from.exit,to.exit,from.direction,to.direction,reach)};
+  })).sort((a,b)=>a.minLength-b.minLength);
+  const solids=boxesFor(state,mode,2),labels=physical?teachingLabels(state):[];
+  const clear=(points,boxes)=>points.every((p,i)=>i===0||!boxes.some(box=>clippedLength(points[i-1],p,box)>eps));
+  const complete=({from,to},path)=>[from.anchor,...path,to.anchor];
+  const stub=({exit,direction})=>({x:exit.x+direction.x*12,y:exit.y+direction.y*12});
+  for(const obstacles of physical?[[...solids,...labels],solids]:[solids]){
+    const socketObstacles=obstacles.filter(box=>box.id!==socket.id),applianceObstacles=obstacles.filter(box=>box.id!==appliance.id);
+    let best=null,bestLength=Infinity;
+    for(const pair of pairs){
+      if(pair.minLength>=bestLength)break;
+      const {from,to,curve}=pair;
+      if(!clear([from.anchor,from.exit],socketObstacles)||!clear([to.anchor,to.exit],applianceObstacles))continue;
+      let path=curve;
+      if(!clear(path,obstacles)){
+        const route=routeOrthogonal(stub(from),stub(to),obstacles,[],{localMargin:150});
+        if(!route)continue;
+        const full=[from.exit,...route,to.exit],smooth=rounded(full,14);
+        path=clear(smooth,obstacles)?smooth:full;
+        if(path===full&&!clear(path,obstacles))continue;
+      }
+      const length=lengthOf(path)+from.reach+to.reach;
+      if(length<bestLength){best=complete(pair,path);bestLength=length;}
+    }
+    if(best)return best;
+  }
+  return complete(pairs[0],pairs[0].curve);
+}
 function cableDirections(state,key,boxes){
   const p=pointIn(state,key,'physical'),d=direction(state,key,'physical'),c=state.components.find(c=>c.id===key.split(':')[0]);
   if(!d)return [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
@@ -440,7 +485,7 @@ function naturalCable(state,wire,routes,nets,graph,solids){
 }
 function routeTeachingPhysical(state){
   const graph=cableVisibility(state),solids=[...boxesFor(state,'physical',2),...teachingLabels(state).map(b=>inflate(b,2))],nets=circuitNets(state),routes=[],blocked=new Set();
-  const priority=w=>Number([w.a,w.b].some(k=>state.components.find(c=>c.id===k.split(':')[0])?.type==='battery'));
+  const priority=w=>Number([w.a,w.b].some(k=>isVoltageSource(state.components.find(c=>c.id===k.split(':')[0])?.type)));
   const ordered=[...state.wires].sort((a,b)=>priority(b)-priority(a)||distance(pointIn(state,a.a,'physical'),pointIn(state,a.b,'physical'))-distance(pointIn(state,b.a,'physical'),pointIn(state,b.b,'physical'))||a.id.localeCompare(b.id,undefined,{numeric:true}));
   for(const wire of ordered){const points=naturalCable(state,wire,routes,nets,graph,solids);if(points){wire.physicalVia=points.slice(1,-1);routes.push({wire,points});}else blocked.add(wire.id);}
   // A later lead may block an earlier one. Revisit only crossings, with the

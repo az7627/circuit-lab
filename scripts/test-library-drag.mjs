@@ -20,6 +20,9 @@ try{
     await page.locator('#experimentNameInput').fill(touch?'直接触摸拖动':'直接鼠标拖动');await page.locator('#nameSubmit').click();
     await page.waitForTimeout(400);
     assert.equal(await page.title(),'电路实验室');
+    assert.equal(await page.locator('#board').getAttribute('data-view-mode'),'physical');
+    await page.locator('button[data-view-mode="schematic"]').click();
+    await page.waitForFunction(()=>document.querySelector('#board').dataset.viewMode==='schematic'&&!document.querySelector('#board[aria-busy]'));
     const card=page.locator('[data-add="battery"]'),board=page.locator('#board');
     const count=()=>page.locator('[data-component]').count();
     const center=async locator=>{const r=await locator.boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2};};
@@ -44,7 +47,10 @@ try{
     await page.screenshot({path:`artifacts/ui/drag-active-${scenario.label}.png`});
     const sourceColor=await card.evaluate(el=>getComputedStyle(el).backgroundColor);assert.ok(!/rgb\(2[0-9]{2}, 2[0-9]{2}, 2[0-9]{2}\)/.test(sourceColor),'Dark dragging must not expose a light active background');
     await input('up');assert.equal(await count(),1,'A drop must create exactly one component');
-    await page.waitForTimeout(350);
+    await page.waitForFunction(()=>{
+      const data=JSON.parse(localStorage.getItem('circuit-lab-experiments-v2'));
+      return data?.experiments.find(experiment=>experiment.id===data.activeId)?.state.components.length===1;
+    });
     const saved=await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('circuit-lab-experiments-v2'));return d.experiments.find(e=>e.id===d.activeId).state.components[0];});
     near(saved.x,expected.x);near(saved.y,expected.y);
     assert.equal(await page.locator('.library-drag-preview').count(),0);
@@ -66,7 +72,7 @@ try{
       await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...end,id:1},{x:end.x+40,y:end.y,id:2}]});
       await input('cancel');assert.equal(await count(),2,'A second finger must cancel the library drag');
     }
-    const beforePhysical=await count();await page.locator('[data-view-mode="physical"]').click();
+    const beforePhysical=await count();await page.locator('button[data-view-mode="physical"]').click();
     await page.waitForFunction(()=>document.querySelector('#boardWrap.physical-board')&&!document.querySelector('#board[aria-busy]'));
     await page.waitForTimeout(350);start=await center(card);
     await beginDrag();await input('move',end);assert.equal(await page.locator('.library-drag-preview.can-drop').count(),1);

@@ -1,7 +1,8 @@
-import {circuitNets} from './topology.js?v=2.6';
-import {componentTerminal,terminalOffset} from './visuals.js?v=2.6';
+import {isVoltageSource} from './models.js?v=2.11.0';
+import {circuitNets} from './topology.js?v=2.11.0';
+import {componentTerminal,terminalOffset} from './visuals.js?v=2.11.0';
 import {wirePoints} from './wiring.js?v=2.6';
-import {terminalIndices} from './terminals.js?v=2.6';
+import {socketConnections,terminalIndices} from './terminals.js?v=2.11.0';
 
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
 const degreeOf=state=>{const degree=new Map();for(const w of state.wires)for(const key of [w.a,w.b])degree.set(key,(degree.get(key)??0)+1);return degree;};
@@ -10,10 +11,16 @@ const degreeOf=state=>{const degree=new Map();for(const w of state.wires)for(con
 // signature survives replacing drawing nodes with real binding posts.
 export function electricalSignature(state) {
   const nets=circuitNets(state),parts=new Set(state.components.map(c=>c.id)),degree=degreeOf(state);
+  const attachments=new Map();
+  for(const {socket,appliance} of socketConnections(state.components)?.connections??[]){
+    const ids=attachments.get(socket.id)??[];
+    ids.push(appliance.id);
+    attachments.set(socket.id,ids);
+  }
   const groups=[...nets.groups.values()].map(keys=>{const floating=!keys.some(k=>parts.has(k.split(':')[0]));return keys.filter(key=>floating||parts.has(key.split(':')[0])||(degree.get(key)??0)<2).sort(ordered);}).filter(keys=>keys.length).sort((a,b)=>ordered(a.join(','),b.join(',')));
   // Positive range posts are electrically aliased, but they are distinct
   // physical connections. A range change must invalidate the other view too.
-  const components=state.components.map(c=>[c.id,c.type,...(['ammeter','voltmeter'].includes(c.type)?[[0,2].filter(i=>degree.has(`${c.id}:${i}`))]:[])]).sort((a,b)=>ordered(a[0],b[0]));
+  const components=state.components.map(c=>[c.id,c.type,...(['ammeter','voltmeter'].includes(c.type)?[[0,2].filter(i=>degree.has(`${c.id}:${i}`))]:[]),...(c.type==='socket'?(attachments.get(c.id)??[null]):[])]).sort((a,b)=>ordered(a[0],b[0]));
   return JSON.stringify([components,groups]);
 }
 
@@ -35,8 +42,8 @@ export function directPhysicalConnections(state,{preferSupply=false,preferLoad=f
     // The split/join belongs to an electrical node. Use a real binding post
     // there: supply posts split outgoing branches, and a shared feeder meter
     // or branch return post collects its loads. Their screen order is irrelevant.
-    const supplies=ports.filter(key=>parts.get(key.split(':')[0])?.type==='battery'),meters=ports.filter(key=>parts.get(key.split(':')[0])?.type==='ammeter');
-    const loads=ports.filter(key=>!['battery','ammeter','voltmeter'].includes(parts.get(key.split(':')[0])?.type));
+    const supplies=ports.filter(key=>isVoltageSource(parts.get(key.split(':')[0])?.type)),meters=ports.filter(key=>parts.get(key.split(':')[0])?.type==='ammeter');
+    const loads=ports.filter(key=>!supplies.includes(key)&&!meters.includes(key));
     const preferred=preferSupply&&supplies.length?supplies:!meters.length&&loads.length?loads:preferLoad&&supplies.length&&ports.length>3&&loads.length?loads:supplies.length&&ports.length<=3?supplies:meters.length?meters:supplies.length?supplies:ports;
     const cost=key=>ports.reduce((sum,other)=>sum+Math.hypot(point(key).x-point(other).x,point(key).y-point(other).y),0);
     const hub=[...preferred].sort((a,b)=>cost(a)-cost(b)||ordered(a,b))[0];

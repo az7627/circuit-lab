@@ -1,5 +1,6 @@
-import {terminalIndices} from './terminals.js?v=2.6';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.6';
+import {isVoltageSource} from './models.js?v=2.11.0';
+import {socketConnections,terminalIndices} from './terminals.js?v=2.11.0';
+import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -57,7 +58,7 @@ const branchSize=tree=>tree.kind==='leaf'?1:tree.children.reduce((sum,child)=>su
 export const branchOrder=(a,b)=>branchSize(a)-branchSize(b)||ordered(a.key,b.key);
 function loadStructure(tree){
   if(!tree)return null;
-  if(tree.kind==='leaf')return tree.component.type==='voltmeter'?null:['ammeter','switch'].includes(tree.component.type)?{kind:'connection',key:tree.key}:tree;
+  if(tree.kind==='leaf')return tree.component.type==='voltmeter'?null:['ammeter','switch','breaker'].includes(tree.component.type)?{kind:'connection',key:tree.key}:tree;
   let children=tree.children.map(loadStructure).filter(Boolean);
   if(tree.kind==='series')children=children.filter(c=>c.kind!=='connection');
   if(!children.length)return {kind:'connection'};
@@ -79,7 +80,7 @@ function measure(tree) {
 
 function angleFor(c,port) {
   // Every leaf is drawn from its first node on the left to its second on the right.
-  if(c.type==='battery'||meter(c))return port===1?0:180;
+  if(isVoltageSource(c.type)||meter(c)||c.type==='socket')return port===1?0:180;
   return port===0?0:180;
 }
 function place(tree,x,y,width,anchors) {
@@ -125,7 +126,11 @@ function placeGeneral(edges,start,x,y,anchors,nets) {
     const [one,two]=neighbors;if(!one||!two||one===two||Math.abs(one.x-two.x)>1)continue;
     const p=componentTerminal(c,1),q=componentTerminal(c,2);if((one.y-two.y)*(p.y-q.y)<0)[one.y,two.y]=[two.y,one.y];c.y=(one.y+two.y)/2;
   }
-  for(const e of edges)for(const [net,index] of [[e.a,e.ports[0]],[e.b,e.ports[1]],...(['spdt','rheostat'].includes(e.component.type)?[[nets.find(`${e.key}:2`),2]]:[])]){if(!anchors.has(net))anchors.set(net,[]);anchors.get(net).push(componentTerminal(e.component,index));}
+  for(const e of edges)for(const index of meter(e.component)?e.ports:terminalIndices(e.component.type)){
+    const net=nets.find(`${e.key}:${index}`);
+    if(!anchors.has(net))anchors.set(net,[]);
+    anchors.get(net).push(componentTerminal(e.component,index));
+  }
   return {width,bottom};
 }
 
@@ -135,15 +140,25 @@ export function analyzeCircuit(state) {
   const nets=circuitNets(state),edges=state.components.map(c=>{
     const positive=meter(c)&&state.wires.some(w=>w.a===`${c.id}:2`||w.b===`${c.id}:2`)?2:0;
     const used=terminalIndices(c.type).filter(index=>state.wires.some(w=>w.a===`${c.id}:${index}`||w.b===`${c.id}:${index}`));
-    const ports=c.type==='rheostat'&&used.length===2?used.includes(1)?[used.find(i=>i!==1),1]:[0,2]:[positive,1];
-    return {kind:'leaf',component:c,key:c.id,a:nets.find(`${c.id}:${ports[0]}`),b:nets.find(`${c.id}:${ports[1]}`),ports,multiport:['spdt','rheostat'].includes(c.type)&&used.length>2};
+    const ports=c.type==='ground'?[0,0]:c.type==='rheostat'&&used.length===2?used.includes(1)?[used.find(i=>i!==1),1]:[0,2]:[positive,1];
+    const multiport=['energyMeter','socket'].includes(c.type)||(['spdt','rheostat','householdKettle'].includes(c.type)&&used.length>2);
+    return {kind:'leaf',component:c,key:c.id,a:nets.find(`${c.id}:${ports[0]}`),b:nets.find(`${c.id}:${ports[1]}`),ports,multiport};
   }).sort((a,b)=>ordered(a.key,b.key));
-  // A second SPDT throw participates in connectivity, but the switch is placed once.
-  const connectivity=[...edges,...state.components.filter(c=>['spdt','rheostat'].includes(c.type)).map(c=>({a:nets.find(`${c.id}:0`),b:nets.find(`${c.id}:2`)}))];
+  // Additional posts and plug cords connect layout groups without adding user wires.
+  const connectivity=[...edges];
+  for(const edge of edges){
+    const {component:c,key,ports}=edge;
+    if(!meter(c))for(const index of terminalIndices(c.type).filter(i=>!ports.includes(i))){
+      connectivity.push({a:edge.a,b:nets.find(`${key}:${index}`)});
+    }
+  }
+  for(const {socket,appliance} of socketConnections(state.components)?.connections??[]){
+    connectivity.push({a:nets.find(`${socket.id}:0`),b:nets.find(`${appliance.id}:0`)});
+  }
   const pending=new Set(edges),clusters=[];
   while(pending.size){
-    const first=[...pending].find(e=>e.component.type==='battery')??[...pending][0],connected=distances(connectivity,first.a),cluster=[...pending].filter(e=>connected.has(e.a)||connected.has(e.b));cluster.forEach(e=>pending.delete(e));
-    const source=cluster.find(e=>e.component.type==='battery'&&e.a!==e.b),branches=cluster.filter(e=>e!==source),start=source?.b??first.a,end=source?.a??[...distances(branches,start)].sort((a,b)=>b[1]-a[1]||ordered(a[0],b[0]))[0]?.[0]??first.b;
+    const first=[...pending].find(e=>isVoltageSource(e.component.type))??[...pending][0],connected=distances(connectivity,first.a),cluster=[...pending].filter(e=>connected.has(e.a)||connected.has(e.b));cluster.forEach(e=>pending.delete(e));
+    const source=cluster.find(e=>isVoltageSource(e.component.type)&&e.a!==e.b),branches=cluster.filter(e=>e!==source),start=source?.b??first.a,end=source?.a??[...distances(branches,start)].sort((a,b)=>b[1]-a[1]||ordered(a[0],b[0]))[0]?.[0]??first.b;
     const reducible=branches.length&&cluster.every(e=>!e.multiport&&e.component.type!=='spdt')&&branches.every(e=>e.a!==e.b),simple=reducible?reduceBranches(branches,start,end):null,bridge=reducible&&!simple?bridgeTree(branches,start,end):null,tree=simple??bridge?.tree;
     const loadTree=loadStructure(tree),kinds=new Set(),visit=t=>{if(!t)return;kinds.add(t.kind);t.children?.forEach(visit);};visit(loadTree);
     // For the textbook classification, ammeters are wires and voltmeters are

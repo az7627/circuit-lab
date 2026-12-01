@@ -88,7 +88,39 @@ try{
       return {top:header.top,right:innerWidth-header.right,bottom:innerHeight-board.bottom,left:toggle.left};
     });
     assert.ok(safe.top>=27&&safe.right>=13&&safe.bottom>=23&&safe.left>=7,JSON.stringify(safe));
-    await page.screenshot({path:`artifacts/ui-preferences/scale-${viewport.width}.png`});reports.push({viewport,thresholds:true,scaleRange:true,persistence:true,dragPlacement:true,componentPresets:true,safeInsets:true});await context.close();
+    const toolbox=page.locator('#componentPanel'),battery=page.locator('[data-add="battery"]');
+    const twoColumns=await toolbox.boundingBox(),cardWidth=(await battery.boundingBox()).width;
+    const sideDock=await page.locator('#workspace').evaluate(el=>!el.classList.contains('tools-above'));
+    await settings();
+    await page.locator('[data-settings-tab="componentLibrary"]').click();
+    const columns=page.locator('#libraryColumnSetting'),presetChoice=page.locator('#libraryPresetSetting');
+    assert.equal(await columns.inputValue(),'2');
+    assert.equal(await presetChoice.inputValue(),'all');
+    await columns.selectOption('3');await settle();
+    if(sideDock){
+      const threeColumns=await toolbox.boundingBox();
+      assert.ok(Math.abs(threeColumns.width-twoColumns.width-cardWidth-7*1.25)<1);
+    }
+    assert.equal((await battery.boundingBox()).width,cardWidth);
+    await presetChoice.selectOption('household');
+    const socketVisibility=page.locator('[data-library-visibility="socket"]');
+    assert.equal(await battery.count(),0);
+    assert.equal(await page.locator('[data-add="socket"]').count(),1);
+    await socketVisibility.uncheck();
+    assert.equal(await presetChoice.inputValue(),'custom');
+    assert.equal(await page.locator('[data-add="socket"]').count(),0);
+    assert.equal(await page.locator('[data-component="e1"]').count(),1);
+    await presetChoice.selectOption('all');
+    assert.equal(await page.locator('[data-add="socket"]').count(),1);
+    await presetChoice.selectOption('custom');
+    await page.reload();await page.waitForSelector('[data-component="e1"]');await settings();
+    await page.locator('[data-settings-tab="componentLibrary"]').click();
+    assert.equal(await columns.inputValue(),'3');
+    assert.equal(await presetChoice.inputValue(),'custom');
+    assert.equal(await socketVisibility.isChecked(),false);
+    assert.equal(await page.locator('[data-add="socket"]').count(),0);
+    await page.locator('[data-close="settingsDialog"]').click();
+    await page.screenshot({path:`artifacts/ui-preferences/scale-${viewport.width}.png`});reports.push({viewport,thresholds:true,scaleRange:true,persistence:true,dragPlacement:true,componentPresets:true,componentLibrary:true,safeInsets:true});await context.close();
   }
   assert.deepEqual(errors,[]);await writeFile('artifacts/ui-preferences/report.json',JSON.stringify(reports,null,2));console.log(JSON.stringify(reports));
 }catch(error){if(page&&!page.isClosed()){await mkdir('artifacts/ui-preferences',{recursive:true});await page.screenshot({path:'artifacts/ui-preferences/failed.png'}).catch(()=>{});}throw error;}

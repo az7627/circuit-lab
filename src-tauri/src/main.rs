@@ -2,6 +2,8 @@
 use tauri::{WebviewWindowBuilder, WebviewUrl, webview::PageLoadEvent};
 use tauri_plugin_dialog::DialogExt;
 mod window_chrome;
+#[cfg(target_os = "windows")]
+mod webview_recovery;
 
 #[tauri::command]
 async fn save_experiment(app: tauri::AppHandle, content: String, name: String) -> Result<bool, String> {
@@ -53,6 +55,8 @@ fn main() {
             #[cfg(any(target_os="windows",target_os="linux"))]
             if let Some(profile)=std::env::var_os("CIRCUIT_LAB_SYSTEM_DATA_DIR") { builder=builder.data_directory(profile.into()); }
             let window=builder.build()?;
+            #[cfg(target_os = "windows")]
+            if let Err(error)=webview_recovery::install(&window) { eprintln!("WebView2 recovery unavailable: {error}"); }
             if !smoke { window.show()?; }
             Ok(())
         }).run(tauri::generate_context!()).expect("电路实验室启动失败");

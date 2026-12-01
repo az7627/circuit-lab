@@ -1,12 +1,14 @@
-import {definitions,validComponentValue,validInternalResistance} from './models.js?v=2.10.0-beta.5';
-import {upgradeStoredState} from './visuals.js?v=2.6';
-import {terminalIndices} from './terminals.js?v=2.6';
+import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0';
+import {upgradeStoredState} from './visuals.js?v=2.11.0';
+import {socketConnections,socketFields,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0';
+import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.11.0';
 export const clone=value=>JSON.parse(JSON.stringify(value));
 /** Editing can delete a part that an inactive drawing still references. Its
  * wiring cache is disposable; the active circuit and surviving poses are not.
  * Keep import validation strict: only the live editor calls this repair. */
 export function pruneLayoutCaches(state){
   const components=new Set(state.components.flatMap(c=>terminalIndices(c.type).map(i=>`${c.id}:${i}`)));
+  const plugged=socketConnections(state.components)?.plugged??new Set();
   for(const [mode,layout] of Object.entries(state.layouts??{})){
     if(layout?.automatic&&mode===state.viewMode){
       const moved=state.components.some(c=>{const p=layout.poses?.[c.id];return !p||c.x!==p.x||c.y!==p.y||c.angle!==p.angle||c.physicalFlip!==p.physicalFlip;});
@@ -14,7 +16,7 @@ export function pruneLayoutCaches(state){
     }
     if(!layout?.wires)continue;
     const terminals=new Set([...components,...(layout.junctions??state.junctions).map(n=>`${n.id}:0`)]);
-    if(layout.wires.some(w=>!terminals.has(w.a)||!terminals.has(w.b))){delete layout.wires;delete layout.junctions;delete layout.signature;}
+    if(layout.wires.some(w=>!terminals.has(w.a)||!terminals.has(w.b)||usesPluggedTerminal(w,plugged))){delete layout.wires;delete layout.junctions;delete layout.signature;}
     const remaining=new Set([...state.components.map(c=>c.id),...(layout.junctions??state.junctions).map(n=>n.id)]);
     for(const id of Object.keys(layout.poses??{}))if(!remaining.has(id))delete layout.poses[id];
   }
@@ -30,16 +32,32 @@ export function normalizeState(input){
     const type=c&&Object.hasOwn(definitions,c.type)&&definitions[c.type];
     if(!type||!/^[a-z]\d+$/.test(c.id)||!Number.isSafeInteger(Number(c.id.slice(1)))||ids.has(c.id)||!Number.isFinite(c.x)||!Number.isFinite(c.y)||!validComponentValue(c.type,c.value)||![0,90,180,270].includes(c.angle)||typeof c.closed!=='boolean'||(c.type==='fuse'&&typeof c.blown!=='boolean'))return null;
     if(c.type==='spdt'&&![1,2].includes(c.position))return null;
+    if(c.type==='breaker'){c.tripped??=false;if(typeof c.tripped!=='boolean'||(c.closed&&c.tripped))return null;}
+    if(c.type==='energyMeter'){c.energyKWh??=0;if(!Number.isFinite(c.energyKWh))return null;}
+    if(c.type==='householdKettle'){
+      c.caseFault??=false;c.heaterOn??=true;c.boiled??=false;
+      c.waterLiters??=KETTLE_MODEL.defaultLiters;c.temperature??=KETTLE_MODEL.roomTemperature;c.heatingJoules??=0;
+      if(typeof c.caseFault!=='boolean'||typeof c.heaterOn!=='boolean'||typeof c.boiled!=='boolean'||(c.heaterOn&&c.boiled)||
+        !validWaterVolume(c.waterLiters)||!Number.isFinite(c.temperature)||c.temperature<KETTLE_MODEL.roomTemperature||c.temperature>KETTLE_MODEL.boilingTemperature||
+        !Number.isFinite(c.heatingJoules)||c.heatingJoules<0)return null;
+    }
     if(c.physicalFlip!==undefined&&typeof c.physicalFlip!=='boolean')return null;
-    if(c.type==='battery'){c.internalResistance??=0;if(!validInternalResistance(c.internalResistance))return null;}
+    if(isVoltageSource(c.type)){c.internalResistance??=0;if(!validInternalResistance(c.internalResistance))return null;}
+    if(isAlternatingSource(c.type)){c.frequency??=acFrequency.default;if(!validAcFrequency(c.frequency))return null;}
     if(c.type==='rheostat'){c.slider??=1;if(!Number.isFinite(c.slider)||c.slider<0||c.slider>1)return null;}
     if(c.type==='capacitor'){c.chargeVoltage??=0;if(!Number.isFinite(c.chargeVoltage)||Math.abs(c.chargeVoltage)>1000000)return null;}
     if(c.type==='motor'){c.stalled??=false;if(typeof c.stalled!=='boolean')return null;}
     ids.add(c.id);for(const index of terminalIndices(c.type))terminals.add(`${c.id}:${index}`);
   }
+  const plugs=socketConnections(d.components);if(!plugs)return null;
+  for(const c of d.components.filter(c=>c.type==='socket')){
+    c.pluggedTwo=null;c.pluggedThree=null;
+    delete c.pluggedKettle;delete c.pluggedAppliance;
+  }
+  for(const {socket,appliance,pins} of plugs.connections)socket[socketFields[pins]]=appliance.id;
   for(const n of d.junctions){if(!n||!/^n\d+$/.test(n.id)||!Number.isSafeInteger(Number(n.id.slice(1)))||Number(n.id.slice(1))>=Number.MAX_SAFE_INTEGER||ids.has(n.id)||!Number.isFinite(n.x)||!Number.isFinite(n.y))return null;ids.add(n.id);terminals.add(`${n.id}:0`);}
   const validRoute=(route,limit)=>Array.isArray(route)&&route.length<=limit&&route.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y));
-  for(const w of d.wires){if(!w||!/^w\d+$/.test(w.id)||wireIds.has(w.id)||!terminals.has(w.a)||!terminals.has(w.b)||w.a===w.b||(w.via!=null&&!validRoute(w.via,100))||(w.physicalVia!==undefined&&!validRoute(w.physicalVia,2048)))return null;wireIds.add(w.id);}
+  for(const w of d.wires){if(!w||!/^w\d+$/.test(w.id)||wireIds.has(w.id)||!terminals.has(w.a)||!terminals.has(w.b)||w.a===w.b||usesPluggedTerminal(w,plugs.plugged)||(w.via!=null&&!validRoute(w.via,100))||(w.physicalVia!==undefined&&!validRoute(w.physicalVia,2048)))return null;wireIds.add(w.id);}
   for(const r of d.records){if(!r||typeof r.experiment!=='string'||r.experiment.length>100||!Number.isFinite(r.voltage)||!Number.isFinite(r.current)||(r.resistance!=null&&!Number.isFinite(r.resistance))||typeof r.time!=='string'||r.time.length>32||typeof r.createdAt!=='string'||!Number.isFinite(Date.parse(r.createdAt)))return null;}
   if(!Number.isSafeInteger(d.nextId)||d.nextId<1)return null;
   d.nextId=Math.max(d.nextId,...d.junctions.map(n=>Number(n.id.slice(1))+1));
