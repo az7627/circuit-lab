@@ -1,1 +1,1 @@
-import './workbench.js?v=2.11.0-beta.7';
+import './workbench.js?v=2.11.0';

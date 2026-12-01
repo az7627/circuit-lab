@@ -4,9 +4,9 @@
  * have infinite resistance. A voltage supernode formulation avoids the
  * singular matrices caused by open circuits and floating components.
  */
-import {contactIndex,socketConnections,socketCurrentId,socketPins,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.7';
-import {kettleSwitchOn} from './thermal.js?v=2.11.0-beta.7';
-import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.7';
+import {contactIndex,socketConnections,socketCurrentId,socketPins,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0';
+import {kettleSwitchOn} from './thermal.js?v=2.11.0';
+import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0';
 const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','householdHeater','energyMeter','socket','ground']);
 const HOUSEHOLD_CONTACTS = new Set(['energyMeter','socket','ground']);
 const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater','householdLamp','householdKettle','householdHeater']);

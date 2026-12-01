@@ -1,7 +1,7 @@
-import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0-beta.7';
-import {upgradeStoredState} from './visuals.js?v=2.11.0-beta.7';
-import {socketConnections,socketFields,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0-beta.7';
-import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.11.0-beta.7';
+import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0';
+import {upgradeStoredState} from './visuals.js?v=2.11.0';
+import {socketConnections,socketFields,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0';
+import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.11.0';
 export const clone=value=>JSON.parse(JSON.stringify(value));
 /** Editing can delete a part that an inactive drawing still references. Its
  * wiring cache is disposable; the active circuit and surviving poses are not.

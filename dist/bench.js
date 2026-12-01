@@ -1,5 +1,5 @@
-import {analyzeCircuit,branchOrder} from './topology.js?v=2.11.0-beta.7';
-import {physicalBounds} from './physical.js?v=2.11.0-beta.7';
+import {analyzeCircuit,branchOrder} from './topology.js?v=2.11.0';
+import {physicalBounds} from './physical.js?v=2.11.0';
 
 const probe=t=>t.kind==='leaf'?t.component.type==='voltmeter':t.children.every(probe);
 const control=t=>t.kind==='leaf'&&['ammeter','switch','breaker'].includes(t.component.type);

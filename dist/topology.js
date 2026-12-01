@@ -1,6 +1,6 @@
-import {isVoltageSource} from './models.js?v=2.11.0-beta.7';
-import {socketConnections,terminalIndices} from './terminals.js?v=2.11.0-beta.7';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0-beta.7';
+import {isVoltageSource} from './models.js?v=2.11.0';
+import {socketConnections,terminalIndices} from './terminals.js?v=2.11.0';
+import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});

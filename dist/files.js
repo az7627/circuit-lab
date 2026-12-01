@@ -1,4 +1,4 @@
-import {normalizeState} from './data.js?v=2.11.0-beta.7';
+import {normalizeState} from './data.js?v=2.11.0';
 export const EXPERIMENT_FILE_FORMAT='circuit-lab-experiment';
 export function serializeExperiment(state,name){
   const normalized=normalizeState(state);if(!normalized)throw new Error('实验内容不完整，暂时无法导出。');

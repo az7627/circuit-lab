@@ -1,11 +1,11 @@
-import {meterRanges,meterScale} from './meters.js?v=2.11.0-beta.7';
-import {feedbackLevel,lampAppearance} from './visuals.js?v=2.11.0-beta.7';
-import {terminalIndices} from './terminals.js?v=2.11.0-beta.7';
-import {componentTerminal} from './visuals.js?v=2.11.0-beta.7';
+import {meterRanges,meterScale} from './meters.js?v=2.11.0';
+import {feedbackLevel,lampAppearance} from './visuals.js?v=2.11.0';
+import {terminalIndices} from './terminals.js?v=2.11.0';
+import {componentTerminal} from './visuals.js?v=2.11.0';
 import {bellResponse} from './audio.js?v=2.6';
 import {ledLevel} from './led.js';
-import {definitions,sourceFrequency} from './models.js?v=2.11.0-beta.7';
-import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.11.0-beta.7';
+import {definitions,sourceFrequency} from './models.js?v=2.11.0';
+import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.11.0';
 
 // Terminal identities stay stable; student meters expose three physical binding posts.
 const extents={battery:[-58,-32,58,32],acSource:[-58,-32,58,32],mains:[-58,-32,58,32],lamp:[-58,-56,58,29],householdLamp:[-58,-40,58,28],householdKettle:[-58,-50,58,30],householdHeater:[-58,-33,58,33],energyMeter:[-58,-43,58,43],socket:[-58,-54,58,43],ground:[-26,-38,26,21],resistor:[-58,-19,58,19],switch:[-58,-39,58,24],breaker:[-58,-29,58,29],spdt:[-58,-42,58,42],ammeter:[-58,-45,58,49],voltmeter:[-58,-45,58,49],rheostat:[-58,-58,58,31],motor:[-58,-33,58,37],bell:[-37,-36,37,58],heater:[-58,-28,58,28],capacitor:[-58,-29,58,29],led:[-58,-32,58,18],inductor:[-58,-25,58,25],fuse:[-58,-17,58,17]};

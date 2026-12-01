@@ -1,6 +1,6 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource} from './models.js?v=2.11.0-beta.7';
-import {terminalIndices} from './terminals.js?v=2.11.0-beta.7';
+import {isVoltageSource} from './models.js?v=2.11.0';
+import {terminalIndices} from './terminals.js?v=2.11.0';
 export function terminalOffset(type,index,mode='schematic') {
   if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
   if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};
