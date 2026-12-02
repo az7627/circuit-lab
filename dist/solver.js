@@ -4,30 +4,20 @@
  * have infinite resistance. A voltage supernode formulation avoids the
  * singular matrices caused by open circuits and floating components.
  */
-import {contactIndex,socketConnections,socketCurrentId,socketPins,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0';
-import {kettleSwitchOn} from './thermal.js?v=2.11.0';
-import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0';
+import {componentTerminalIndices,contactIndex,socketConnections,socketCurrentId,socketPins,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.1';
+import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.1';
+import {meterSpecification} from './meter-design.js?v=2.12.0-beta.1';
+import {kettleSwitchOn} from './thermal.js?v=2.12.0-beta.1';
+import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.1';
 const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','householdHeater','energyMeter','socket','ground']);
 const HOUSEHOLD_CONTACTS = new Set(['energyMeter','socket','ground']);
 const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater','householdLamp','householdKettle','householdHeater']);
-const resistanceOf = (component) => component.type === 'fuse' ? 0.2 : isHouseholdLoad(component.type) ? householdResistance(component.value) : component.value;
+const resistanceOf = (component) => component.meter?.resistance??(component.type === 'fuse' ? 0.2 : isHouseholdLoad(component.type) ? householdResistance(component.value) : component.value);
 const VOLTAGE_EPSILON = 1e-9;
 const SHORT_SOURCE_RESISTANCE = .5;
 const sourceStrength = source => isVoltageSource(source.type) ? source.value : 0;
 const isAC = source => isAlternatingSource(source.type);
 export function motorBackEmf(voltage,resistance){return Math.sign(voltage)*Math.max(0,40/resistance*Math.abs(voltage)-.35)/(40/resistance+.72);}
-
-class UnionFind {
-  constructor(size) { this.parent = Array.from({ length: size }, (_, i) => i); }
-  find(i) {
-    while (this.parent[i] !== i) {
-      this.parent[i] = this.parent[this.parent[i]];
-      i = this.parent[i];
-    }
-    return i;
-  }
-  join(a, b) { this.parent[this.find(a)] = this.find(b); }
-}
 
 const clean = (value) => Math.abs(value) < 1e-12 ? 0 : value;
 // The off-state LED shunt only anchors floating nodes numerically. Suppress its
@@ -44,7 +34,7 @@ function sourcePacks(branches,sources,group,voltage,passiveOutflow,readings,zero
     packs.get(id).batteries.push(battery);
   }
   for(const source of sources){const pack=packs.get(group[source.a]);if(!pack)continue;const a=node(source.a),b=node(source.b);for(const n of [a,b]){pack.vertices.add(n);if(a!==b)pack.degree.set(n,(pack.degree.get(n)??0)+1);}}
-  for(const branch of branches){if(isVoltageSource(branch.type)||['ammeter','inductor','spdt'].includes(branch.type)||(isManualSwitch(branch.type)&&branch.closed))continue;for(const n of [branch.a,branch.b])packs.get(group[n])?.ports.add(node(n));}
+  for(const branch of branches){if(isVoltageSource(branch.type)||(branch.type==='ammeter'&&!branch.meter)||['inductor','spdt'].includes(branch.type)||(isManualSwitch(branch.type)&&branch.closed))continue;for(const n of [branch.a,branch.b])packs.get(group[n])?.ports.add(node(n));}
   return [...packs.values()].map(pack=>{
     if(pack.ports.size<2)for(const [n,degree] of pack.degree)if(degree===1)pack.ports.add(n);
     if(pack.ports.size<2){const first=[...pack.ports][0]??node(pack.batteries[0].a);pack.ports.add(first);const furthest=[...pack.vertices].reduce((a,b)=>Math.abs(voltage[a]-voltage[first])>=Math.abs(voltage[b]-voltage[first])?a:b,first);pack.ports.add(furthest);}
@@ -63,7 +53,7 @@ function emptyResult(components, status, message, wires = []) {
     for (const component of components) {
       if (component && typeof component.id === 'string') {
         readings[component.id] = zeroReading();
-        for(const index of terminalIndices(component.type))nodes[`${component.id}:${index}`]=0;
+        for(const index of componentTerminalIndices(component))nodes[`${component.id}:${index}`]=0;
       }
     }
   }
@@ -74,74 +64,6 @@ function emptyResult(components, status, message, wires = []) {
   }
   return { status, message, components: readings, current: 0,
     resistance: status === 'short' ? 0 : null, powered: false, nodes, wires: wireReadings };
-}
-
-/** Solve a positive-definite, grounded graph Laplacian with scaled pivoting. */
-function solveDense(matrix, rhs) {
-  const n = rhs.length;
-  if (!n) return [];
-  const rows = matrix.map((row, i) => {
-    const scale = Math.max(...row.map(Math.abs));
-    if (!(scale > 0) || !Number.isFinite(scale)) throw new Error('Invalid conductance');
-    return [...row.map((value) => value / scale), rhs[i] / scale];
-  });
-  for (let col = 0; col < n; col++) {
-    let pivot = col;
-    for (let row = col + 1; row < n; row++) {
-      if (Math.abs(rows[row][col]) > Math.abs(rows[pivot][col])) pivot = row;
-    }
-    if (Math.abs(rows[pivot][col]) < 1e-14) throw new Error('Unresolved circuit');
-    [rows[col], rows[pivot]] = [rows[pivot], rows[col]];
-    for (let row = col + 1; row < n; row++) {
-      const factor = rows[row][col] / rows[col][col];
-      if (!factor) continue;
-      rows[row][col] = 0;
-      for (let j = col + 1; j <= n; j++) rows[row][j] -= factor * rows[col][j];
-    }
-  }
-  const solution = new Array(n).fill(0);
-  for (let row = n - 1; row >= 0; row--) {
-    let value = rows[row][n];
-    for (let j = row + 1; j < n; j++) value -= rows[row][j] * solution[j];
-    solution[row] = value / rows[row][row];
-    if (!Number.isFinite(solution[row])) throw new Error('Non-finite result');
-  }
-  return solution;
-}
-
-/** One reference potential per connected island, including isolated vertices. */
-function solveGraph(vertexCount, edges, injection) {
-  const connected = new UnionFind(vertexCount);
-  for (const edge of edges) if (edge.a !== edge.b) connected.join(edge.a, edge.b);
-  const reference = new Map();
-  for (let i = 0; i < vertexCount; i++) {
-    const island = connected.find(i);
-    if (!reference.has(island)) reference.set(island, i);
-  }
-  const unknown = [];
-  const index = new Map();
-  for (let i = 0; i < vertexCount; i++) {
-    if (reference.get(connected.find(i)) !== i) {
-      index.set(i, unknown.length);
-      unknown.push(i);
-    }
-  }
-  const matrix = unknown.map(() => new Array(unknown.length).fill(0));
-  const rhs = unknown.map((i) => injection[i]);
-  for (const { a, b, weight } of edges) {
-    if (a === b) continue;
-    const ai = index.get(a), bi = index.get(b);
-    if (ai !== undefined) matrix[ai][ai] += weight;
-    if (bi !== undefined) matrix[bi][bi] += weight;
-    if (ai !== undefined && bi !== undefined) {
-      matrix[ai][bi] -= weight;
-      matrix[bi][ai] -= weight;
-    }
-  }
-  const solution = solveDense(matrix, rhs);
-  const potential = new Array(vertexCount).fill(0);
-  unknown.forEach((vertex, i) => { potential[vertex] = solution[i]; });
-  return { potential, connected };
 }
 
 function sourceLoop(from,to,source,parent){
@@ -227,6 +149,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
   if (!Array.isArray(components) || !Array.isArray(wires) || !Array.isArray(junctions)) return invalid();
   const terminals = new Map();
   const ids = new Set();
+  const customMeters = new Map();
   for (const component of components) {
     if (!component || typeof component.id !== 'string' || !component.id ||
       ids.has(component.id) || !TYPES.has(component.type)) return invalid();
@@ -238,8 +161,13 @@ export function solveCircuit(components, wires, junctions = [], transient = null
     if(component.type==='rheostat'&&component.slider!==undefined&&(!Number.isFinite(component.slider)||component.slider<0||component.slider>1))return invalid('滑片位置须在 0%–100% 之间。');
     if ((isVoltageSource(component.type) || RESISTIVE_TYPES.has(component.type) || ['capacitor','inductor','fuse','led','breaker'].includes(component.type)) &&
       !validComponentValue(component.type==='buzzer'?'bell':component.type,component.value)) return invalid();
+    if(component.meterDesign!==undefined){
+      const meter=meterSpecification(component.meterDesign);
+      if(!meter||meter.design.type!==component.type)return invalid('改装电表的内部电路或类型无效。');
+      customMeters.set(component.id,meter);
+    }
     ids.add(component.id);
-    for(const index of terminalIndices(component.type))terminals.set(`${component.id}:${index}`,terminals.size);
+    for(const index of componentTerminalIndices(component))terminals.set(`${component.id}:${index}`,terminals.size);
   }
   for(const junction of junctions) {
     if(!junction || typeof junction.id !== 'string' || !junction.id || ids.has(junction.id)) return invalid('接线节点数据不完整或标识重复。');
@@ -292,7 +220,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
   const time=transient?.time??0;
   if(containsAc&&!Number.isFinite(time))return invalid('交流仿真时间必须是有限数值。');
   for (const component of components) {
-    if(component.type==='ammeter'||component.type==='voltmeter'){
+    if(!component.meterDesign&&(component.type==='ammeter'||component.type==='voltmeter')){
       const low=wires.some(w=>w.a===`${component.id}:2`||w.b===`${component.id}:2`),high=wires.some(w=>w.a===`${component.id}:0`||w.b===`${component.id}:0`);
       if(low&&high)return invalid('同一电表的两个正接线柱不能同时接线，请选择一个量程。');
       const a=terminals.get(`${component.id}:0`),b=terminals.get(`${component.id}:2`);union.join(a,b);wireEdges.push({a,b,weight:1});
@@ -316,13 +244,13 @@ export function solveCircuit(components, wires, junctions = [], transient = null
   }
   const count = compact.size;
   const branches = components.filter(c=>!HOUSEHOLD_CONTACTS.has(c.type)).flatMap(component=>{
-    const make=(id,one,two,value=component.value)=>({...component,id,value,terminalA:`${component.id}:${one}`,terminalB:`${component.id}:${two}`,a:terminalNodes[terminals.get(`${component.id}:${one}`)],b:terminalNodes[terminals.get(`${component.id}:${two}`)]});
+    const make=(id,one,two,value=component.value)=>({...component,id,value,meter:customMeters.get(component.id),terminalA:`${component.id}:${one}`,terminalB:`${component.id}:${two}`,a:terminalNodes[terminals.get(`${component.id}:${one}`)],b:terminalNodes[terminals.get(`${component.id}:${two}`)]});
     return component.type==='rheostat'?[make(component.id,0,1,component.value*(component.slider??1)),make(`${component.id}~right`,1,2,component.value*(1-(component.slider??1)))]:[make(component.id,0,contactIndex(component))];
   });
   const sourceEmf=branch=>isAC(branch)
     ? branch.value*Math.SQRT2*Math.sin(2*Math.PI*((sourceFrequency(branch)*time)%1))
     : sourceStrength(branch);
-  let sources = branches.filter(branch => (isVoltageSource(branch.type)&&!(branch.internalResistance>0)) || branch.type === 'ammeter')
+  let sources = branches.filter(branch => (isVoltageSource(branch.type)&&!(branch.internalResistance>0)) || (branch.type === 'ammeter'&&!branch.meter))
     .map(branch => ({ ...branch, emf: sourceEmf(branch), weight: 1 }));
   const zeroUnion = new UnionFind(count);
   for (const source of sources) if (sourceStrength(source) === 0) zeroUnion.join(source.a, source.b);
@@ -343,7 +271,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
   const {group,offset,groupCount}=constraints;
 
   try {
-    const loads = branches.filter(branch=>(RESISTIVE_TYPES.has(branch.type)&&branch.value>0&&(branch.type!=='householdKettle'||kettleSwitchOn(branch)))||(branch.type==='fuse'&&!branch.blown)||branch.type==='led'||(isVoltageSource(branch.type)&&branch.internalResistance>0)||(branch.type==='capacitor'&&transient?.dt>0)||(branch.type==='inductor'&&dynamicInductors));
+    const loads = branches.filter(branch=>branch.meter||(RESISTIVE_TYPES.has(branch.type)&&branch.value>0&&(branch.type!=='householdKettle'||kettleSwitchOn(branch)))||(branch.type==='fuse'&&!branch.blown)||branch.type==='led'||(isVoltageSource(branch.type)&&branch.internalResistance>0)||(branch.type==='capacitor'&&transient?.dt>0)||(branch.type==='inductor'&&dynamicInductors));
     const models=new Map(),guess=new Map(loads.map(load=>[load.id,0]));
     const nonlinear=loads.some(load=>load.type==='led'||(load.type==='motor'&&!transient));
     let voltage=offset.slice();
@@ -414,6 +342,7 @@ export function solveCircuit(components, wires, junctions = [], transient = null
       const power = drop * current;
       if (![drop, current, power].every(Number.isFinite)) throw new Error('Non-finite result');
       readings[branch.id] = { voltage: clean(drop), current: clean(current), power: clean(power) };
+      if(branch.meter)readings[branch.id].coilCurrent=drop*branch.meter.coilAmpsPerVolt;
       if(isVoltageSource(branch.type))readings[branch.id].internalPower=current*current*(branch.internalResistance??0);
       if(sameIsland&&acIslands.has(electrical.find(branch.a)))readings[branch.id].alternating=true;
       if(branch.type==='motor'){readings[branch.id].backEmf=models.get(branch.id)?.emf??0;readings[branch.id].heatPower=current*current*branch.value;readings[branch.id].mechanicalPower=power-readings[branch.id].heatPower;}

@@ -1,7 +1,7 @@
-import {lampAppearance,heaterAppearance} from './visuals.js?v=2.11.0';
+import {lampAppearance,heaterAppearance} from './visuals.js?v=2.12.0-beta.1';
 import {ledLevel} from './led.js';
 import {bellResponse} from './audio.js?v=2.6';
-import {kettleAppearance} from './thermal.js?v=2.11.0';
+import {kettleAppearance} from './thermal.js?v=2.12.0-beta.1';
 export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,plugged=false}={}) {
   const reading={power,current};
   const active=!thumbnail && Math.abs(current)>1e-8;

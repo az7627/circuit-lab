@@ -1,13 +1,14 @@
-import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0';
-import {upgradeStoredState} from './visuals.js?v=2.11.0';
-import {socketConnections,socketFields,terminalIndices,usesPluggedTerminal} from './terminals.js?v=2.11.0';
-import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.11.0';
+import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.1';
+import {upgradeStoredState} from './visuals.js?v=2.12.0-beta.1';
+import {componentTerminalIndices,socketConnections,socketFields,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.1';
+import {normalizeMeterLibrary,normalizeMeterTemplate} from './meter-design.js?v=2.12.0-beta.1';
+import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.12.0-beta.1';
 export const clone=value=>JSON.parse(JSON.stringify(value));
 /** Editing can delete a part that an inactive drawing still references. Its
  * wiring cache is disposable; the active circuit and surviving poses are not.
  * Keep import validation strict: only the live editor calls this repair. */
 export function pruneLayoutCaches(state){
-  const components=new Set(state.components.flatMap(c=>terminalIndices(c.type).map(i=>`${c.id}:${i}`)));
+  const components=new Set(state.components.flatMap(c=>componentTerminalIndices(c).map(i=>`${c.id}:${i}`)));
   const plugged=socketConnections(state.components)?.plugged??new Set();
   for(const [mode,layout] of Object.entries(state.layouts??{})){
     if(layout?.automatic&&mode===state.viewMode){
@@ -27,6 +28,10 @@ export function normalizeState(input){
   const d=upgradeStoredState(clone(input));
   if(!Array.isArray(d.components)||d.components.length>200||!Array.isArray(d.wires)||d.wires.length>1000||!Array.isArray(d.records)||d.records.length>500)return null;
   d.junctions??=[];if(!Array.isArray(d.junctions)||d.junctions.length>500)return null;
+  if(d.meterLibrary!==undefined){
+    d.meterLibrary=normalizeMeterLibrary(d.meterLibrary);
+    if(!d.meterLibrary)return null;
+  }
   const ids=new Set(),terminals=new Set(),wireIds=new Set();
   for(const c of d.components){
     const type=c&&Object.hasOwn(definitions,c.type)&&definitions[c.type];
@@ -47,7 +52,11 @@ export function normalizeState(input){
     if(c.type==='rheostat'){c.slider??=1;if(!Number.isFinite(c.slider)||c.slider<0||c.slider>1)return null;}
     if(c.type==='capacitor'){c.chargeVoltage??=0;if(!Number.isFinite(c.chargeVoltage)||Math.abs(c.chargeVoltage)>1000000)return null;}
     if(c.type==='motor'){c.stalled??=false;if(typeof c.stalled!=='boolean')return null;}
-    ids.add(c.id);for(const index of terminalIndices(c.type))terminals.add(`${c.id}:${index}`);
+    if(c.meterDesign!==undefined){
+      c.meterDesign=normalizeMeterTemplate(c.meterDesign);
+      if(c.meterDesign?.type!==c.type)return null;
+    }
+    ids.add(c.id);for(const index of componentTerminalIndices(c))terminals.add(`${c.id}:${index}`);
   }
   const plugs=socketConnections(d.components);if(!plugs)return null;
   for(const c of d.components.filter(c=>c.type==='socket')){

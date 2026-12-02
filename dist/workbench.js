@@ -1,29 +1,31 @@
-import {convertView,routeCircuit,moveItem,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.11.0';
-import {isMeter,meterConnection,meterScale,visibleTerminals,terminalLabel} from './meters.js?v=2.11.0';
-import {acFrequency,DEFAULT_VIEW_MODE,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.11.0';
-import {symbol,thumbnail} from './symbols.js?v=2.11.0';
-import {physicalSymbol,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.11.0';
+import {convertView,routeCircuit,moveItem,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.12.0-beta.1';
+import {isMeter,meterConnection,meterScale,meterValue,visibleTerminals,terminalLabel} from './meters.js?v=2.12.0-beta.1';
+import {formatMeterNumber,meterSpecification,meterUnit,stockMeterDesign} from './meter-design.js?v=2.12.0-beta.1';
+import {bindMeterEditor} from './meter-editor.js?v=2.12.0-beta.1';
+import {acFrequency,DEFAULT_VIEW_MODE,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.1';
+import {symbol,thumbnail} from './symbols.js?v=2.12.0-beta.1';
+import {physicalSymbol,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.12.0-beta.1';
 import {icons,icon} from './icons.js?v=2.10.0-beta.5';
-import {componentTerminal,componentBounds,componentHitBounds,labelOffset,fitCamera,viewportGeometry,panCamera} from './visuals.js?v=2.11.0';
+import {componentTerminal,componentBounds,componentHitBounds,labelOffset,fitCamera,viewportGeometry,panCamera} from './visuals.js?v=2.12.0-beta.1';
 import {wirePoints,projectOnWire,splitWire,simplifyTrace,tracedRoute,nearestConnection} from './wiring.js?v=wire-curve-1';
-import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.11.0';
-import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.11.0';
-import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.11.0';
+import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.12.0-beta.1';
+import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.12.0-beta.1';
+import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.12.0-beta.1';
 import {BellAudio} from './audio.js?v=2.6';
 import {RotorMotion} from './motion.js?v=2.6';
-import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.11.0';
+import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.12.0-beta.1';
 import {saveFile,androidSystemBars,systemDesktop} from './platform.js?v=2.9.1';
 import {zoomView,startPinch,movePinch} from './camera.js';
-import {schematicJunctionDots} from './connections.js?v=2.11.0';
-import {CircuitSimulation} from './simulation.js?v=2.11.0';
+import {schematicJunctionDots} from './connections.js?v=2.12.0-beta.1';
+import {CircuitSimulation} from './simulation.js?v=2.12.0-beta.1';
 import {bindLibraryDrag} from './library-drag.js?v=2.10.0-beta.4';
-import {renderBoardLayer} from './wire-renderer.js?v=2.11.0';
+import {renderBoardLayer} from './wire-renderer.js?v=2.12.0-beta.1';
 import {physicalWireCurve,physicalWirePolyline,straightWire} from './cable-curve.js?v=wire-display-3';
 import {bindWindowGestures} from './window-gestures.js?v=2.10.0';
 import {displayReadings} from './readings.js';
 import {uiScale,normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
-import {appliancePlugPins,socketConnections,socketFields,socketPins} from './terminals.js?v=2.11.0';
-import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.11.0';
+import {appliancePlugPins,socketConnections,socketFields,socketPins} from './terminals.js?v=2.12.0-beta.1';
+import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.12.0-beta.1';
 
 if(location.protocol==='circuit:'||globalThis.Capacitor?.getPlatform?.()==='android'){
   document.querySelector('.settings-backup p').textContent='实验保存在当前设备。导出备份可保留全部实验与归档内容。';
@@ -59,8 +61,15 @@ function unlockAudio(event){if(event.target.closest('#soundSetting')&&store.data
 document.addEventListener('pointerdown',unlockAudio,{capture:true});document.addEventListener('keydown',unlockAudio,{capture:true});
 function getComponent(id){return state.components.find(c=>c.id===id);}function getJunction(id){return state.junctions.find(n=>n.id===id);}function getItem(id){return getComponent(id)??getJunction(id);}function getWire(id){return state.wires.find(w=>w.id===id);}
 function label(c){return definitions[c.type].prefix+(c.id.match(/\d+/)?.[0]??'');}
+function componentName(c){return c.meterDesign?.name??definitions[c.type].name;}
 function title(){return store.data.experiments.find(e=>e.id===activeId)?.name??draftName;}
-function snapshot(){return {...pruneLayoutCaches(clone(state)),view:{...camera,zoom}};}
+function localMeters(data=store.data){return data.experiments.find(e=>e.id===activeId)?.state.meterLibrary??[];}
+function meterLibrary(){
+  if(!activeId)return [];
+  return [['local',localMeters()],['global',store.data.settings.globalMeters]].flatMap(([scope,templates])=>
+    templates.map(template=>({key:`${scope}:${template.id}`,scope,template})));
+}
+function snapshot(){return {...pruneLayoutCaches(clone(state)),meterLibrary:activeId?localMeters():state.meterLibrary,view:{...camera,zoom}};}
 function toast(text){clearTimeout(toastTimer);$('toast').textContent=text;$('toast').classList.add('visible');toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3200);}
 function animateSurface(el){if(!reducedMotion.matches)el.animate([{opacity:.55},{opacity:1}],{duration:180,easing:'ease-out'});}
 function persist(){clearTimeout(saveTimer);if(!activeId)return true;try{store.data.activeId=activeId;store.recover(snapshot(),draftName);lastSaveError=null;return true;}catch(error){const message=saveErrorMessage(error);if(message!==lastSaveError){toast(message);lastSaveError=message;}return false;}}
@@ -81,7 +90,7 @@ function openExperiment(id){if(!tryStore(()=>{store.activate(id);activeId=id;}))
 function archiveExperiment(id){const wasActive=activeId===id;if(!tryStore(()=>store.archive(id)))return;if(wasActive){activeId=store.data.activeId;if(!activeId)draftName=store.data.draft?store.data.draftName:'未保存的实验';restoreState(store.data.experiments.find(e=>e.id===activeId)?.state??store.data.draft??createPreset('free'));}toast('实验已归档，可在设置中恢复');}
 function deleteExperiment(id){const e=store.data.experiments.find(e=>e.id===id);if(!e)return;confirmAction(`删除「${e.name}」？`,'这将删除该实验的电路、测量记录与归档内容。请确认已保留需要的备份。',()=>{const wasActive=activeId===id;if(!tryStore(()=>store.remove(id)))return;if(wasActive){activeId=store.data.activeId;if(!activeId)draftName=store.data.draft?store.data.draftName:'未保存的实验';restoreState(store.data.experiments.find(e=>e.id===activeId)?.state??store.data.draft??createPreset('free'));}toast('实验已删除');});}
 function resetGestures(){libraryDrag.cancel();gesture=null;pinch=null;pendingTouch=null;touchPoints.clear();$('boardWrap').classList.remove('is-panning');}
-function restoreState(value){simulation.reset();stopCameraAnimation();resetGestures();state=normalizeState(value)??normalizeState(createPreset('free'));prepareRoutes();camera={x:state.view.x,y:state.view.y};zoom=state.view.zoom;history=[];redo=[];selected=null;pendingTerminal=null;setTool('select');update();renderSidebar();renderTitle();animateSurface($('workspace'));saveSoon();}
+function restoreState(value){simulation.reset();stopCameraAnimation();resetGestures();state=normalizeState(value)??normalizeState(createPreset('free'));prepareRoutes();camera={x:state.view.x,y:state.view.y};zoom=state.view.zoom;history=[];redo=[];selected=null;pendingTerminal=null;setTool('select');update();renderLibrary();renderSidebar();renderTitle();animateSurface($('workspace'));saveSoon();}
 function renderArchives(){const items=store.data.experiments.filter(e=>e.archived);$('archiveCount').textContent=items.length;$('archivedList').innerHTML=items.length?items.map(e=>`<div class="archived-experiment"><div>${icon('archive')}<strong>${esc(e.name)}</strong></div><button class="button secondary" data-restore-experiment="${e.id}">${icon('restore')}恢复</button><button class="tool-button danger-action" data-delete-experiment="${e.id}" aria-label="删除归档实验 ${esc(e.name)}">${icon('trash')}</button></div>`).join(''):'<div class="archive-empty">还没有归档实验。归档后的实验会保留电路和数据，随时可以恢复。</div>';}
 function setSettingsTab(tab){
   const panels={preferences:'preferencesPanel',componentLibrary:'componentLibraryPanel',componentPresets:'componentPresetsPanel',archived:'archivedPanel'};
@@ -236,7 +245,7 @@ function componentDetail(c,reading){
   if(unit)return `${c.value} ${unit}`;
   if(c.type==='switch')return c.closed?'闭合':'断开';
   if(c.type==='spdt')return `接通支路 ${c.position}`;
-  return c.type==='ammeter'?`${fixed(reading?.current??0)} A`:`${fixed(reading?.voltage??0)} V`;
+  return `${fixed(meterValue(c,reading))} ${meterUnit(c.type)}`;
 }
 
 let cordRouteKey='',cordRoutes=[];
@@ -265,7 +274,7 @@ function renderBoard(){
   if(physical)prepareCableDisplay();
   const focused=document.activeElement,selector=focused?.dataset.terminal?`[data-terminal="${focused.dataset.terminal}"]`:focused?.dataset.component?`[data-component="${focused.dataset.component}"]`:focused?.dataset.wire?`[data-wire="${focused.dataset.wire}"]`:null;
   const defs='<defs><radialGradient id="lampGlow"><stop offset="0" stop-color="#ffd477" stop-opacity=".9"/><stop offset=".55" stop-color="#ffde9b" stop-opacity=".3"/><stop offset="1" stop-color="#ffe69b" stop-opacity="0"/></radialGradient></defs>';
-  const components=state.components.map(c=>{const d=definitions[c.type],reading=solution.components[c.id],box=physical?physicalHitBounds(c):componentHitBounds(c),l=physical?physicalLabelOffset(c):labelOffset(c),detail=componentDetail(c,reading),appearance={plugged:plugs.plugged.has(c.id),power:Math.abs(componentPower(c,reading)),current:reading?.current??0,voltage:reading?.voltage??0,alternating:reading?.alternating,motion:store.data.settings.motion,time:performance.now()/1000,range:isMeter(c.type)?meterConnection(c,state.wires).range:undefined};return `<g class="component-group ${selected===c.id?'selected':''}" data-component="${c.id}" role="button" tabindex="0" aria-label="${d.name} ${label(c)}，${detail}"><rect class="component-hit" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="transparent"/><rect class="component-outline" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="8"/><g class="${physical?'physical-symbol':'component-symbol'}" transform="translate(${c.x} ${c.y}) rotate(${c.angle})${physical&&c.physicalFlip?' scale(-1 1)':''}">${physical?physicalSymbol(c,appearance):symbol(c,appearance)}</g>${c.type==='motor'?fan(c,reading)+(physical?'':`<text class="motor-letter" x="${c.x}" y="${c.y+8}">M</text>`):''}${!physical&&['ammeter','voltmeter'].includes(c.type)?`<text class="meter-letter" x="${c.x}" y="${c.y+8}">${c.type==='ammeter'?'A':'V'}</text>`:''}<text class="component-name" x="${c.x+l.x+(physical?-24:0)}" y="${c.y+l.y}">${label(c)}</text><text class="component-value" x="${c.x+l.x+(physical?15:0)}" y="${c.y+l.y+(physical?0:18)}">${detail}</text></g>`;}).join('');
+  const components=state.components.map(c=>{const reading=solution.components[c.id],meter=isMeter(c.type),value=meter?meterValue(c,reading):0,box=physical?physicalHitBounds(c):componentHitBounds(c),l=physical?physicalLabelOffset(c):labelOffset(c),detail=componentDetail(c,reading),appearance={plugged:plugs.plugged.has(c.id),power:Math.abs(componentPower(c,reading)),current:c.meterDesign&&c.type==='ammeter'?value:reading?.current??0,voltage:c.meterDesign&&c.type==='voltmeter'?value:reading?.voltage??0,alternating:!c.meterDesign&&reading?.alternating,motion:store.data.settings.motion,time:performance.now()/1000,range:isMeter(c.type)?meterConnection(c,state.wires).range:undefined};return `<g class="component-group ${selected===c.id?'selected':''}" data-component="${c.id}" role="button" tabindex="0" aria-label="${esc(componentName(c))} ${label(c)}，${detail}"><rect class="component-hit" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="transparent"/>${c.meterDesign?`<title>${esc(componentName(c))}</title>`:''}<rect class="component-outline" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="8"/><g class="${physical?'physical-symbol':'component-symbol'}" transform="translate(${c.x} ${c.y}) rotate(${c.angle})${physical&&c.physicalFlip?' scale(-1 1)':''}">${physical?physicalSymbol(c,appearance):symbol(c,appearance)}</g>${c.type==='motor'?fan(c,reading)+(physical?'':`<text class="motor-letter" x="${c.x}" y="${c.y+8}">M</text>`):''}${!physical&&['ammeter','voltmeter'].includes(c.type)?`<text class="meter-letter" x="${c.x}" y="${c.y+8}">${c.type==='ammeter'?'A':'V'}</text>`:''}<text class="component-name" x="${c.x+l.x+(physical?-24:0)}" y="${c.y+l.y}">${label(c)}</text><text class="component-value" x="${c.x+l.x+(physical?15:0)}" y="${c.y+l.y+(physical?0:18)}">${detail}</text></g>`;}).join('');
   const wires=state.wires.map((w,index)=>{const points=wirePoints(w,terminalPoint,state.viewMode),path=physical?displayedCable(w,points).path:straightWire(points),current=solution.wires[w.id]??0,hits=physical?'':points.slice(1).map((p,i)=>{const a=points[i];return `<rect class="wire-segment-hit" width="${Math.hypot(p.x-a.x,p.y-a.y)}" height="14" y="-7" transform="translate(${a.x} ${a.y}) rotate(${Math.atan2(p.y-a.y,p.x-a.x)*180/Math.PI})"/>`;}).join(''),color=['#ce6b59','#597da9','#659185','#b68b51'][index%4];return `<g data-wire="${w.id}" role="button" tabindex="0" aria-label="导线 ${w.id}" style="--wire-color:${color}">${hits}${physical?`<path class="physical-wire-shadow" d="${path}"/>`:''}<path class="wire-base ${selected===w.id?'selected':''}" d="${path}"/>${physical?`<path class="physical-wire-highlight" d="${path}"/>`:''}<path class="wire-hit" d="${path}"/>${state.showCurrent&&Math.abs(current)>1e-8?`<path class="wire-flow ${current<0?'reverse':''}" d="${path}"/>`:''}</g>`;}).join('');
   const connectedPorts=new Set(state.wires.flatMap(w=>[w.a,w.b]));
   const terminals=state.components.filter(c=>!plugs.plugged.has(c.id)).map(c=>visibleTerminals(c,state.wires,state.viewMode).map(i=>{const key=`${c.id}:${i}`,p=terminalPoint(key);return `<g class="terminal-group ${connectedPorts.has(key)?'connected':''} ${selected===c.id?'owner-selected':''}" data-terminal="${key}" data-owner-component="${c.id}" role="button" tabindex="0" aria-label="${label(c)} ${terminalLabel(c,i,state.wires,state.viewMode)}"><circle class="terminal-hit" cx="${p.x}" cy="${p.y}" r="12"/><circle class="terminal ${pendingTerminal===key?'pending':''}" cx="${p.x}" cy="${p.y}" r="4.5"/>${isMeter(c.type)&&!physical?`<text class="battery-polarity" x="${p.x+(c.angle%180===90?10:0)}" y="${p.y-10}" text-anchor="middle">${i===1?'−':'+'}</text>`:''}</g>`;}).join('')).join('');
@@ -297,7 +306,7 @@ function renderReadings(){
 }
 function updatePropertiesTitle(){
   const c=getComponent(selected),n=getJunction(selected),w=getWire(selected);
-  $('propertiesTitle').textContent=compactProperties.matches?(c?definitions[c.type].name+label(c):n?'接线节点 '+n.id.toUpperCase():w?'导线 '+w.id.toUpperCase():'元件属性'):(c?'元件属性':n?'节点属性':'导线属性');
+  $('propertiesTitle').textContent=compactProperties.matches?(c?componentName(c)+label(c):n?'接线节点 '+n.id.toUpperCase():w?'导线 '+w.id.toUpperCase():'元件属性'):(c?'元件属性':n?'节点属性':'导线属性');
 }
 compactProperties.addEventListener('change',updatePropertiesTitle);
 function renderProperties(){
@@ -308,12 +317,19 @@ function renderProperties(){
   if(w){panel.innerHTML=`<div class="selected-info"><span class="selected-icon">${icon('wire')}</span><div><strong>导线</strong></div></div><p class="node-instructions">使用接线节点工具点击导线，可以插入分支节点。普通导线交叉不会自动接通。</p><div class="property-actions"><button id="insertNodeTool">${icon('junction')}接线节点</button><button id="deleteSelected">${icon('trash')}删除导线</button></div>`;$('insertNodeTool').onclick=()=>setTool('junction');$('deleteSelected').onclick=()=>deleteSelected();return;}
   if(!c){panel.replaceChildren();return;}
   const d=definitions[c.type],parameter=valueParameters[c.type]??['电阻值','R'];
-  panel.innerHTML=`<div class="selected-info"><span class="selected-icon">${partThumbnail(c.type,'inspector')}</span><div><strong>${d.name} ${label(c)}</strong></div></div>`+(d.unit?`<div class="property-label"><span>${parameter[0]}</span><b>${parameter[1]}</b></div><label class="value-input"><input id="propertyNumber" type="number" step="any" required value="${c.value}" aria-label="${d.name} ${label(c)} ${parameter[0]}"><span>${d.unit}</span></label><input id="propertyRange" type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${c.value}" aria-label="滑动调整${d.name}"><div class="range-labels"><span>${d.min} ${d.unit}</span><span>${d.max} ${d.unit}</span></div>`:c.type==='switch'?`<button id="switchToggle" class="switch-action">${c.closed?'断开开关':'闭合开关'}</button>`:c.type==='spdt'?`<div class="property-label"><span>接通支路</span><b>C → ${c.position}</b></div><div class="spdt-options" role="group" aria-label="双掷开关接通支路">${[1,2].map(position=>`<button class="switch-action ${c.position===position?'active':''}" data-spdt-position="${position}" aria-pressed="${c.position===position}">公共端 → ${position}</button>`).join('')}</div>`:'')+(c.type==='fuse'&&c.blown?'<button id="replaceFuse" class="switch-action">更换保险丝</button>':'')+`<div class="component-readings"><span><span id="voltageLabel">U</span><b id="selectedVoltage">—</b></span><span><span id="currentLabel">I</span><b id="selectedCurrent">—</b></span></div><div class="component-power"><span id="powerLabel">电功率</span> <b id="selectedPower">—</b></div><div class="property-actions"><button id="rotateComponent">${icon('rotate')}旋转 90°</button><button id="deleteSelected">${icon('trash')}删除</button></div>`;
+  panel.innerHTML=`<div class="selected-info"><span class="selected-icon">${partThumbnail(c.type,'inspector')}</span><div><strong>${esc(componentName(c))} ${label(c)}</strong></div></div>`+(d.unit?`<div class="property-label"><span>${parameter[0]}</span><b>${parameter[1]}</b></div><label class="value-input"><input id="propertyNumber" type="number" step="any" required value="${c.value}" aria-label="${d.name} ${label(c)} ${parameter[0]}"><span>${d.unit}</span></label><input id="propertyRange" type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${c.value}" aria-label="滑动调整${d.name}"><div class="range-labels"><span>${d.min} ${d.unit}</span><span>${d.max} ${d.unit}</span></div>`:c.type==='switch'?`<button id="switchToggle" class="switch-action">${c.closed?'断开开关':'闭合开关'}</button>`:c.type==='spdt'?`<div class="property-label"><span>接通支路</span><b>C → ${c.position}</b></div><div class="spdt-options" role="group" aria-label="双掷开关接通支路">${[1,2].map(position=>`<button class="switch-action ${c.position===position?'active':''}" data-spdt-position="${position}" aria-pressed="${c.position===position}">公共端 → ${position}</button>`).join('')}</div>`:'')+(c.type==='fuse'&&c.blown?'<button id="replaceFuse" class="switch-action">更换保险丝</button>':'')+`<div class="component-readings"><span><span id="voltageLabel">U</span><b id="selectedVoltage">—</b></span><span><span id="currentLabel">I</span><b id="selectedCurrent">—</b></span></div><div class="component-power"><span id="powerLabel">电功率</span> <b id="selectedPower">—</b></div><div class="property-actions"><button id="rotateComponent">${icon('rotate')}旋转 90°</button><button id="deleteSelected">${icon('trash')}删除</button></div>`;
   $('rotateComponent').onclick=()=>{const before=clone(state);pushHistory();moveItem(state,c.id,{angle:(c.angle+90)%360},before);update({route:false});};$('deleteSelected').onclick=()=>deleteSelected();
   document.querySelectorAll('[data-spdt-position]').forEach(button=>button.onclick=()=>{if(c.position!==Number(button.dataset.spdtPosition))toggleSwitch(c.id);});
   if($('switchToggle'))$('switchToggle').onclick=()=>toggleSwitch(c.id);if($('replaceFuse'))$('replaceFuse').onclick=()=>{pushHistory();c.blown=false;update();};
   if(d.unit)bindComponentParameter(c,'value',{number:$('propertyNumber'),range:$('propertyRange'),valid:value=>validComponentValue(c.type,value)});
-  if(isMeter(c.type)){const connection=meterConnection(c,state.wires),reading=solution.components[c.id],value=reading?.[c.type==='ammeter'?'current':'voltage']??0,scale=meterScale(value,connection.range,reading?.alternating);panel.querySelector('.property-actions').insertAdjacentHTML('beforebegin',`<div class="meter-range-info"><strong><span id="meterReadingKind"></span>当前量程：0–${connection.range} ${c.type==='ammeter'?'A':'V'}</strong><p>左柱为公共负端，中柱为小量程正端，右柱为大量程正端。更换正接线柱即可更改量程。</p>${connection.conflict?'<b class="meter-warning">两个正接线柱同时接线，请保留一个。</b>':scale.overload?'<b class="meter-warning">已超量程，请改接大量程或减小被测值。</b>':scale.reversed?'<b class="meter-warning">电表反接，请检查正负接线柱。</b>':''}</div>`);}
+  if(isMeter(c.type)){
+    const {range}=meterConnection(c,state.wires),unit=meterUnit(c.type);
+    const description=c.meterDesign?`内阻 ${formatMeterNumber(meterSpecification(c.meterDesign).resistance)} Ω · 左负右正`:
+      '左柱为公共负端，中柱为小量程正端，右柱为大量程正端。更换正接线柱即可更改量程。';
+    panel.querySelector('.property-actions').insertAdjacentHTML('beforebegin',`<div class="meter-range-info"><strong><span id="meterReadingKind"></span>当前量程：0–${formatMeterNumber(range)} ${unit}</strong><p>${description}</p><b id="meterWarning" class="meter-warning" role="status" hidden></b></div>`);
+    panel.querySelector('.property-actions').insertAdjacentHTML('afterbegin',`<button id="editPlacedMeter">${icon('pencil')}改装此表</button>`);
+    $('editPlacedMeter').onclick=()=>meterEditor.open(`placed:${c.id}`);
+  }
   renderComponentControls(c);renderReadings();
 }
 function bindComponentParameter(c,property,{number,range,scale=1,valid}){
@@ -387,7 +403,6 @@ function renderKettleControls(c){
 }
 function renderComponentControls(c){
   const actions=$('componentProperties').querySelector('.property-actions');
-  if(isMeter(c.type)){const info=$('componentProperties').querySelector('.meter-range-info');info.querySelector('.meter-warning')?.remove();info.insertAdjacentHTML('beforeend','<b id="meterWarning" class="meter-warning" role="status" hidden></b>');}
   let html=`<p class="component-model-note">${definitions[c.type].note??''}</p>`;
   if(isVoltageSource(c.type)){
     const name=c.type==='battery'?'电池内阻':'电源内阻';
@@ -428,7 +443,16 @@ function renderComponentControls(c){
   if($('dischargeCapacitor'))$('dischargeCapacitor').onclick=()=>{pushHistory();simulation.discharge(c.id,state.components);update({route:false});};
 }
 function renderPhysics(){
-  const meter=getComponent(selected),warning=$('meterWarning');if(isMeter(meter?.type)&&warning){const connection=meterConnection(meter,state.wires),scale=meterScale(solution.components[meter.id]?.[meter.type==='ammeter'?'current':'voltage']??0,connection.range,solution.components[meter.id]?.alternating);$('meterReadingKind').textContent=solution.components[meter.id]?.alternating?'交流瞬时读数 · ':'';warning.textContent=connection.conflict?'两个正接线柱同时接线，请保留一个。':scale.overload?'已超量程，请改接大量程或减小被测值。':scale.reversed?'电表反接，请检查正负接线柱。':'';warning.hidden=!warning.textContent;}
+  const meter=getComponent(selected),warning=$('meterWarning');
+  if(isMeter(meter?.type)&&warning){
+    const connection=meterConnection(meter,state.wires),reading=solution.components[meter.id];
+    const scale=meterScale(meterValue(meter,reading),connection.range,!meter.meterDesign&&reading?.alternating);
+    $('meterReadingKind').textContent=reading?.alternating?'交流瞬时读数 · ':'';
+    warning.textContent=connection.conflict?'两个正接线柱同时接线，请保留一个。':scale.overload?
+      (meter.meterDesign?'已超量程，请减小被测值。':'已超量程，请改接大量程或减小被测值。'):
+      scale.reversed?'电表反接，请检查正负接线柱。':'';
+    warning.hidden=!warning.textContent;
+  }
   const target=$('componentPhysics'),c=getComponent(selected);if(!target||!c||$('componentProperties').dataset.selection!==String(selected))return;const r=solution.components[c.id];
   if(c.type==='battery')target.textContent=`路端电压 ${fixed(r.voltage)} V · 内阻发热 ${fixed(r.internalPower)} W`;
   if(c.type==='acSource'){
@@ -491,9 +515,10 @@ function renderLibrary(){
   $('workspace').dataset.libraryColumns=store.data.settings.libraryColumns;
   const library=$('componentLibrary');
   library.dataset.viewMode=state.viewMode;
-  library.innerHTML=visibleComponentTypes(store.data.settings).map(type=>{
-    const {name}=definitions[type];
-    return `<button class="component-card" data-add="${type}" draggable="false" aria-label="添加${name}"><span class="component-thumb">${partThumbnail(type)}</span><span><strong>${name}</strong></span></button>`;
+  const items=[...visibleComponentTypes(store.data.settings).map(type=>({key:type,type,name:definitions[type].name})),
+    ...meterLibrary().map(({key,template:{type,name}})=>({key,type,name}))];
+  library.innerHTML=items.map(({key,type,name})=>{
+    return `<button class="component-card" data-add="${key}" draggable="false" aria-label="添加${esc(name)}" title="${esc(name)}"><span class="component-thumb">${partThumbnail(type)}</span><span><strong>${esc(name)}</strong></span></button>`;
   }).join('')||'<p class="library-empty">没有显示的元件</p>';
 }
 function renderLibrarySettings(){
@@ -525,7 +550,7 @@ async function setViewMode(mode){if(converting||!activeId||!['schematic','physic
 function setTool(next){tool=next;cancelWire();document.querySelectorAll('button[data-tool]').forEach(el=>{el.classList.toggle('active',el.dataset.tool===tool);el.setAttribute('aria-pressed',String(el.dataset.tool===tool));});$('board').dataset.tool=tool;if(solution)renderBoard();}
 function select(id){selected=id;renderBoard();renderProperties();}
 function toggleSwitch(id){const c=getComponent(id);if(!isManualSwitch(c?.type))return;lastSwitchClick=null;pushHistory();selected=c.id;pendingTerminal=null;if(c.type==='spdt')c.position=c.position===1?2:1;else{c.closed=!c.closed;if(c.type==='breaker')c.tripped=false;}update();}
-function addComponent(type,point){if(!activeId)return;if(!Object.hasOwn(definitions,type))return;if(state.components.length>=200){toast('元件较多，请先保存当前实验后继续其他实验。');return;}pushHistory();const num=state.components.filter(c=>c.type===type).reduce((m,c)=>Math.max(m,Number(c.id.slice(1))),0)+1,prefix=definitions[type].idPrefix??({battery:'e',lamp:'l',resistor:'r',switch:'s',ammeter:'a',voltmeter:'v'}[type]??type[0]);const p=point??{x:camera.x+((state.nextId%3)-1)*110,y:camera.y+((Math.floor(state.nextId/3)%2)?45:-45)};const c=component(`${prefix}${num}`,type,Math.round(p.x/10)*10,Math.round(p.y/10)*10,undefined,0);Object.assign(c,store.data.settings.componentPresets[type]);state.components.push(c);state.nextId++;state.preset='free';selected=c.id;cancelWire();update();}
+function addComponent(key,point){if(!activeId)return;const template=meterLibrary().find(meter=>meter.key===key)?.template,type=template?.type??key;if(!Object.hasOwn(definitions,type))return;if(state.components.length>=200){toast('元件较多，请先保存当前实验后继续其他实验。');return;}pushHistory();const num=state.components.filter(c=>c.type===type).reduce((m,c)=>Math.max(m,Number(c.id.slice(1))),0)+1,prefix=definitions[type].idPrefix??({battery:'e',lamp:'l',resistor:'r',switch:'s',ammeter:'a',voltmeter:'v'}[type]??type[0]);const p=point??{x:camera.x+((state.nextId%3)-1)*110,y:camera.y+((Math.floor(state.nextId/3)%2)?45:-45)};const c=component(`${prefix}${num}`,type,Math.round(p.x/10)*10,Math.round(p.y/10)*10,undefined,0);if(template)c.meterDesign=clone(template);else Object.assign(c,store.data.settings.componentPresets[type]);state.components.push(c);state.nextId++;state.preset='free';selected=c.id;cancelWire();update();}
 function deleteSelected(id=selected){if(!id)return;pushHistory();if(getWire(id))state.wires=state.wires.filter(w=>w.id!==id);else{state.components=state.components.filter(c=>c.id!==id);for(const c of state.components)if(c.type==='socket')for(const pins of socketPins)if(c[socketFields[pins]]===id)c[socketFields[pins]]=null;state.junctions=state.junctions.filter(n=>n.id!==id);state.wires=state.wires.filter(w=>!w.a.startsWith(id+':')&&!w.b.startsWith(id+':'));}selected=null;pendingTerminal=null;state.preset='free';update();}
 function nextWire(){return `w${Date.now()}${state.nextId++}`;}
 function makeWire(source,target){const wire={id:nextWire(),a:source,b:target};if(state.viewMode==='physical'){const scale=viewportGeometry(camera,zoom,$('boardWrap').getBoundingClientRect()).scale;wire.physicalVia=tracedRoute(pendingTrace,terminalPoint(source),terminalPoint(target),.75/scale);}return wire;}
@@ -829,7 +854,40 @@ document.querySelectorAll('button[data-view-mode]').forEach(el=>el.onclick=()=>s
 document.querySelectorAll('button[data-tool]').forEach(el=>el.onclick=()=>setTool(el.dataset.tool));$('undoButton').onclick=undoAction;$('redoButton').onclick=redoAction;
 $('zoomIn').onclick=()=>setZoom((cameraAnimation?.next.zoom??zoom)*1.15);$('zoomOut').onclick=()=>setZoom((cameraAnimation?.next.zoom??zoom)/1.15);$('fitButton').onclick=fitAll;$('fullscreenButton').onclick=toggleFullscreen;
 $('currentToggle').checked=state.showCurrent;$('currentToggle').onchange=()=>{state.showCurrent=$('currentToggle').checked;renderBoard();saveSoon();};
-const libraryDrag=bindLibraryDrag({library:$('componentLibrary'),board:$('board'),scroller:$('componentPanel'),previewContent:type=>`<span class="component-thumb">${partThumbnail(type,'drag')}</span><strong>${definitions[type].name}</strong>`,toWorld:pointFromEvent,add:addComponent,enabled:()=>!!activeId&&!converting&&!document.querySelector('dialog[open]')});
+const libraryDrag=bindLibraryDrag({library:$('componentLibrary'),board:$('board'),scroller:$('componentPanel'),previewContent:key=>{
+  const template=meterLibrary().find(meter=>meter.key===key)?.template,type=template?.type??key;
+  return `<span class="component-thumb">${partThumbnail(type,'drag')}</span><strong>${esc(template?.name??definitions[type].name)}</strong>`;
+},toWorld:pointFromEvent,add:addComponent,enabled:()=>!!activeId&&!converting&&!document.querySelector('dialog[open]')});
+function changeMeterLibrary(action){
+  try{
+    action();
+    renderLibrary();
+    meterEditor.showError('');
+    meterEditor.refresh();
+    return true;
+  }catch(error){meterEditor.showError(saveErrorMessage(error));return false;}
+}
+const meterEditor=bindMeterEditor({
+  library:meterLibrary,openDialog,confirmAction,
+  placed:()=>state.components.filter(c=>isMeter(c.type)).map(c=>({
+    key:`placed:${c.id}`,label:`画布 · ${componentName(c)} ${label(c)}`,
+    design:c.meterDesign??stockMeterDesign(c.type,meterConnection(c,state.wires).range)
+  })),
+  save:template=>{
+    if(!changeMeterLibrary(()=>store.saveMeter(activeId,template)))return false;
+    toast(`「${template.name}」已加入本实验的元件库`);return true;
+  },
+  manage:({scope,template},move)=>{
+    const apply=()=>{
+      if(!changeMeterLibrary(()=>store.manageMeter(activeId,scope,template.id,{move})))return;
+      if(move)toast(scope==='global'?'已移到本实验':'已加入全局元件库');
+      else toast('已从元件库删除');
+    };
+    if(move)apply();
+    else confirmAction(`删除「${template.name}」？`,'已放入画布的电表仍可继续使用。',apply);
+  }
+});
+$('meterEditorButton').onclick=()=>{if(activeId&&!converting)meterEditor.open(`placed:${selected}`);};
 $('clearButton').onclick=()=>confirmAction('清空当前实验画布？','元件、节点与导线将被移除。可以通过撤销恢复。',()=>{pushHistory();state={...createPreset('free',state.records),viewMode:state.viewMode};selected=null;cancelWire();update();},'清空画布');
 $('headerToggle').onclick=()=>setHeaderExpanded(document.body.classList.contains('header-collapsed'));$('toolbarToggle').onclick=()=>setToolbarExpanded(document.body.classList.contains('toolbar-collapsed'));
 $('sidebarToggle').onclick=()=>setSidebarExpanded(!document.body.classList.contains('sidebar-open'));$('sidebarScrim').onclick=()=>setSidebarExpanded(false);
@@ -887,12 +945,14 @@ window.addEventListener('storage',event=>{
     const libraryChanged=next.settings.libraryColumns!==store.data.settings.libraryColumns||
       next.settings.libraryPreset!==store.data.settings.libraryPreset||
       next.settings.hiddenComponents.join()!==store.data.settings.hiddenComponents.join();
+    const metersChanged=JSON.stringify([localMeters(next),next.settings.globalMeters])!==JSON.stringify([localMeters(),store.data.settings.globalMeters]);
     const removed=activeId&&!next.experiments.some(e=>e.id===activeId&&!e.archived),draft=removed?snapshot():null,name=title();
-    if(removed){next.draft=draft;next.draftName=name;activeId=null;stopCameraAnimation();resetGestures();}
+    if(removed){next.draft=draft;next.draftName=name;activeId=null;stopCameraAnimation();resetGestures();meterEditor.close();}
     next.activeId=activeId;store.data=next;
     if(removed){try{store.recover(draft,name);toast('当前实验已在其他页面归档或删除，编辑内容可在设置中恢复。');}catch{toast('当前实验已在其他页面移除，请在设置中导出备份以保留编辑内容。');}}
     applyTheme();applyUiScale();renderSidebar();renderTitle();renderArchives();void syncDesktopTitleBar();
     if(libraryChanged){renderLibrary();renderLibrarySettings();}
+    if(metersChanged){if(!libraryChanged)renderLibrary();meterEditor.refresh();}
     if(wireDisplayChanged){
       $('fitPhysicalWiresSetting').checked=next.settings.fitPhysicalWires;
       renderBoard();

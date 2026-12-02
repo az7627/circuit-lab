@@ -1,6 +1,6 @@
-import {isVoltageSource} from './models.js?v=2.11.0';
-import {socketConnections,terminalIndices} from './terminals.js?v=2.11.0';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0';
+import {isVoltageSource} from './models.js?v=2.12.0-beta.1';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0-beta.1';
+import {componentTerminal,componentHitBounds} from './visuals.js?v=2.12.0-beta.1';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -10,7 +10,7 @@ const median=values=>{const a=[...values].sort((a,b)=>a-b);return a.length?a[Mat
 export function circuitNets(state) {
   const parent=new Map(),find=key=>{if(!parent.has(key))parent.set(key,key);if(parent.get(key)!==key)parent.set(key,find(parent.get(key)));return parent.get(key);};
   const join=(a,b)=>{a=find(a);b=find(b);if(a!==b)parent.set(ordered(a,b)<0?b:a,ordered(a,b)<0?a:b);};
-  for(const c of state.components){for(const i of terminalIndices(c.type))find(`${c.id}:${i}`);if(meter(c))join(`${c.id}:0`,`${c.id}:2`);}
+  for(const c of state.components){for(const i of componentTerminalIndices(c))find(`${c.id}:${i}`);if(meter(c)&&!c.meterDesign)join(`${c.id}:0`,`${c.id}:2`);}
   for(const n of state.junctions)find(`${n.id}:0`);
   for(const w of state.wires)join(w.a,w.b);
   const groups=new Map();for(const key of parent.keys()){const net=find(key);if(!groups.has(net))groups.set(net,[]);groups.get(net).push(key);}
@@ -126,7 +126,7 @@ function placeGeneral(edges,start,x,y,anchors,nets) {
     const [one,two]=neighbors;if(!one||!two||one===two||Math.abs(one.x-two.x)>1)continue;
     const p=componentTerminal(c,1),q=componentTerminal(c,2);if((one.y-two.y)*(p.y-q.y)<0)[one.y,two.y]=[two.y,one.y];c.y=(one.y+two.y)/2;
   }
-  for(const e of edges)for(const index of meter(e.component)?e.ports:terminalIndices(e.component.type)){
+  for(const e of edges)for(const index of meter(e.component)?e.ports:componentTerminalIndices(e.component)){
     const net=nets.find(`${e.key}:${index}`);
     if(!anchors.has(net))anchors.set(net,[]);
     anchors.get(net).push(componentTerminal(e.component,index));
@@ -138,8 +138,8 @@ function placeGeneral(edges,start,x,y,anchors,nets) {
  * parallel branch, measurement branch and independent powered island. */
 export function analyzeCircuit(state) {
   const nets=circuitNets(state),edges=state.components.map(c=>{
-    const positive=meter(c)&&state.wires.some(w=>w.a===`${c.id}:2`||w.b===`${c.id}:2`)?2:0;
-    const used=terminalIndices(c.type).filter(index=>state.wires.some(w=>w.a===`${c.id}:${index}`||w.b===`${c.id}:${index}`));
+    const positive=meter(c)&&!c.meterDesign&&state.wires.some(w=>w.a===`${c.id}:2`||w.b===`${c.id}:2`)?2:0;
+    const used=componentTerminalIndices(c).filter(index=>state.wires.some(w=>w.a===`${c.id}:${index}`||w.b===`${c.id}:${index}`));
     const ports=c.type==='ground'?[0,0]:c.type==='rheostat'&&used.length===2?used.includes(1)?[used.find(i=>i!==1),1]:[0,2]:[positive,1];
     const multiport=['energyMeter','socket'].includes(c.type)||(['spdt','rheostat','householdKettle'].includes(c.type)&&used.length>2);
     return {kind:'leaf',component:c,key:c.id,a:nets.find(`${c.id}:${ports[0]}`),b:nets.find(`${c.id}:${ports[1]}`),ports,multiport};
@@ -148,7 +148,7 @@ export function analyzeCircuit(state) {
   const connectivity=[...edges];
   for(const edge of edges){
     const {component:c,key,ports}=edge;
-    if(!meter(c))for(const index of terminalIndices(c.type).filter(i=>!ports.includes(i))){
+    if(!meter(c))for(const index of componentTerminalIndices(c).filter(i=>!ports.includes(i))){
       connectivity.push({a:edge.a,b:nets.find(`${key}:${index}`)});
     }
   }

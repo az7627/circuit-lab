@@ -1,6 +1,6 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource} from './models.js?v=2.11.0';
-import {terminalIndices} from './terminals.js?v=2.11.0';
+import {isVoltageSource} from './models.js?v=2.12.0-beta.1';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.1';
 export function terminalOffset(type,index,mode='schematic') {
   if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
   if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};
@@ -63,7 +63,7 @@ export function componentBounds(c) {
   const corners=c.type==='bell'?[[-28,-28],[28,0]]:c.type==='spdt'?[[-55,-44],[55,44]]:[[-55,-31],[55,31]];
   const r=c.angle*Math.PI/180,points=[];
   for(const x of [corners[0][0],corners[1][0]]) for(const y of [corners[0][1],corners[1][1]])points.push({x:c.x+x*Math.cos(r)-y*Math.sin(r),y:c.y+x*Math.sin(r)+y*Math.cos(r)});
-  for(const index of terminalIndices(c.type))points.push(componentTerminal(c,index));
+  for(const index of componentTerminalIndices(c))points.push(componentTerminal(c,index));
   const l=labelOffset(c);
   points.push({x:c.x+l.x-42,y:c.y+l.y-16},{x:c.x+l.x+42,y:c.y+l.y+23});
   const left=Math.min(...points.map(p=>p.x))-10,top=Math.min(...points.map(p=>p.y))-10;

@@ -69,7 +69,8 @@ try{
     await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.mouse.move(to.x,to.y,{steps:6});
     const preview=await page.locator('.library-drag-preview').boundingBox();assert.ok(Math.abs(preview.x+preview.width/2-to.x)<2&&Math.abs(preview.y+preview.height/2-to.y)<2,'Scaled drag preview must stay under the pointer');
     await page.mouse.up();await settle();const placed=await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('circuit-lab-experiments-v2'));return d.experiments.find(e=>e.id===d.activeId).state.components.find(c=>c.id==='r2');});
-    assert.equal(placed.x,expected.x);assert.equal(placed.y,expected.y);
+    // Saved JSON canonicalizes negative zero from grid rounding.
+    assert.equal(placed.x,expected.x||0);assert.equal(placed.y,expected.y||0);
     assert.equal(placed.value,330.1234);
     await select('r1');assert.equal(await page.locator('#propertyNumber').inputValue(),'20');
     const input=page.locator('#propertyNumber');

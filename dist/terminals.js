@@ -1,7 +1,8 @@
-import {isHouseholdLoad} from './models.js?v=2.11.0';
+import {isHouseholdLoad} from './models.js?v=2.12.0-beta.1';
 
 export const terminalIndices=type=>type==='ground'?[0]:type==='energyMeter'?[0,1,2,3]:
   ['spdt','ammeter','voltmeter','rheostat','socket','householdKettle'].includes(type)?[0,1,2]:[0,1];
+export const componentTerminalIndices=c=>c.meterDesign?[0,1]:terminalIndices(c.type);
 export const contactIndex=component=>component.type==='spdt'?component.position:1;
 
 export const appliancePlugPins=type=>isHouseholdLoad(type)?terminalIndices(type).length:0;
