@@ -1,5 +1,5 @@
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.2';
-import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterPosts,meterRanges,meterSpecification,meterUnit} from './meter-design.js?v=2.12.0-beta.2';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.3';
+import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterPosts,meterRanges,meterUnit} from './meter-design.js?v=2.12.0-beta.3';
 
 export {isMeter,meterRanges};
 export function meterConnection(c,wires=[]) {
@@ -13,18 +13,13 @@ export function meterScale(value,range,alternating=false) {
   return {angle:-60+120*Math.max(-.08,Math.min(1.06,ratio)),overload:ratio>1+1e-8,reversed:ratio< -1e-8,ratio};
 }
 export function visibleTerminals(c,wires,mode) {
-  if(c.meterDesign){const common=commonMeterPost(c.meterDesign),indices=componentTerminalIndices(c);return common<0?indices:[common,...indices.filter(i=>i!==common)];}
+  if(c.meterDesign){const common=commonMeterPost(c.meterDesign),indices=componentTerminalIndices(c);return indices.includes(common)?[common,...indices.filter(i=>i!==common)]:indices;}
   return isMeter(c.type)?(mode==='physical'?[1,2,0]:[1,meterConnection(c,wires).positive]):componentTerminalIndices(c);
 }
 export function terminalLabel(c,index,wires=[],mode='physical') {
   if(c.meterPost)return `接线柱 ${c.meterPost.label}`;
   if(c.meterPart==='movement')return index===0?'表头正端 +':'表头负端 −';
-  if(c.meterDesign){
-    const {label}=meterPosts(c.meterDesign)[index];
-    if(index===commonMeterPost(c.meterDesign))return `公共接线柱 ${label}`;
-    const range=meterSpecification(c.meterDesign).ranges[index];
-    return `量程接线柱 ${label}${range?.range?` · ${formatMeterNumber(range.range)} ${meterUnit(range.type)}`:''}`;
-  }
+  if(c.meterDesign)return `接线柱 ${meterPosts(c.meterDesign)[index].label}`;
   if(isMeter(c.type)){if(index===1)return '负接线柱 −';const range=mode==='schematic'?meterConnection(c,wires).range:meterRanges(c.type)[index===2?0:1];return `正接线柱 + ${formatMeterNumber(range)} ${meterUnit(c.type)}`;}
   if(c.type==='battery')return index===0?'正极 +':'负极 −';
   if(c.type==='acSource')return index===0?'交流输出端 A':'交流参考端 B';

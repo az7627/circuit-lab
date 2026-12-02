@@ -1,9 +1,9 @@
-import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.2';
-import {normalizeMeterFace} from './meter-face.js';
-import {component,definitions} from './models.js?v=2.12.0-beta.2';
-import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.2';
-import {KETTLE_MODEL} from './thermal.js?v=2.12.0-beta.2';
-import {dynamicMeterFields,meterControlOption,meterControlOptions,physicalPartType} from './meter-controls.js';
+import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.3';
+import {normalizeMeterFace} from './meter-face.js?v=2.12.0-beta.3';
+import {component,definitions} from './models.js?v=2.12.0-beta.3';
+import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.3';
+import {KETTLE_MODEL} from './thermal.js?v=2.12.0-beta.3';
+import {dynamicMeterFields,meterControlOption,meterControlOptions,meterScaleParameterValue,physicalPartType} from './meter-controls.js?v=2.12.0-beta.3';
 
 export const meterKinds = {ammeter:'电流表',voltmeter:'电压表'};
 export const isMeter = type => Object.hasOwn(meterKinds,type);
@@ -255,6 +255,14 @@ export function meterRuntimeFields(c,part){
   return {[meterControlOption(part)?.key]:value};
 }
 
+export function meterScaleValues(c,variables=[]){
+  return Object.fromEntries(variables.map(({name,target,field})=>{
+    const part=c.meterDesign.parts.find(item=>item.id===target);
+    const projected=part?{...meterPartComponent(part),...meterRuntimeFields(c,part)}:null;
+    return [name,projected?meterScaleParameterValue(projected,field):NaN];
+  }));
+}
+
 export function meterControlPart(c,id,field){
   const part=c.meterDesign?.parts.find(part=>part.id===id),control=meterControlOption(part,field);
   if(!control)return null;
@@ -299,16 +307,20 @@ export function normalizeMeterRuntime(c,values){
 }
 
 export function customMeterInput(c,wires){
-  const base=meterSpecification(c.meterDesign),spec=placedMeterSpecification(c)??base,connected=new Set(),common=commonMeterPost(c.meterDesign);
+  const base=meterSpecification(c.meterDesign),spec=placedMeterSpecification(c)??base,connected=new Set(),indices=componentTerminalIndices(c);
+  const shared=commonMeterPost(c.meterDesign),common=indices.includes(shared)?shared:-1;
   const prefix=`${c.id}:`;
   for(const {a,b} of wires){
     if(a.startsWith(prefix))connected.add(Number(a.slice(prefix.length)));
     if(b.startsWith(prefix))connected.add(Number(b.slice(prefix.length)));
   }
-  const used=[...connected].filter(i=>i!==common).sort((a,b)=>a-b);
-  const available=spec.ranges.findIndex(range=>range?.range),fallback=base.ranges.findIndex(range=>range?.range);
+  const used=indices.filter(i=>i!==common&&connected.has(i));
+  const available=common<0?-1:spec.ranges.findIndex((range,i)=>indices.includes(i)&&range?.range);
+  const fallback=common<0?-1:base.ranges.findIndex((range,i)=>indices.includes(i)&&range?.range);
   const positive=used[0]??(available<0?fallback:available),calibration=spec.ranges[positive];
-  return {...(calibration?.range?calibration:base.ranges[positive]?.range?base.ranges[positive]:base.ranges[fallback]??{type:'ammeter',range:spec.range*1e6}),positive,common,
-    uncalibrated:!calibration?.range&&!base.ranges[fallback],conflict:used.length>1&&fallback>=0&&c.meterDesign.parts.filter(part=>part.type==='movement').length===1,
+  const measured=common<0?null:calibration?.range?calibration:base.ranges[positive]?.range?base.ranges[positive]:base.ranges[fallback];
+  const movement=c.meterDesign.parts.find(part=>part.type==='movement');
+  return {...(measured??{type:'ammeter',range:meterRuntimeFields(c,movement).fullScaleMicroamps??movement.fullScaleMicroamps}),positive,common,
+    uncalibrated:!measured,conflict:used.length>1&&fallback>=0&&c.meterDesign.parts.filter(part=>part.type==='movement').length===1,
     error:calibration?.error,connected:used.length>0&&connected.has(common)};
 }

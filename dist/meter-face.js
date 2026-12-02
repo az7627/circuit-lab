@@ -1,7 +1,9 @@
-import {meterControlOption,meterControlOptions} from './meter-controls.js';
+import {meterControlOption,meterControlOptions,meterScaleParameters} from './meter-controls.js?v=2.12.0-beta.3';
+import {compileScale,formatScaleValue,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.3';
 
-export const surfaceKinds={case:'外壳',dial:'指针表盘',text:'文字标签',control:'操作控件',jack:'接线柱'};
+export const surfaceKinds={case:'外壳',dial:'指针表盘',text:'文字标签',control:'操作控件',indicator:'实物元件',jack:'接线柱'};
 export const faceLimit=80;
+export const surfaceIndicators=new Set(['lamp','householdLamp','led','bell','motor']);
 const finite=(value,min,max)=>Number.isFinite(value)&&value>=min&&value<=max;
 const color=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value);
 const safe=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -14,8 +16,25 @@ export function newSurfaceItem(kind,id,x,y){
     case 'dial':return {...base,target:null,radius:55,start:-65,end:65,divisions:30,major:10,label:'',marks:'',color:'#f6f2e8',ink:'#354452',needle:'#c65f51'};
     case 'text':return {...base,text:'电表',size:14,color:'#ffffff'};
     case 'control':return {...base,target:null,label:'',width:58,color:'#314255'};
+    case 'indicator':return {...base,target:null,size:75,color:'#405167'};
     case 'jack':return {...base,target:null,radius:8,color:'#c96357'};
   }
+}
+
+function normalizeScale(settings,parts){
+  if(!settings||typeof settings.expression!=='string'||settings.expression.length>240||!['angle','value'].includes(settings.spacing)||
+    !Array.isArray(settings.variables)||settings.variables.length>12)return null;
+  const {expression,spacing,minX,maxX}=settings;
+  if((minX!==null&&!Number.isFinite(minX))||(maxX!==null&&!Number.isFinite(maxX))||(minX!==null&&maxX!==null&&maxX<=minX))return null;
+  const names=new Set(),variables=[];
+  for(const binding of settings.variables){
+    if(!binding||!validScaleVariable(binding.name)||names.has(binding.name))return null;
+    const {name,target,field}=binding;
+    if(!meterScaleParameters(parts.find(part=>part.id===target)).some(parameter=>parameter.key===field))return null;
+    names.add(name);variables.push({name,target,field});
+  }
+  if(expression.trim())try{compileScale(expression,[...names]);}catch{return null;}
+  return {expression:expression.trim(),spacing,minX,maxX,variables};
 }
 export function defaultMeterFace(posts,appearance,parts=[]){
   const movements=parts.filter(part=>part.type==='movement'),count=Math.max(1,movements.length);
@@ -48,12 +67,14 @@ export function normalizeMeterFace(face,posts,parts){
       if(!finite(width,30,1200)||!finite(height,30,1200)||!finite(corner,0,100))return null;
       items.push({...base,width,height,corner});
     }else if(kind==='dial'){
-      const {radius,start,end,divisions,major,label,marks,ink,needle,target}=item;
+      const {radius,start,end,divisions,major,label,marks,ink,needle,target,scale}=item;
       if(!finite(radius,12,400)||!finite(start,-170,160)||!finite(end,-160,170)||end-start<10||
         !Number.isInteger(divisions)||!finite(divisions,2,100)||!Number.isInteger(major)||!finite(major,1,100)||
         typeof label!=='string'||label.length>28||typeof marks!=='string'||marks.length>280||!color(ink)||!color(needle)||
         (target!=null&&!parts.some(part=>part.id===target&&part.type==='movement')))return null;
-      items.push({...base,radius,start,end,divisions,major,label,marks,ink,needle,...(target===undefined?{}:{target})});
+      const normalized=scale===undefined?undefined:normalizeScale(scale,parts);
+      if(normalized===null)return null;
+      items.push({...base,radius,start,end,divisions,major,label,marks,ink,needle,...(target===undefined?{}:{target}),...(normalized?{scale:normalized}:{})});
     }else if(kind==='text'){
       const {text,size}=item;
       if(typeof text!=='string'||text.length>60||!finite(size,5,100))return null;
@@ -62,14 +83,19 @@ export function normalizeMeterFace(face,posts,parts){
       const {target,label,width,field}=item,part=parts.find(part=>part.id===target);
       if((target!==null&&!meterControlOption(part,field))||typeof label!=='string'||label.length>20||!finite(width,30,300))return null;
       items.push({...base,target,label,width,...(target!==null&&field!==undefined?{field}:{})});
+    }else if(kind==='indicator'){
+      const {target,size}=item;
+      if(!finite(size,12,400)||(target!==null&&!parts.some(part=>part.id===target&&surfaceIndicators.has(part.type))))return null;
+      items.push({...base,target,size});
     }else{
       const {target,radius}=item;
-      if(!posts.some(post=>post.id===target)||jacks.has(target)||!finite(radius,4,40))return null;
-      jacks.add(target);items.push({...base,target,radius});
+      if((target!==null&&(!posts.some(post=>post.id===target)||jacks.has(target)))||!finite(radius,4,40))return null;
+      if(target!==null)jacks.add(target);
+      items.push({...base,target,radius});
     }
     ids.add(id);
   }
-  return jacks.size===posts.length?{items}:null;
+  return {items};
 }
 
 export function surfaceItemExtents(item){
@@ -77,6 +103,7 @@ export function surfaceItemExtents(item){
   if(item.kind==='dial')return [-item.radius,-item.radius,item.radius,item.radius];
   if(item.kind==='jack')return [-item.radius*1.25,-item.radius*2.7,item.radius*1.25,item.radius*1.35];
   if(item.kind==='control')return [-item.width/2,-item.width*.48,item.width/2,item.width*.25];
+  if(item.kind==='indicator')return [-item.size/2,-item.size/2,item.size/2,item.size/2];
   const half=Math.max(10,item.text.length*item.size*.52);
   return [-half,-item.size,half,item.size*.35];
 }
@@ -95,18 +122,19 @@ export function faceGeometry(face){
   }
   const width=right-left,height=bottom-top,scale=Math.min(1,154/Math.max(width,height,1));
   const x=left+width/2,y=top+height/2;
-  const posts=new Map(face.items.filter(item=>item.kind==='jack').map(item=>[item.target,{x:(item.x-x)*scale,y:(item.y-y)*scale}]));
+  const posts=new Map(face.items.filter(item=>item.kind==='jack'&&item.target!==null).map(item=>[item.target,{x:(item.x-x)*scale,y:(item.y-y)*scale}]));
   const geometry={x,y,scale,posts,extents:[-width*scale/2,-height*scale/2,width*scale/2,height*scale/2]};
   geometryCache.set(face,geometry);return geometry;
 }
 
 const coords=(angle,r)=>[Math.sin(angle*Math.PI/180)*r,-Math.cos(angle*Math.PI/180)*r];
 const print=(x,y,value,size,fill,extra='')=>`<text x="${x}" y="${y}" fill="${fill}" stroke="none" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="${size}" ${extra}>${safe(value)}</text>`;
-export function surfaceItemArt(item,{type='voltmeter',range=1,ratio=0,part=null,post=null,interactive=false}={}){
+export function surfaceItemArt(item,{type='voltmeter',range=1,ratio=0,part=null,post=null,interactive=false,indicatorMarkup='',scaleValues={},coilCurrent=0,coilFullScale=1000}={}){
   const {color}=item;
   if(item.kind==='case')return `<rect x="${-item.width/2}" y="${-item.height/2}" width="${item.width}" height="${item.height}" rx="${item.corner}" fill="${color}" stroke="#283547" stroke-width="2"/>`;
   if(item.kind==='text')return print(0,item.size*.33,item.text,item.size,color);
-  if(item.kind==='jack')return `<circle r="${item.radius}" fill="${color}" stroke="#253040" stroke-width="1.5"/>${print(0,-item.radius*1.5,post?.label??'−',Math.max(9,item.radius), '#74859c','paint-order="stroke"')}`;
+  if(item.kind==='jack')return `<circle r="${item.radius}" fill="${color}" stroke="#253040" stroke-width="1.5"/>${post?print(0,-item.radius*1.5,post.label,Math.max(9,item.radius), '#74859c','paint-order="stroke"'):''}`;
+  if(item.kind==='indicator')return indicatorMarkup?`<g transform="scale(${item.size/120})">${indicatorMarkup}</g>`:`<rect x="${-item.size/2}" y="${-item.size*.36}" width="${item.size}" height="${item.size*.72}" rx="6" fill="${color}" stroke="#8392a7" stroke-dasharray="4 3"/>${print(0,3,'实物元件',Math.max(8,item.size*.13),'#dce4ef')}`;
   if(item.kind==='control'){
     const width=item.width,height=width*.34;
     const caption=item.label||part?.name||part?.id?.toUpperCase()||'绑定控件';
@@ -118,13 +146,16 @@ export function surfaceItemArt(item,{type='voltmeter',range=1,ratio=0,part=null,
     return `<g${role}${interactive&&control?` tabindex="0" data-meter-control="${item.target}" data-meter-field="${control.key}" data-control-width="${width}" aria-label="${safe(caption)}"`:''}>${print(0,-height*.7,caption,Math.max(9,width*.16),'#aebdd0')}<rect x="${-width/2}" y="${-height/2}" width="${width}" height="${height}" rx="${height*.27}" fill="${color}" stroke="#27364a"/>${marks}</g>`;
   }
   const {radius,start,end,divisions,major,ink,needle}=item,sweep=end-start,r=radius*.84,marks=item.marks.split('|'),unit=type==='coil'?'μA':type==='ammeter'?'A':'V';
+  const scale=item.scale?.expression?makeDialScale(item.scale,scaleValues,coilFullScale,coilCurrent,divisions):null;
   let markIndex=0;
   const ticks=Array.from({length:divisions+1},(_,i)=>{
-    const angle=start+sweep*i/divisions,long=i===divisions||i%major===0;
+    const angle=start+sweep*(scale?.ticks?.[i].fraction??i/divisions),long=i===divisions||i%major===0;
     const [x,y]=coords(angle,r),[a,b]=coords(angle,r*(long?.86:.92)),[tx,ty]=coords(angle,r*.69);
-    const label=long?(marks[markIndex++]?.trim()||Number((range*i/divisions).toPrecision(3))):'';
-    return `<path d="M${x} ${y}L${a} ${b}" fill="none" stroke="${ink}" stroke-width="${radius*(long?.021:.011)}"/>${long?print(tx,ty+radius*.035,label,radius*.115,ink):''}`;
+    const label=long?(scale?.ticks?formatScaleValue(scale.ticks[i].value):marks[markIndex++]?.trim()||Number((range*i/divisions).toPrecision(3))):'';
+    return `<path class="meter-tick" data-tick-angle="${angle}" d="M${x} ${y}L${a} ${b}" fill="none" stroke="${ink}" stroke-width="${radius*(long?.021:.011)}"/>${long?print(tx,ty+radius*.035,label,radius*.115,ink):''}`;
   }).join('');
-  const angle=start+sweep*Math.max(-.08,Math.min(1.06,ratio));
-  return `<circle r="${radius}" fill="${color}" stroke="${ink}" stroke-width="${radius*.032}"/>${ticks}${print(0,radius*.39,item.label||unit,radius*.16,ink)}<path class="meter-needle" data-range="${range}" data-angle="${angle}" d="M0 ${radius*.10}V${-r*.88}" transform="rotate(${angle})" stroke="${needle}" stroke-width="${radius*.032}"/><circle r="${radius*.05}" fill="${ink}"/>`;
+  const angle=start+sweep*Math.max(-.08,Math.min(1.06,scale?.fraction??ratio));
+  const warning=scale?.error?`<title>${safe(scale.error)}</title>`:'';
+  const caption=scale?print(0,radius*.30,item.label,radius*.13,ink)+print(0,radius*.58,formatScaleValue(scale.reading),radius*.22,ink,'class="meter-formula-reading"'):print(0,radius*.39,item.label||unit,radius*.16,ink);
+  return `${warning}<circle r="${radius}" fill="${color}" stroke="${ink}" stroke-width="${radius*.032}"/>${ticks}${caption}<path class="meter-needle" data-range="${range}" data-angle="${angle}" d="M0 ${radius*.10}V${-r*.88}" transform="rotate(${angle})" stroke="${needle}" stroke-width="${radius*.032}"/><circle r="${radius*.05}" fill="${ink}"/>`;
 }

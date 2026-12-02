@@ -1,7 +1,8 @@
-import {customMeterOffset,lampAppearance,heaterAppearance} from './visuals.js?v=2.12.0-beta.2';
+import {customMeterOffset,lampAppearance,heaterAppearance} from './visuals.js?v=2.12.0-beta.3';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.3';
 import {ledLevel} from './led.js';
 import {bellResponse} from './audio.js?v=2.6';
-import {kettleAppearance} from './thermal.js?v=2.12.0-beta.2';
+import {kettleAppearance} from './thermal.js?v=2.12.0-beta.3';
 export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,plugged=false}={}) {
   const reading={power,current};
   const active=!thumbnail && Math.abs(current)>1e-8;
@@ -45,7 +46,7 @@ export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,
     return `${appearance.opacity>.001?`<circle class="lamp-glow" r="${appearance.radius}" fill="url(#lampGlow)" stroke="none" opacity="${appearance.opacity}"/>`:''}${plugged?'':'<path d="M-54 0h28m52 0h28"/>'}<circle class="lamp-body" r="26" fill="color-mix(in srgb, var(--diagram-fill, #fdfcff), ${appearance.fill} ${appearance.level*100}%)" stroke="color-mix(in srgb, var(--diagram-stroke, #8c78ac), ${appearance.ring} ${appearance.level*100}%)"/><path class="lamp-filament" d="m-17-17 34 34m-34 0 34-34" stroke="color-mix(in srgb, var(--diagram-stroke, #8c78ac), ${appearance.filament} ${appearance.level*100}%)"/>`;
   }
   if (c.type === 'switch') return `<path d="M-54 0h29M25 0h29M-23 0 23 ${c.closed ? 0 : -24}"/><circle cx="-25" cy="0" r="3"/><circle cx="25" cy="0" r="3"/>`;
-  const leads=!c.meterDesign?'M-54 0h28m52 0h28':Array.from({length:c.meterDesign.posts?.length??2},(_,i)=>{
+  const leads=!c.meterDesign?'M-54 0h28m52 0h28':componentTerminalIndices(c).map(i=>{
     const {x,y}=customMeterOffset(c,i,'schematic');
     return `M${Math.sign(x)*Math.sqrt(26**2-(y/2)**2)} ${y/2}L${Math.sign(x)*43} ${y}H${x}`;
   }).join('');

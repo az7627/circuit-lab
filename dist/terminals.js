@@ -1,8 +1,13 @@
-import {isHouseholdLoad} from './models.js?v=2.12.0-beta.2';
+import {isHouseholdLoad} from './models.js?v=2.12.0-beta.3';
 
 export const terminalIndices=type=>type==='ground'?[0]:type==='energyMeter'?[0,1,2,3]:
   ['spdt','ammeter','voltmeter','rheostat','socket','householdKettle'].includes(type)?[0,1,2]:[0,1];
-export const componentTerminalIndices=c=>c.surfaceItem?[]:c.meterDesign?Array.from({length:c.meterDesign.posts?.length??2},(_,i)=>i):terminalIndices(c.type);
+export function componentTerminalIndices(c){
+  if(c.surfaceItem)return [];
+  if(!c.meterDesign)return terminalIndices(c.type);
+  const posts=c.meterDesign.posts??[{id:'+'},{id:'-'}],mapped=c.meterDesign.face?.items.filter(item=>item.kind==='jack').map(item=>item.target);
+  return posts.flatMap((post,i)=>!mapped||mapped.includes(post.id)?[i]:[]);
+}
 export const contactIndex=component=>component.type==='spdt'?component.position:1;
 
 export const appliancePlugPins=type=>isHouseholdLoad(type)?terminalIndices(type).length:0;

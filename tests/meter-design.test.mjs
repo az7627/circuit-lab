@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {analyzeMeterDesign,blankMeterDesign,dualRangeMeterDesign,meterPosts,meterRanges,normalizeMeterRuntime,stockMeterDesign} from '../dist/meter-design.js';
+import {analyzeMeterDesign,blankMeterDesign,dualRangeMeterDesign,meterPosts,meterRanges,meterScaleValues,normalizeMeterRuntime,stockMeterDesign} from '../dist/meter-design.js';
 import {blueprintToBoard,boardToBlueprint} from '../dist/meter-editor.js';
 import {defaultMeterFace,newSurfaceItem} from '../dist/meter-face.js';
 import {componentTerminal} from '../dist/visuals.js';
@@ -14,11 +14,112 @@ import {normalizeState} from '../dist/data.js';
 import {parseExperiment,serializeExperiment} from '../dist/files.js';
 import {ExperimentStore} from '../dist/experiments.js';
 import {solveCircuit} from '../dist/solver.js';
+import {compileScale,defaultScale,formatScaleValue,makeDialScale} from '../dist/meter-scale.js';
 
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-9,`${actual} != ${expected}`);
 const wire=(a,b)=>({a,b});
 const template=(type,range)=>({id:`meter_${type}`,name:'改装电表',...stockMeterDesign(type,range)});
 function memoryStorage(){let value=null;return {getItem:()=>value,setItem:(_key,next)=>{value=next;}};}
+
+test('function scales support equal angles, equal values, decreasing curves and domain warnings',()=>{
+  const scale={...defaultScale(),expression:'x^2 + R',variables:[{name:'R'}]};
+  near(compileScale('-2^2 + max(2, sqrt(16)) + log(100)')(0),2);
+  assert.throws(()=>compileScale('x; globalThis.alert(1)'));
+  const angles=makeDialScale(scale,{R:10},100,50,4);
+  near(angles.reading,2510);
+  near(angles.ticks[2].value,2510);
+  near(angles.ticks[2].fraction,.5);
+  const values=makeDialScale({...scale,spacing:'value'},{R:10},100,50,4);
+  near(values.ticks[2].value,5010);
+  near(values.ticks[2].fraction,Math.SQRT1_2);
+  near(values.fraction,.5);
+  const reciprocal={...defaultScale(),expression:'12/x',spacing:'value',minX:1,maxX:3};
+  const decreasing=makeDialScale(reciprocal,{},100,1,2);
+  near(decreasing.ticks[1].value,8);
+  near(decreasing.ticks[1].fraction,.25);
+  const turning=makeDialScale({...reciprocal,expression:'(x-2)^2'}, {},100,2,2);
+  assert.match(turning.error,/单调/);
+  near(turning.ticks[1].fraction,.5);
+  const infinite=makeDialScale({...defaultScale(),expression:'1/x'}, {},100,0,4);
+  assert.equal(formatScaleValue(infinite.ticks[0].value),'∞');
+});
+
+test('each physical dial reads its own coil and the live resistance of a mapped rheostat',()=>{
+  const model={...blankMeterDesign(),id:'meter_scale',name:'函数电表',parts:[
+    {id:'g1',type:'movement',x:0,y:0,resistance:100,fullScaleMicroamps:1000},
+    {id:'g2',type:'movement',x:0,y:0,resistance:200,fullScaleMicroamps:1000},
+    {id:'t1',type:'rheostat',x:0,y:0,resistance:100,slider:.3},
+    {id:'z1',type:'battery',x:0,y:0,settings:{value:.05}}
+  ],wires:[wire('z1:0','g1:0'),wire('g1:1','z1:1'),wire('z1:0','g2:0'),wire('g2:1','z1:1')]};
+  model.face=defaultMeterFace([],null,model.parts);
+  const variables=[{name:'R',target:'t1',field:'leftResistance'}];
+  for(const dial of model.face.items.filter(item=>item.kind==='dial'))dial.scale={...defaultScale(),expression:'x/100 + R',variables};
+  model.face.items.push({...newSurfaceItem('control','f4',400,300),target:'t1',field:'slider'});
+  const c={...component('v1','voltmeter',250,180),meterDesign:model};
+  const read=()=>{
+    const {coils}=solveCircuit([c],[]).components.v1;
+    return [...physicalSymbol(c,{coils}).matchAll(/class="meter-formula-reading">([^<]+)/g)].map(match=>Number(match[1]));
+  };
+  assert.deepEqual(read(),[35,32.5]);
+  c.meterRuntime=normalizeMeterRuntime(c,{t1:{slider:.8}});
+  assert.deepEqual(meterScaleValues(c,variables),{R:80});
+  assert.deepEqual(read(),[85,82.5]);
+  const saved=parseExperiment(serializeExperiment({...createPreset('free'),components:[c]},'函数刻度')).state.components[0];
+  assert.deepEqual(saved.meterDesign.face,model.face);
+});
+
+test('a deleted face jack hides just its external contact and keeps the internal circuit',()=>{
+  const model=template('voltmeter',3),state=createPreset('free');
+  model.face=defaultMeterFace(meterPosts(model),null,model.parts);
+  model.face.items=model.face.items.filter(item=>item.target!=='-');
+  model.face.items.push(newSurfaceItem('jack','f5',485,306));
+  const c={...component('v1','voltmeter',250,180),meterDesign:model};
+  state.components=[component('e1','battery',100,100,3),c];
+  state.wires=[{id:'w1',...wire('e1:0','v1:0')}];
+  const loaded=normalizeState(state);
+  assert.ok(loaded);
+  assert.deepEqual(loaded.components[1].meterDesign.wires,model.wires);
+  assert.equal(meterPosts(loaded.components[1].meterDesign).length,2);
+  for(const mode of ['physical','schematic'])assert.deepEqual(visibleTerminals(c,state.wires,mode),[0]);
+  const reading=solveCircuit(state.components,state.wires);
+  assert.equal(reading.status,'open');
+  assert.equal(reading.components.v1.coilCurrent,0);
+  assert.equal(Object.hasOwn(reading.nodes,'v1:1'),false);
+  state.wires.push({id:'w2',...wire('e1:1','v1:1')});
+  assert.equal(normalizeState(state),null);
+});
+
+test('mounted loads display the simulated lamp, LED, bell and motor feedback',()=>{
+  const parts=[
+    {id:'g1',type:'movement',resistance:100,fullScaleMicroamps:1000},
+    {id:'z1',type:'battery',settings:{value:24}},
+    {id:'z2',type:'lamp'},
+    {id:'z3',type:'led'},
+    {id:'z4',type:'bell'},
+    {id:'z5',type:'motor'},
+    {id:'z6',type:'householdLamp',settings:{value:150}},
+    {id:'r1',type:'resistor',resistance:100},
+    {id:'s1',type:'switch',closed:true}
+  ].map(part=>({...part,x:0,y:0}));
+  const model={...blankMeterDesign(),id:'meter_loads',name:'表面指示元件',parts,wires:[
+    wire('z1:0','s1:0'),wire('s1:1','r1:0'),wire('r1:1','z3:0'),wire('z3:1','z1:1'),
+    ...['z2','z4','z5','z6'].flatMap(id=>[wire('s1:1',`${id}:0`),wire(`${id}:1`,'z1:1')])
+  ]};
+  model.face={items:[...['z2','z3','z4','z5','z6'].map((target,i)=>({...newSurfaceItem('indicator',`f${i+1}`,i*70,0),target})),
+    {...newSurfaceItem('control','f6',150,100),target:'s1',field:'closed'}]};
+  const c={...component('v1','voltmeter',250,180),meterDesign:model};
+  const draw=()=>{
+    const {internal}=solveCircuit([c],[]).components.v1;
+    return physicalSymbol(c,{internal,renderRotor:(id,reading)=>reading.backEmf>0?`<g data-running="${id}"/>`:''});
+  };
+  const closed=draw();
+  assert.equal([...closed.matchAll(/class="lamp-glow"/g)].length,2);
+  assert.match(closed,/class="led-glow"/);
+  assert.match(closed,/bell-vibrating/);
+  assert.match(closed,/data-running="v1~face~f4"/);
+  c.meterRuntime=normalizeMeterRuntime(c,{s1:{closed:false}});
+  assert.doesNotMatch(draw(),/class="lamp-glow"|class="led-glow"|bell-vibrating|data-running/);
+});
 
 test('blank designs start with no posts, and independent heads drive their own dials',()=>{
   const blank=blankMeterDesign();

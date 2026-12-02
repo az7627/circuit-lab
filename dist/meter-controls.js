@@ -1,5 +1,5 @@
-import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.2';
-import {KETTLE_MODEL,refillKettle,validWaterVolume} from './thermal.js?v=2.12.0-beta.2';
+import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.3';
+import {KETTLE_MODEL,refillKettle,validWaterVolume} from './thermal.js?v=2.12.0-beta.3';
 
 const number=(key,label,min,max,valid=value=>Number.isFinite(value)&&value>=min&&value<=max)=>({key,label,kind:'slider',min,max,valid});
 const toggle=(key,label)=>({key,label,kind:'toggle',valid:value=>typeof value==='boolean'});
@@ -31,6 +31,20 @@ const legacy={switch:'closed',selector:'position',spdt:'position',rheostat:'slid
 export function meterControlOption(part,key){
   const controls=meterControlOptions(part);
   return controls.find(control=>control.key===(key??legacy[part?.type]??controls[0]?.key));
+}
+export function meterScaleParameters(part){
+  const options=meterControlOptions(part).flatMap(control=>{
+    if(control.kind==='toggle')return [{...control,label:`${control.label}（0 或 1）`}];
+    return ['slider','selector'].includes(control.kind)?[control]:[];
+  });
+  if(part?.type==='rheostat')options.push({key:'leftResistance',label:'A–P 段阻值（Ω）'},{key:'rightResistance',label:'P–B 段阻值（Ω）'});
+  return options;
+}
+export function meterScaleParameterValue(c,field){
+  if(field==='leftResistance')return c.value*c.slider;
+  if(field==='rightResistance')return c.value*(1-c.slider);
+  const value=c[field];
+  return typeof value==='boolean'?Number(value):value;
 }
 export function meterControlValue(c,control,candidates=[],fraction=null){
   const {key,kind}=control;

@@ -1,6 +1,6 @@
-import {customMeterInput,meterPartComponent,meterPosts,meterRuntimeFields,meterSpecification} from './meter-design.js?v=2.12.0-beta.2';
-import {dynamicMeterFields} from './meter-controls.js';
-import {socketFields} from './terminals.js?v=2.12.0-beta.2';
+import {customMeterInput,meterPartComponent,meterPosts,meterRuntimeFields,meterSpecification} from './meter-design.js?v=2.12.0-beta.3';
+import {dynamicMeterFields} from './meter-controls.js?v=2.12.0-beta.3';
+import {componentTerminalIndices,socketFields} from './terminals.js?v=2.12.0-beta.3';
 
 export function expandMeterNetwork(components,wires,junctions){
   if(!Array.isArray(components)||!Array.isArray(wires)||!Array.isArray(junctions))return null;
@@ -12,11 +12,14 @@ export function expandMeterNetwork(components,wires,junctions){
     const model=meterSpecification(c.meterDesign);
     if(!c.id||!model||model.design.type!==c.type)return null;
     const prefix=`${c.id}~meter~`,terminalNames=new Map(),owned=new Map();
+    const exposed=new Set(componentTerminalIndices(c));
     const posts=meterPosts(model.design).map((post,index)=>{
       const external=`${prefix}external${index}`,internal=`${prefix}post${index}`,link=`${prefix}current${index}`;
-      nodes.push({id:external},{id:internal});
-      postEndpoints.set(`${c.id}:${index}`,`${external}:0`);
+      nodes.push({id:internal});
       terminalNames.set(post.id,`${internal}:0`);
+      if(!exposed.has(index))return null;
+      nodes.push({id:external});
+      postEndpoints.set(`${c.id}:${index}`,`${external}:0`);
       internalWires.push({id:link,a:`${external}:0`,b:`${internal}:0`});
       return {terminal:`${external}:0`,link};
     });
@@ -68,8 +71,8 @@ export function foldMeterNetwork(result,network){
   for(const [key,value] of Object.entries(result.nodes))if(!hiddenTerminals.has(key))nodes[key]=value;
   for(const {c,posts,owned,model} of network.meters){
     const {positive,common}=customMeterInput(c,original.wires.filter(Boolean));
-    const currents=posts.map(({link})=>result.wires[link]??0),potentials=posts.map(({terminal})=>result.nodes[terminal]??0);
-    posts.forEach((_,i)=>{nodes[`${c.id}:${i}`]=potentials[i];});
+    const currents=posts.map(post=>post?(result.wires[post.link]??0):0),potentials=posts.map(post=>post?(result.nodes[post.terminal]??0):0);
+    posts.forEach((post,i)=>{if(post)nodes[`${c.id}:${i}`]=potentials[i];});
     const coils=Object.create(null),internal=Object.create(null);
     for(const part of model.design.parts){
       const projected=owned.get(part.id),reading=projected&&result.components[projected.id];

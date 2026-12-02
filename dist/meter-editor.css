@@ -19,6 +19,12 @@
 #meterFields{grid-template-columns:minmax(0,1fr)}
 .meter-fields label{display:grid;gap:4px;font-size:10px;color:var(--text-secondary);min-width:0}
 .meter-fields input,.meter-fields select{width:100%;min-width:0;min-height:28px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--raised-bg);color:var(--text-main);font:inherit}
+.meter-scale-fields{border:1px solid var(--line);border-radius:6px;padding:8px;min-width:0;margin:0}
+.meter-scale-fields legend{padding:0 4px}
+.meter-scale-fields p,.meter-field-wide{grid-column:1/-1}
+.meter-scale-fields p{margin:0;font-size:11px;line-height:1.5;color:var(--text-secondary)}
+.meter-scale-fields .meter-scale-warning{color:var(--danger,#c96357)}
+.meter-scale-fields .button{min-width:0;padding:4px 6px;white-space:normal}
 #loadMeterSource{font-size:10px;padding:5px 8px}
 .meter-calibration{margin:9px 0;color:var(--text-secondary);font-size:10px}
 .meter-calibration div{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}

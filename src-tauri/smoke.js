@@ -87,8 +87,17 @@
     meterSource.value='stock:voltmeter:dual';document.getElementById('loadMeterSource').click();
     check(document.getElementById('meterEditorResult').textContent.includes('0–15 V'),'未加载双量程设计');
     document.getElementById('meterFaceButton').click();
+    const jack=board.querySelector('[data-component="f3"]');
+    jack.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+    document.getElementById('deleteSelected').click();
+    check(!board.querySelector('[data-component="f3"]'),'无法删除表面接线柱');
     document.querySelector('[data-add="meter:dial"]').click();
     check(board===document.getElementById('board')&&document.querySelector('[aria-label="刻度分格"]')&&document.querySelector('[aria-label="绑定表头"]'),'表面布局或表盘参数未加载');
+    const formula=document.querySelector('[aria-label="显示函数 y ="]');
+    formula.value='x^2 / 1000';formula.dispatchEvent(new Event('change'));
+    const spacing=document.querySelector('[aria-label="刻度分布"]');
+    spacing.value='value';spacing.dispatchEvent(new Event('change'));
+    check(board.querySelector('.meter-formula-reading')&&document.querySelector('[data-add="meter:indicator"]'),'函数刻度或表面实物元件未加载');
     document.getElementById('physicalTab').click();
     check(board.querySelector('[data-component="e1"]'),'返回实物图后实验电路丢失');
     await invoke('system_smoke_report',{report:{engine:navigator.userAgent,components:2,theme:'dark',uiScale:1.25,persistence:true,export:true,fullscreen:true,currentFlow:true,titleBar:true,windowGestures:chrome.windows,meterWorkbench:true}});

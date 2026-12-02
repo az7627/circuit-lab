@@ -1,7 +1,7 @@
-import {isVoltageSource} from './models.js?v=2.12.0-beta.2';
-import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0-beta.2';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.12.0-beta.2';
-import {meterConnection} from './meters.js?v=2.12.0-beta.2';
+import {isVoltageSource} from './models.js?v=2.12.0-beta.3';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0-beta.3';
+import {componentTerminal,componentHitBounds} from './visuals.js?v=2.12.0-beta.3';
+import {meterConnection} from './meters.js?v=2.12.0-beta.3';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -140,8 +140,9 @@ function placeGeneral(edges,start,x,y,anchors,nets) {
 export function analyzeCircuit(state) {
   const nets=circuitNets(state),edges=state.components.map(c=>{
     const input=meter(c)?meterConnection(c,state.wires):null;
-    const positive=input?.positive>=0?input.positive:0;
-    const used=componentTerminalIndices(c).filter(index=>state.wires.some(w=>w.a===`${c.id}:${index}`||w.b===`${c.id}:${index}`));
+    const indices=componentTerminalIndices(c);
+    const positive=input?.positive>=0?input.positive:indices[0]??0;
+    const used=indices.filter(index=>state.wires.some(w=>w.a===`${c.id}:${index}`||w.b===`${c.id}:${index}`));
     const common=c.meterDesign?(input.common>=0?input.common:used.find(i=>i!==positive)??positive):1;
     const ports=c.type==='ground'?[0,0]:c.type==='rheostat'&&used.length===2?used.includes(1)?[used.find(i=>i!==1),1]:[0,2]:[positive,common];
     const multiport=['energyMeter','socket'].includes(c.type)||((c.meterDesign||['spdt','rheostat','householdKettle'].includes(c.type))&&used.length>2);

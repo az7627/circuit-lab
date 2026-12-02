@@ -1,13 +1,13 @@
-import {meterRanges,meterScale} from './meters.js?v=2.12.0-beta.2';
-import {customMeterOffset,feedbackLevel,lampAppearance} from './visuals.js?v=2.12.0-beta.2';
-import {meterControlPart,meterPosts,meterSpecification,meterUnit} from './meter-design.js?v=2.12.0-beta.2';
-import {faceGeometry,surfaceItemArt,surfaceItemExtents} from './meter-face.js';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.2';
-import {componentTerminal} from './visuals.js?v=2.12.0-beta.2';
+import {meterRanges,meterScale} from './meters.js?v=2.12.0-beta.3';
+import {customMeterOffset,feedbackLevel,lampAppearance} from './visuals.js?v=2.12.0-beta.3';
+import {meterControlPart,meterPartComponent,meterPosts,meterRuntimeFields,meterScaleValues,meterSpecification,meterUnit} from './meter-design.js?v=2.12.0-beta.3';
+import {faceGeometry,surfaceIndicators,surfaceItemArt,surfaceItemExtents} from './meter-face.js?v=2.12.0-beta.3';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.3';
+import {componentTerminal} from './visuals.js?v=2.12.0-beta.3';
 import {bellResponse} from './audio.js?v=2.6';
 import {ledLevel} from './led.js';
-import {definitions,sourceFrequency} from './models.js?v=2.12.0-beta.2';
-import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.12.0-beta.2';
+import {definitions,sourceFrequency} from './models.js?v=2.12.0-beta.3';
+import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.12.0-beta.3';
 
 // Terminal identities stay stable; student meters expose three physical binding posts.
 const extents={battery:[-58,-32,58,32],acSource:[-58,-32,58,32],mains:[-58,-32,58,32],lamp:[-58,-56,58,29],householdLamp:[-58,-40,58,28],householdKettle:[-58,-50,58,30],householdHeater:[-58,-33,58,33],energyMeter:[-58,-43,58,43],socket:[-58,-54,58,43],ground:[-26,-38,26,21],resistor:[-58,-19,58,19],switch:[-58,-39,58,24],breaker:[-58,-29,58,29],spdt:[-58,-42,58,42],ammeter:[-58,-45,58,49],voltmeter:[-58,-45,58,49],rheostat:[-58,-58,58,31],motor:[-58,-33,58,37],bell:[-37,-36,37,58],heater:[-58,-28,58,28],capacitor:[-58,-29,58,29],led:[-58,-32,58,18],inductor:[-58,-25,58,25],fuse:[-58,-17,58,17]};
@@ -22,6 +22,16 @@ export function physicalObstacleBoxes(c) {
 const lead=d=>`<path d="${d}" fill="none" stroke="#929da8" stroke-width="4"/><path d="${d}" fill="none" stroke="#dfe5e9" stroke-width="1.2"/>`;
 const text=(c,x,y,value,size=8,color='#52606d')=>`<text x="${x}" y="${y}" transform="translate(${x} ${y}) ${c.physicalFlip?'scale(-1 1) ':''}rotate(${-(c.angle??0)}) translate(${-x} ${-y})" fill="${color}" stroke="none" text-anchor="middle" font-family="Arial,Microsoft YaHei,sans-serif" font-size="${size}">${value}</text>`;
 
+export function mountedIndicatorArt(c,item,options={}){
+  if(item.kind!=='indicator')return '';
+  const part=c.meterDesign.parts.find(part=>part.id===item.target&&surfaceIndicators.has(part.type));
+  if(!part)return '';
+  const id=`${c.id}~face~${item.id}`,reading=options.internal?.[part.id];
+  const indicator={...meterPartComponent(part),...meterRuntimeFields(c,part),id,x:0,y:0,angle:0};
+  return physicalSymbol(indicator,{power:Math.abs(reading?.power??0),current:reading?.current,voltage:reading?.voltage,motion:options.motion,time:options.time})+
+    (part.type==='motor'&&options.renderRotor?options.renderRotor(id,reading):'');
+}
+
 function meterFaceArt(c,options,layer){
   const {face}=c.meterDesign,{x,y,scale}=faceGeometry(face),posts=meterPosts(c.meterDesign);
   const items=[...face.items].sort((a,b)=>Number(b.kind==='case')-Number(a.kind==='case'));
@@ -30,25 +40,26 @@ function meterFaceArt(c,options,layer){
     if((layer==='controls'&&!control)||(layer==='body'&&control))return '';
     const first=c.meterDesign.parts.find(part=>part.type==='movement'),target=item.target??first?.id;
     const coil=options.coils?.[target],movement=c.meterDesign.parts.find(part=>part.id===target&&part.type==='movement');
+    const coilCurrent=(coil?.current??0)*1e6,coilFullScale=coil?.fullScaleMicroamps??movement?.fullScaleMicroamps??1000;
     const useCoil=item.kind==='dial'&&(options.uncalibrated||target!==first?.id);
-    const artwork=useCoil?{type:'coil',range:coil?.fullScaleMicroamps??movement?.fullScaleMicroamps??1,ratio:(coil?.current??0)*1e6/(coil?.fullScaleMicroamps??movement?.fullScaleMicroamps??1)}:options;
-    return `<g transform="translate(${item.x} ${item.y}) rotate(${item.angle})">${surfaceItemArt(item,{...artwork,post:posts.find(post=>post.id===item.target),part})}</g>`;
+    const artwork=useCoil?{type:'coil',range:coilFullScale,ratio:coilCurrent/coilFullScale}:options;
+    const scaleValues=item.scale?.expression?meterScaleValues(c,item.scale.variables):undefined;
+    return `<g transform="translate(${item.x} ${item.y}) rotate(${item.angle})">${surfaceItemArt(item,{
+      ...artwork,coilCurrent,coilFullScale,scaleValues,post:posts.find(post=>post.id===item.target),part,indicatorMarkup:mountedIndicatorArt(c,item,options)
+    })}</g>`;
   }).join('')}</g>`;
 }
 
 export function physicalMeterControls(c){return meterFaceArt(c,{interactive:true},'controls');}
 
-export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,range=null,meterType=null,meterReading=null,motion=true,time=0,alternating=false,plugged=false,surfacePreview,detachControls=false,interactiveControls=true,coils,uncalibrated=false}={}) {
+export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,range=null,meterType=null,meterReading=null,motion=true,time=0,alternating=false,plugged=false,surfacePreview,detachControls=false,interactiveControls=true,coils,internal,renderRotor,uncalibrated=false}={}) {
   if(c.surfaceItem)return surfaceItemArt(c.surfaceItem,surfacePreview);
-  if(c.meterPost){
-    const common=c.meterPost.common??(c.meterPost.id==='-');
-    return `<rect x="-17" y="-48" width="34" height="58" rx="7" fill="#3f4d60"/><circle cy="-38" r="7" fill="${common?'#222b39':'#c96357'}" stroke="#253040"/>${text(c,0,-14,common?'COM':'+',10,'#e8edf5')}`;
-  }
+  if(c.meterPost)return '<rect x="-17" y="-48" width="34" height="58" rx="7" fill="#3f4d60"/><circle cy="-38" r="7" fill="#c69e62" stroke="#253040"/>';
   if(c.meterPart==='movement')return `${lead('M-54 0h22M32 0h22')}<rect x="-36" y="-24" width="72" height="48" rx="8" fill="#405167"/><path d="M-20 6a21 21 0 0 1 40 0M0 10 10-6" fill="none" stroke="#eee6d7" stroke-width="2"/>${text(c,0,18,'G',10,'#eee6d7')}${text(c,-42,-10,'+',9)}${text(c,42,-10,'−',9)}`;
   if(c.meterDesign?.face){
     const type=meterType??c.type,fullScale=range??meterSpecification(c.meterDesign)?.range??1;
     const ratio=(meterReading??0)/fullScale;
-    return meterFaceArt(c,{type,range:fullScale,ratio,coils,uncalibrated,interactive:!thumbnail&&interactiveControls},detachControls?'body':'all');
+    return meterFaceArt(c,{type,range:fullScale,ratio,coils,internal,renderRotor,motion,time,uncalibrated,interactive:!thumbnail&&interactiveControls},detachControls?'body':'all');
   }
   const id=`physical-${c.id??c.type}`,metal=`url(#${id}-metal)`,base=`url(#${id}-base)`,copper=`url(#${id}-copper)`,level=thumbnail?0:feedbackLevel(Math.abs(power),2);
   const defs=`<defs><linearGradient id="${id}-metal" x2="0" y2="1"><stop stop-color="#edf2f5"/><stop offset=".45" stop-color="#aab6c0"/><stop offset=".7" stop-color="#e0e7ec"/><stop offset="1" stop-color="#8796a3"/></linearGradient><linearGradient id="${id}-base" x2="0" y2="1"><stop stop-color="#405167"/><stop offset="1" stop-color="#253345"/></linearGradient><linearGradient id="${id}-copper" x2="0" y2="1"><stop stop-color="#e9bb7d"/><stop offset=".5" stop-color="#b97a3b"/><stop offset=".7" stop-color="#e4a96a"/><stop offset="1" stop-color="#98612e"/></linearGradient></defs>`;
