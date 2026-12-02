@@ -78,6 +78,19 @@
     const titleBar=document.getElementById('titleBarSetting');titleBar.checked=false;titleBar.dispatchEvent(new Event('change'));
     await until(async()=>(await invoke('desktop_window_state')).decorated,'原生标题栏未恢复');
     await until(()=>!caption.hasAttribute('data-tauri-drag-region'),'原生标题栏恢复后仍可拖动应用顶栏');
-    await invoke('system_smoke_report',{report:{engine:navigator.userAgent,components:2,theme:'dark',uiScale:1.25,persistence:true,export:true,fullscreen:true,currentFlow:true,titleBar:true,windowGestures:chrome.windows}});
+    const board=document.getElementById('board'),meterTab=document.getElementById('meterEditorButton');
+    meterTab.click();
+    check(meterTab.getAttribute('aria-selected')==='true'&&board===document.getElementById('board')&&board.dataset.viewMode==='physical','改装没有复用实物画布');
+    check(!board.querySelector('[data-component],[data-terminal]'),'空白改装画布含有预设元件');
+    check(document.querySelector('[data-add="meter:capacitor"]')&&document.querySelector('[data-add="meter:householdKettle"]'),'改装元件库不完整');
+    const meterSource=document.getElementById('meterSource');
+    meterSource.value='stock:voltmeter:dual';document.getElementById('loadMeterSource').click();
+    check(document.getElementById('meterEditorResult').textContent.includes('0–15 V'),'未加载双量程设计');
+    document.getElementById('meterFaceButton').click();
+    document.querySelector('[data-add="meter:dial"]').click();
+    check(board===document.getElementById('board')&&document.querySelector('[aria-label="刻度分格"]')&&document.querySelector('[aria-label="绑定表头"]'),'表面布局或表盘参数未加载');
+    document.getElementById('physicalTab').click();
+    check(board.querySelector('[data-component="e1"]'),'返回实物图后实验电路丢失');
+    await invoke('system_smoke_report',{report:{engine:navigator.userAgent,components:2,theme:'dark',uiScale:1.25,persistence:true,export:true,fullscreen:true,currentFlow:true,titleBar:true,windowGestures:chrome.windows,meterWorkbench:true}});
   }catch(error){await invoke('system_smoke_report',{report:{error:error.stack||String(error)}});}
 })();

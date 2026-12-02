@@ -1,17 +1,20 @@
-import {meterRanges,meterScale} from './meters.js?v=2.12.0-beta.1';
-import {feedbackLevel,lampAppearance} from './visuals.js?v=2.12.0-beta.1';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.1';
-import {componentTerminal} from './visuals.js?v=2.12.0-beta.1';
+import {meterRanges,meterScale} from './meters.js?v=2.12.0-beta.2';
+import {customMeterOffset,feedbackLevel,lampAppearance} from './visuals.js?v=2.12.0-beta.2';
+import {meterControlPart,meterPosts,meterSpecification,meterUnit} from './meter-design.js?v=2.12.0-beta.2';
+import {faceGeometry,surfaceItemArt,surfaceItemExtents} from './meter-face.js';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.2';
+import {componentTerminal} from './visuals.js?v=2.12.0-beta.2';
 import {bellResponse} from './audio.js?v=2.6';
 import {ledLevel} from './led.js';
-import {definitions,sourceFrequency} from './models.js?v=2.12.0-beta.1';
-import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.12.0-beta.1';
+import {definitions,sourceFrequency} from './models.js?v=2.12.0-beta.2';
+import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.12.0-beta.2';
 
 // Terminal identities stay stable; student meters expose three physical binding posts.
 const extents={battery:[-58,-32,58,32],acSource:[-58,-32,58,32],mains:[-58,-32,58,32],lamp:[-58,-56,58,29],householdLamp:[-58,-40,58,28],householdKettle:[-58,-50,58,30],householdHeater:[-58,-33,58,33],energyMeter:[-58,-43,58,43],socket:[-58,-54,58,43],ground:[-26,-38,26,21],resistor:[-58,-19,58,19],switch:[-58,-39,58,24],breaker:[-58,-29,58,29],spdt:[-58,-42,58,42],ammeter:[-58,-45,58,49],voltmeter:[-58,-45,58,49],rheostat:[-58,-58,58,31],motor:[-58,-33,58,37],bell:[-37,-36,37,58],heater:[-58,-28,58,28],capacitor:[-58,-29,58,29],led:[-58,-32,58,18],inductor:[-58,-25,58,25],fuse:[-58,-17,58,17]};
 
 /** Routing uses actual solids rather than the selection rectangle's empty corners. */
 export function physicalObstacleBoxes(c) {
+  if(c.meterDesign?.face||c.surfaceItem)return [physicalHitBounds(c)];
   const solids={battery:[[-47,-31,47,31]],acSource:[[-47,-31,47,31]],lamp:[[-26,-56,26,-3],[-47,-7,47,29]],resistor:[[-29,-19,29,19]],switch:[[-47,-39,47,24]],spdt:[[-47,-39,47,39]],ammeter:[[-47,-45,47,49]],voltmeter:[[-47,-45,47,49]],rheostat:[[-49,-39,51,31],[-3,-54,3,-35]],motor:[[-34,-33,34,37]],bell:[[-35,-36,35,49],[-17,43,-11,54],[11,43,17,54]],heater:[[-43,-26,43,26]],capacitor:[[-29,-27,29,27]],inductor:[[-40,-25,40,25]],fuse:[[-33,-16,33,16]],energyMeter:[[-43,-42,43,42]],socket:[[-40,-43,40,43]],householdLamp:[[-39,-37,39,17]],ground:[[-25,-23,25,21]],householdKettle:[[-50,-38,45,28]],householdHeater:[[-45,-32,45,32]]}[c.type]??[extents[c.type]];
   const leads=!['ammeter','voltmeter','rheostat','bell','spdt','socket','ground','energyMeter'].includes(c.type)?[[-54,-2,-40,2],[40,-2,54,2]]:c.type==='spdt'?[[-54,-2,-40,2],[40,-26,54,-22],[40,22,54,26]]:[];
   const r=c.angle*Math.PI/180;return [...solids,...leads].map(([left,top,right,bottom])=>{if(c.physicalFlip)[left,right]=[-right,-left];const points=[];for(const x of [left,right])for(const y of [top,bottom])points.push({x:c.x+x*Math.cos(r)-y*Math.sin(r),y:c.y+x*Math.sin(r)+y*Math.cos(r)});const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y));return {x,y,width:Math.max(...points.map(p=>p.x))-x,height:Math.max(...points.map(p=>p.y))-y};});
@@ -19,7 +22,34 @@ export function physicalObstacleBoxes(c) {
 const lead=d=>`<path d="${d}" fill="none" stroke="#929da8" stroke-width="4"/><path d="${d}" fill="none" stroke="#dfe5e9" stroke-width="1.2"/>`;
 const text=(c,x,y,value,size=8,color='#52606d')=>`<text x="${x}" y="${y}" transform="translate(${x} ${y}) ${c.physicalFlip?'scale(-1 1) ':''}rotate(${-(c.angle??0)}) translate(${-x} ${-y})" fill="${color}" stroke="none" text-anchor="middle" font-family="Arial,Microsoft YaHei,sans-serif" font-size="${size}">${value}</text>`;
 
-export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,range=null,motion=true,time=0,alternating=false,plugged=false}={}) {
+function meterFaceArt(c,options,layer){
+  const {face}=c.meterDesign,{x,y,scale}=faceGeometry(face),posts=meterPosts(c.meterDesign);
+  const items=[...face.items].sort((a,b)=>Number(b.kind==='case')-Number(a.kind==='case'));
+  return `<g transform="scale(${scale}) translate(${-x} ${-y})">${items.map(item=>{
+    const part=item.kind==='control'?meterControlPart(c,item.target,item.field):null,control=!!part;
+    if((layer==='controls'&&!control)||(layer==='body'&&control))return '';
+    const first=c.meterDesign.parts.find(part=>part.type==='movement'),target=item.target??first?.id;
+    const coil=options.coils?.[target],movement=c.meterDesign.parts.find(part=>part.id===target&&part.type==='movement');
+    const useCoil=item.kind==='dial'&&(options.uncalibrated||target!==first?.id);
+    const artwork=useCoil?{type:'coil',range:coil?.fullScaleMicroamps??movement?.fullScaleMicroamps??1,ratio:(coil?.current??0)*1e6/(coil?.fullScaleMicroamps??movement?.fullScaleMicroamps??1)}:options;
+    return `<g transform="translate(${item.x} ${item.y}) rotate(${item.angle})">${surfaceItemArt(item,{...artwork,post:posts.find(post=>post.id===item.target),part})}</g>`;
+  }).join('')}</g>`;
+}
+
+export function physicalMeterControls(c){return meterFaceArt(c,{interactive:true},'controls');}
+
+export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,range=null,meterType=null,meterReading=null,motion=true,time=0,alternating=false,plugged=false,surfacePreview,detachControls=false,interactiveControls=true,coils,uncalibrated=false}={}) {
+  if(c.surfaceItem)return surfaceItemArt(c.surfaceItem,surfacePreview);
+  if(c.meterPost){
+    const common=c.meterPost.common??(c.meterPost.id==='-');
+    return `<rect x="-17" y="-48" width="34" height="58" rx="7" fill="#3f4d60"/><circle cy="-38" r="7" fill="${common?'#222b39':'#c96357'}" stroke="#253040"/>${text(c,0,-14,common?'COM':'+',10,'#e8edf5')}`;
+  }
+  if(c.meterPart==='movement')return `${lead('M-54 0h22M32 0h22')}<rect x="-36" y="-24" width="72" height="48" rx="8" fill="#405167"/><path d="M-20 6a21 21 0 0 1 40 0M0 10 10-6" fill="none" stroke="#eee6d7" stroke-width="2"/>${text(c,0,18,'G',10,'#eee6d7')}${text(c,-42,-10,'+',9)}${text(c,42,-10,'−',9)}`;
+  if(c.meterDesign?.face){
+    const type=meterType??c.type,fullScale=range??meterSpecification(c.meterDesign)?.range??1;
+    const ratio=(meterReading??0)/fullScale;
+    return meterFaceArt(c,{type,range:fullScale,ratio,coils,uncalibrated,interactive:!thumbnail&&interactiveControls},detachControls?'body':'all');
+  }
   const id=`physical-${c.id??c.type}`,metal=`url(#${id}-metal)`,base=`url(#${id}-base)`,copper=`url(#${id}-copper)`,level=thumbnail?0:feedbackLevel(Math.abs(power),2);
   const defs=`<defs><linearGradient id="${id}-metal" x2="0" y2="1"><stop stop-color="#edf2f5"/><stop offset=".45" stop-color="#aab6c0"/><stop offset=".7" stop-color="#e0e7ec"/><stop offset="1" stop-color="#8796a3"/></linearGradient><linearGradient id="${id}-base" x2="0" y2="1"><stop stop-color="#405167"/><stop offset="1" stop-color="#253345"/></linearGradient><linearGradient id="${id}-copper" x2="0" y2="1"><stop stop-color="#e9bb7d"/><stop offset=".5" stop-color="#b97a3b"/><stop offset=".7" stop-color="#e4a96a"/><stop offset="1" stop-color="#98612e"/></linearGradient></defs>`;
   let body='';
@@ -62,10 +92,16 @@ export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,ra
     const spdt=c.type==='spdt',target=spdt?(c.position===2?24:-24):(c.closed?0:-29);
     body=`<rect x="-47" y="${spdt?-39:-22}" width="94" height="${spdt?78:44}" rx="6" fill="#b67c4f" stroke="#8e603f"/><rect x="-42" y="${spdt?-34:-17}" width="84" height="${spdt?68:34}" rx="3" fill="#d2a072"/><path d="M-39 ${spdt?-28:-12}h78" stroke="#e5bc94" stroke-width="2"/>${lead(spdt?'M-54 0h28M26-24h28M26 24h28':'M-54 0h28M26 0h28')}<rect x="-31" y="-8" width="14" height="16" rx="2" fill="${copper}"/><rect x="19" y="${spdt?-31:-7}" width="14" height="14" rx="2" fill="${copper}"/>${spdt?`<rect x="19" y="17" width="14" height="14" rx="2" fill="${copper}"/>`:''}<path d="M-24 0 26 ${target}" stroke="#806333" stroke-width="7" stroke-linecap="round"/><path d="M-24-2 26 ${target-2}" stroke="#e8d499" stroke-width="3" stroke-linecap="round"/><circle cx="-24" r="5" fill="${metal}"/><rect x="7" y="${target-6}" width="22" height="12" rx="4" fill="#4a535b" transform="rotate(${spdt?(c.position===2?26:-26):c.closed?0:-30} 18 ${target})"/>${spdt?text(c,-36,17,'C',8)+text(c,39,-15,'1',8)+text(c,39,34,'2',8):''}`;
   }else if(c.type==='ammeter'||c.type==='voltmeter'){
-    const amp=c.type==='ammeter',ranges=meterRanges(c.type),fullScale=range??ranges[1],value=amp?current:voltage,scale=meterScale(value,fullScale,alternating),angle=scale.angle;
-    const ticks=Array.from({length:31},(_,i)=>{const a=(-60+4*i)*Math.PI/180,major=i%10===0,r=31,inner=major?26:28,value=fullScale*i/30;return `<path d="M${Math.sin(a)*r} ${5-Math.cos(a)*r}L${Math.sin(a)*inner} ${5-Math.cos(a)*inner}" stroke="#697885" stroke-width="${major?1.2:.7}"/>`+(major?text(c,Math.sin(a)*21,8-Math.cos(a)*21,Number(c.meterDesign?value.toPrecision(2):value.toFixed(2)),6):'');}).join('');
-    const lowPost=c.meterDesign?'':text(c,0,23,'+'+ranges[0],7,'#d6dfe7')+'<circle cx="0" cy="34" r="7" fill="#c96357" stroke="#9e4842"/>';
-    body=`<rect x="-45" y="-43" width="90" height="90" rx="10" fill="${base}" stroke="#263549"/><rect x="-38" y="-36" width="76" height="49" rx="6" fill="#f6f2e8" stroke="#b5bec6"/><path d="M-26.847-10.5A31 31 0 0 1 26.847-10.5" fill="none" stroke="#88939e" stroke-width="1.1"/>${ticks}${text(c,0,-4,amp?'A':'V',11)}<path class="meter-needle" data-reading="${value}" data-range="${fullScale}" data-angle="${angle}" d="M0 5V-24" transform="rotate(${angle} 0 5)" stroke="${scale.overload?'#d3463d':'#c65f51'}" stroke-width="1.5"/><circle cy="5" r="3" fill="#526371"/>${text(c,-32,23,'−',9,'#d6dfe7')}${lowPost}${text(c,32,23,c.meterDesign?'+':'+'+ranges[1],7,'#d6dfe7')}<circle cx="-32" cy="34" r="7" fill="#253040" stroke="#151e2b"/><circle cx="32" cy="34" r="7" fill="#c96357" stroke="#9e4842"/>${scale.overload?text(c,0,-48,'超量程',7,'#bf5146'):''}`;
+    const custom=c.meterDesign,appearance=custom?.appearance,amp=(meterType??c.type)==='ammeter',ranges=meterRanges(c.type);
+    const fullScale=range??(custom?meterSpecification(custom)?.range:null)??ranges[1],value=meterReading??(amp?current:voltage),scale=meterScale(value,fullScale,alternating),angle=scale.angle;
+    const divisions=appearance?.divisions??30,majorEvery=divisions/(divisions===30?3:5);
+    const ticks=Array.from({length:divisions+1},(_,i)=>{const a=(-60+120*i/divisions)*Math.PI/180,major=i%majorEvery===0,r=31,inner=major?26:28,value=fullScale*i/divisions;return `<path d="M${Math.sin(a)*r} ${5-Math.cos(a)*r}L${Math.sin(a)*inner} ${5-Math.cos(a)*inner}" stroke="#697885" stroke-width="${major?1.2:.7}"/>`+(major?text(c,Math.sin(a)*21,8-Math.cos(a)*21,Number(custom?value.toPrecision(2):value.toFixed(2)),divisions===30?6:5):'');}).join('');
+    const safe=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    const posts=custom?meterPosts(custom).map(({label},index)=>({x:customMeterOffset(c,index,'physical').x,label:label.slice(0,meterPosts(custom).length>3?3:7),common:index===1})):
+      [{x:-32,label:'−',common:true},{x:0,label:'+'+ranges[0]},{x:32,label:'+'+ranges[1]}];
+    const jack=posts.map(({x,label,common})=>`${text(c,x,23,safe(label),posts.length>3?6:7,'#f1f5f9')}<circle cx="${x}" cy="34" r="${posts.length>4?5:7}" fill="${common?'#253040':'#c96357'}" stroke="${common?'#151e2b':'#9e4842'}"/>`).join('');
+    const dial=appearance?.label?safe(`${appearance.label} ${meterUnit(meterType??c.type)}`):amp?'A':'V';
+    body=`<rect x="-45" y="-43" width="90" height="90" rx="10" fill="${appearance?.color??base}" stroke="#263549"/><rect x="-38" y="-36" width="76" height="49" rx="6" fill="#f6f2e8" stroke="#b5bec6"/><path d="M-26.847-10.5A31 31 0 0 1 26.847-10.5" fill="none" stroke="#88939e" stroke-width="1.1"/>${ticks}${text(c,0,-4,dial,appearance?.label?6:11)}<path class="meter-needle" data-reading="${value}" data-range="${fullScale}" data-angle="${angle}" d="M0 5V-24" transform="rotate(${angle} 0 5)" stroke="${scale.overload?'#d3463d':'#c65f51'}" stroke-width="1.5"/><circle cy="5" r="3" fill="#526371"/>${jack}${scale.overload?text(c,0,-48,'超量程',7,'#bf5146'):''}`;
   }else if(c.type==='rheostat'){
     const slider=-29+58*(c.slider??1);
     body=`<rect x="-46" y="17" width="95" height="12" rx="4" fill="#7c6758"/><path d="M-37-9v30m73-30v30" stroke="#b5c0c8" stroke-width="8"/><rect x="-38" y="-12" width="77" height="27" rx="7" fill="#c3bdac" stroke="#999080"/>${Array.from({length:23},(_,i)=>`<path d="M${-33+i*3}-11v25" stroke="#8e7460" stroke-width="1.3"/>`).join('')}<path d="M-41-29h84" stroke="#8e9ca9" stroke-width="5"/><path d="M-41-31h84" stroke="#e2e8ed" stroke-width="1.5"/><rect x="${slider-7}" y="-36" width="14" height="14" rx="3" fill="#3d515e" stroke="#233947"/><path d="M${slider}-24v13" stroke="#d6ad6f" stroke-width="4"/>${lead(`M-54 18h15V6M54 18H39V6M0-54v10H${slider}v10`)}`;
@@ -87,11 +123,12 @@ export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,ra
 }
 
 export function physicalHitBounds(c) {
-  const [left,top,right,bottom]=extents[c.type]??[-58,-35,58,35],angle=(c.angle??0)*Math.PI/180,points=[];
+  const bounds=c.surfaceItem?surfaceItemExtents(c.surfaceItem):c.meterDesign?.face?faceGeometry(c.meterDesign.face).extents:extents[c.type]??[-58,-35,58,35];
+  const [left,top,right,bottom]=bounds,angle=(c.angle??0)*Math.PI/180,points=[];
   for(const x of [left,right])for(const y of [top,bottom])points.push({x:c.x+x*Math.cos(angle)-y*Math.sin(angle),y:c.y+x*Math.sin(angle)+y*Math.cos(angle)});
   const x=Math.min(...points.map(p=>p.x))-3,y=Math.min(...points.map(p=>p.y))-3;
   return {x,y,width:Math.max(...points.map(p=>p.x))+3-x,height:Math.max(...points.map(p=>p.y))+3-y};
 }
 export function physicalLabelOffset(c){const box=physicalHitBounds(c);return {x:0,y:['ammeter','voltmeter'].includes(c.type)?box.y-c.y-12:box.y+box.height-c.y+15};}
 export function physicalBounds(c){const box=physicalHitBounds(c),label=physicalLabelOffset(c),points=componentTerminalIndices(c).map(i=>componentTerminal(c,i,'physical')),left=Math.min(box.x,...points.map(p=>p.x),c.x-44)-8,top=Math.min(box.y,...points.map(p=>p.y),c.y+label.y-14)-8;return {x:left,y:top,width:Math.max(box.x+box.width,...points.map(p=>p.x),c.x+44)+8-left,height:Math.max(box.y+box.height,...points.map(p=>p.y),c.y+label.y+21)+8-top};}
-export function physicalThumbnail(type,scope='library'){const e=extents[type],view=`${e[0]-5} ${e[1]-5} ${e[2]-e[0]+10} ${e[3]-e[1]+10}`;return `<svg viewBox="${view}" aria-hidden="true">${physicalSymbol({id:`${scope}-${type}`,type,value:20,angle:0,closed:false,position:1},{thumbnail:true})}</svg>`;}
+export function physicalThumbnail(type,scope='library',meterDesign){const e=meterDesign?.face?faceGeometry(meterDesign.face).extents:extents[type],view=`${e[0]-5} ${e[1]-5} ${e[2]-e[0]+10} ${e[3]-e[1]+10}`;return `<svg viewBox="${view}" aria-hidden="true">${physicalSymbol({id:`${scope}-${meterDesign?.id??type}`,type,value:20,angle:0,closed:false,position:1,meterDesign},{thumbnail:true})}</svg>`;}

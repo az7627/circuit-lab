@@ -1,11 +1,11 @@
-import {isVoltageSource} from './models.js?v=2.12.0-beta.1';
-import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,labelOffset,socketCordPorts} from './visuals.js?v=2.12.0-beta.1';
-import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.0-beta.1';
+import {isVoltageSource} from './models.js?v=2.12.0-beta.2';
+import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,labelOffset,socketCordPorts} from './visuals.js?v=2.12.0-beta.2';
+import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.0-beta.2';
 import {wirePoints,simplifyTrace} from './wiring.js?v=2.6';
-import {circuitNets,layoutSchematic} from './topology.js?v=2.12.0-beta.1';
-import {arrangeBench} from './bench.js?v=2.12.0-beta.1';
-import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.0-beta.1';
-import {pruneLayoutCaches} from './data.js?v=2.12.0-beta.1';
+import {circuitNets,layoutSchematic} from './topology.js?v=2.12.0-beta.2';
+import {arrangeBench} from './bench.js?v=2.12.0-beta.2';
+import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.0-beta.2';
+import {pruneLayoutCaches} from './data.js?v=2.12.0-beta.2';
 
 const eps=1e-6,copy=p=>({x:p.x,y:p.y}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inflate=(b,p)=>({x:b.x-p,y:b.y-p,width:b.width+p*2,height:b.height+p*2});
@@ -206,7 +206,7 @@ function netRailPlans(state,mode,selected=null){
     const ports=[...new Set(wires.flatMap(w=>[w.a,w.b]))].sort().map(key=>{
       const p=pointIn(state,key,mode),d=direction(state,key,mode),c=state.components.find(c=>c.id===key.split(':')[0]);
       const departures=[{d,stub:d?{x:p.x+d.x*24,y:p.y+d.y*24}:copy(p)}];
-      if(mode==='physical'&&['ammeter','voltmeter'].includes(c?.type)&&!key.endsWith(':2')){const side=key.endsWith(':1')?-1:1,r=c.angle*Math.PI/180,normal={x:side*Math.cos(r),y:side*Math.sin(r)};departures.push({d:normal,stub:{x:p.x+normal.x*24,y:p.y+normal.y*24}});}
+      if(mode==='physical'&&['ammeter','voltmeter'].includes(c?.type)&&/:[01]$/.test(key)){const side=key.endsWith(':1')?-1:1,r=c.angle*Math.PI/180,normal={x:side*Math.cos(r),y:side*Math.sin(r)};departures.push({d:normal,stub:{x:p.x+normal.x*24,y:p.y+normal.y*24}});}
       return {key,p,d,departures,box:c?(mode==='physical'?physicalBounds(c):componentHitBounds(c)):null,stub:departures[0].stub};
     });
     const mean=axis=>Math.round(ports.reduce((sum,port)=>sum+port.p[axis],0)/ports.length/10)*10;
@@ -448,7 +448,7 @@ function cableDirections(state,key,boxes){
   const p=pointIn(state,key,'physical'),d=direction(state,key,'physical'),c=state.components.find(c=>c.id===key.split(':')[0]);
   if(!d)return [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
   const vectors=[0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3].map(angle=>({x:d.x*Math.cos(angle)-d.y*Math.sin(angle),y:d.x*Math.sin(angle)+d.y*Math.cos(angle)}));
-  if(['ammeter','voltmeter'].includes(c?.type)&&!key.endsWith(':2')){const r=c.angle*Math.PI/180,side=key.endsWith(':1')?-1:1;vectors.unshift({x:side*Math.cos(r),y:side*Math.sin(r)});}
+  if(['ammeter','voltmeter'].includes(c?.type)&&/:[01]$/.test(key)){const r=c.angle*Math.PI/180,side=key.endsWith(':1')?-1:1;vectors.unshift({x:side*Math.cos(r),y:side*Math.sin(r)});}
   return vectors.filter(v=>bodyCost([p,{x:p.x+v.x*36,y:p.y+v.y*36}],boxes,{a:key,b:'escape:0'})<eps);
 }
 function shortestCable(state,wire,graph,tracks){

@@ -1,6 +1,8 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource} from './models.js?v=2.12.0-beta.1';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.1';
+import {isVoltageSource} from './models.js?v=2.12.0-beta.2';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.2';
+import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.0-beta.2';
+import {faceGeometry} from './meter-face.js';
 export function terminalOffset(type,index,mode='schematic') {
   if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
   if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};
@@ -14,7 +16,20 @@ export function terminalOffset(type,index,mode='schematic') {
   return {x:index===0?-54:54,y:0};
 }
 export function componentTerminal(c,index,mode='schematic') {
-  return componentPoint(c,terminalOffset(c.type,index,mode),mode);
+  return componentPoint(c,c.meterDesign?customMeterOffset(c,index,mode):terminalOffset(c.type,index,mode),mode);
+}
+export function customMeterOffset(c,index,mode){
+  const posts=meterPosts(c.meterDesign),count=posts.length,common=commonMeterPost(c.meterDesign);
+  if(!posts[index])return {x:0,y:0};
+  if(mode==='physical'){
+    if(c.meterDesign.face)return faceGeometry(c.meterDesign.face).posts.get(posts[index].id)??{x:0,y:34};
+    const order=[...(common>=0?[common]:[]),...posts.map((_,i)=>i).filter(i=>i!==common&&i!==0),...(common===0?[]:[0])];
+    const half=count>=5?37:32,slot=order.indexOf(index);
+    return {x:count>1?-half+2*half*slot/(count-1):0,y:34};
+  }
+  if(index===common)return {x:-54,y:0};
+  const inputs=count-(common>=0?1:0),slot=index-(common>=0&&index>common?1:0);
+  return {x:54,y:(slot-(inputs-1)/2)*Math.min(18,72/Math.max(1,inputs-1))};
 }
 export function componentPoint(c,{x,y},mode='schematic') {
   const r=c.angle*Math.PI/180;

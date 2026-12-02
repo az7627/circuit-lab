@@ -1,8 +1,8 @@
-import {clone,normalizeState} from './data.js?v=2.12.0-beta.1';
-import {definitions,normalizeComponentPreset} from './models.js?v=2.12.0-beta.1';
+import {clone,normalizeState} from './data.js?v=2.12.0-beta.2';
+import {definitions,normalizeComponentPreset} from './models.js?v=2.12.0-beta.2';
 import {normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
-import {normalizeLibrarySettings} from './library-settings.js?v=2.12.0-beta.1';
-import {meterDesignLimits,normalizeMeterLibrary,normalizeMeterTemplate} from './meter-design.js?v=2.12.0-beta.1';
+import {normalizeLibrarySettings} from './library-settings.js?v=2.12.0-beta.2';
+import {meterDesignLimits,normalizeMeterLibrary,normalizeMeterTemplate} from './meter-design.js?v=2.12.0-beta.2';
 export const EXPERIMENTS_KEY='circuit-lab-experiments-v2';
 const defaultSettings={sound:true,volume:.35,motion:true,theme:'system',uiScale:1,fitPhysicalWires:false};
 export function saveErrorMessage(error){
@@ -56,6 +56,19 @@ export class ExperimentStore{
       if(!experiment)throw new Error('当前实验不可用');
       const library=experiment.state.meterLibrary??=[];
       addMeterToLibrary(library,template);
+      experiment.updatedAt=new Date().toISOString();
+    });
+  }
+  replaceMeter(experimentId,scope,design){
+    const template=normalizeMeterTemplate(design);
+    if(!template)throw new Error('改装电表的名称或内部电路无效');
+    this.transact(d=>{
+      const experiment=d.experiments.find(e=>e.id===experimentId&&!e.archived);
+      if(!experiment)throw new Error('当前实验不可用');
+      const library=scope==='global'?d.settings.globalMeters:experiment.state.meterLibrary;
+      const index=library?.findIndex(item=>item.id===template.id)??-1;
+      if(index<0)throw new Error('该电表已移除或更换了元件库');
+      library[index]=template;
       experiment.updatedAt=new Date().toISOString();
     });
   }

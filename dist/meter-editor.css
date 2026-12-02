@@ -1,62 +1,29 @@
-.experiment-views{display:grid;justify-items:stretch;gap:2px}
-.meter-editor-entry{padding:2px 5px;border-radius:5px;color:var(--purple-dark);font-size:11px;font-weight:600;line-height:1.45;white-space:nowrap}
-.meter-editor-entry:hover{background:var(--purple-soft)}
-body:not(.no-experiment) .site-header{min-height:64px;padding-block:5px}
-body.windows-frameless:not(.no-experiment) .site-header{min-height:max(64px,calc(36px / var(--ui-scale,1)))}
 .component-card[data-add^="local:"]>span:last-child,.component-card[data-add^="global:"]>span:last-child{max-width:100%;min-width:0}
 .component-card[data-add^="local:"] strong,.component-card[data-add^="global:"] strong{display:block;overflow:hidden;text-overflow:ellipsis}
-
-dialog.meter-editor{width:min(980px,calc(96vw / var(--ui-scale,1)));max-height:calc(94dvh / var(--ui-scale,1));padding:clamp(14px,2vw,24px);color:var(--text-main);background:var(--panel-bg);border-color:var(--line)}
-.meter-editor .dialog-header h2{margin:3px 0 14px}
-.meter-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(182px, 24%);gap:16px;margin-top:14px}
-.meter-editor input,.meter-editor select{width:100%;min-width:0;min-height:34px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--raised-bg);color:var(--text-main);font:inherit}
-.meter-source,.meter-editor-tools,.meter-part-properties,.meter-editor-footer,.meter-library-actions{display:flex;align-items:center;gap:8px}
-.meter-source{font-size:12px}
-.meter-source label,.meter-source button{flex:none}
-.meter-source select{max-width:370px}
-.meter-editor-tools,.meter-part-properties,.meter-editor-footer,.meter-library-actions{flex-wrap:wrap}
-.meter-editor .button{min-height:32px;font-size:11px}
-.meter-editor button:disabled{opacity:.45;cursor:default}
-.meter-editor-help{font-size:11px;color:var(--text-secondary);margin:8px 0}
-.meter-canvas-wrap{overflow:auto;border:1px solid var(--line);border-radius:9px;background-color:var(--board-bg);background-image:radial-gradient(var(--board-dot) 1px,transparent 1px);background-size:16px 16px}
-#meterCanvas{display:block;width:100%;min-width:340px;color:var(--diagram-stroke);user-select:none}
-.meter-diagram-wire{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.meter-wire-hit{stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
-.meter-diagram-symbol{fill:var(--diagram-fill);stroke:currentColor;stroke-width:2.4}
-.meter-diagram-symbol .meter-grab-target{fill:transparent;stroke:none}
-.meter-diagram-symbol text,.meter-diagram-end text{fill:var(--text-main);stroke:none;text-anchor:middle;font-size:17px;pointer-events:none}
-.meter-diagram-symbol text.meter-diagram-value{fill:var(--text-secondary);font-size:13px}
-.meter-diagram-symbol{cursor:grab;touch-action:none}
-.meter-diagram-symbol:active{cursor:grabbing}
-.meter-diagram-end{cursor:crosshair}
-.meter-diagram-end circle{fill:var(--board-bg);stroke:currentColor;stroke-width:2}
-.meter-diagram-end .meter-port-hit{fill:transparent;stroke:none}
-.meter-diagram-end.is-pending .meter-port-dot{fill:var(--purple);stroke:var(--purple)}
-#meterCanvas g.is-selected,#meterCanvas g:focus-visible{color:var(--purple);outline:none}
-#meterCanvas g.is-selected>.meter-diagram-wire,#meterCanvas g:focus-visible>.meter-diagram-wire{stroke-width:4}
-#meterCanvas g.is-selected>.meter-grab-target,#meterCanvas g:focus-visible>.meter-grab-target{fill:var(--purple-soft)}
-#meterCanvas g:focus-visible>.meter-port-dot{stroke:var(--purple);stroke-width:4}
-.meter-part-properties{min-height:48px;margin-top:5px;color:var(--text-secondary);font-size:11px}
-.meter-part-properties label{display:flex;align-items:center;gap:6px}
-.meter-part-properties input{width:100px}
-.meter-library-manager{min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--soft-bg)}
-.meter-library-manager h3{font-size:13px;margin:0 0 8px}
-.meter-library-items{max-height:310px;overflow:auto;font-size:11px;color:var(--text-secondary)}
-.meter-library-items p{margin:4px 0}
-.meter-library-card{display:grid;gap:3px;padding:8px 0;border-top:1px solid var(--line)}
-.meter-library-card strong{color:var(--text-main);overflow-wrap:anywhere;font-size:12px}
-.meter-library-actions{gap:3px 8px}
-.meter-library-actions button{min-height:26px;padding:2px 0;color:var(--purple-dark);text-align:left}
-.meter-library-actions .danger-action{color:var(--danger)}
-.meter-editor-footer{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);align-items:end}
-.meter-editor-footer label{display:grid;gap:4px;font-size:11px}
-.meter-editor-footer .meter-name-field{flex:1;min-width:125px}
-.meter-editor-result{flex-basis:100%;font-size:12px;color:var(--text-secondary);min-height:1.5em}
-.meter-editor-error{flex-basis:100%;color:var(--danger);font-size:12px}
-.meter-editor-error:empty{display:none}
-@media(max-width:670px){
-  .meter-editor-grid{grid-template-columns:1fr;gap:8px}
-  .meter-library-items{max-height:155px}
-  .meter-part-properties{min-height:35px}
-  .meter-editor .button{padding-inline:8px}
+@media(max-width:360px){
+  .header-overflow.header-mode-icons .view-mode-switch button{width:23px}
+  .header-overflow .header-zoom .tool-button{width:20px}
+  .header-overflow #zoomLabel{min-width:23px}
+  .header-overflow #headerMoreButton{width:26px}
 }
+.meter-workspace-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:none;margin-bottom:10px}
+.meter-workspace-tools[hidden],.workbench-tools>button[hidden]{display:none}
+.tools-above .meter-workspace-tools{width:110px;min-width:110px;margin:0}
+.meter-workspace-tools button,.meter-design-nav button{padding:6px 4px;border-radius:5px;color:var(--text-secondary);font-size:10px;background:var(--soft-bg)}
+.meter-workspace-tools button:last-child{grid-column:1/-1}
+.meter-workspace-tools button[aria-pressed="true"],.meter-design-nav button[aria-pressed="true"]{background:var(--purple-soft);color:var(--purple-dark)}
+.meter-design-nav{display:flex;gap:5px;margin-bottom:10px}
+.meter-design-nav button{flex:1}
+.meter-design-nav button:last-child{flex:0 0 26px;font-size:14px;padding:2px}
+.meter-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;grid-column:1/-1}
+#meterFields{grid-template-columns:minmax(0,1fr)}
+.meter-fields label{display:grid;gap:4px;font-size:10px;color:var(--text-secondary);min-width:0}
+.meter-fields input,.meter-fields select{width:100%;min-width:0;min-height:28px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--raised-bg);color:var(--text-main);font:inherit}
+#loadMeterSource{font-size:10px;padding:5px 8px}
+.meter-calibration{margin:9px 0;color:var(--text-secondary);font-size:10px}
+.meter-calibration div{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.meter-calibration strong{color:var(--text-main)}
+.meter-entry{padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:4px;font-size:11px;color:var(--text-secondary)}
+.meter-entry strong{color:var(--text-main)}
+#board[data-tool="select"] [data-meter-control]{cursor:pointer}
+#board[data-tool="select"] [data-meter-control]:focus-visible rect{stroke:var(--purple);stroke-width:2}

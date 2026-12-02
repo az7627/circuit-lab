@@ -1,6 +1,7 @@
 export const icons = {
   circuit: '<path d="M4 7h7V3m0 4h9v10h-9v4m0-4H4V7m4-3v6m0 4v6"/><circle cx="16" cy="12" r="2"/>',
   cube: '<path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 10 9-5M12 13 3 8m9 5v8"/>',
+  meter: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M7 12a6 6 0 0 1 10 0m-5 0 3-3m-6 7h.01m6 0h.01"/>',
   flask: '<path d="M9 3h6m-5 0v6l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 14h8"/><path d="m10 17 1 1m3-2h.01"/>',
   book: '<path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1v15"/><path d="M6 8h3m6 0h3M6 12h3m6 0h3"/>',
   notebook: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h4m-4 5h4m-4 5h4m4-10h5m-5 5h5m-5 5h3"/>',
