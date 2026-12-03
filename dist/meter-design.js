@@ -1,9 +1,9 @@
-import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.4';
-import {normalizeMeterFace} from './meter-face.js?v=2.12.0-beta.4';
-import {component,definitions} from './models.js?v=2.12.0-beta.4';
-import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.4';
-import {KETTLE_MODEL} from './thermal.js?v=2.12.0-beta.4';
-import {dynamicMeterFields,meterControlOption,meterControlOptions,meterScaleParameterValue,physicalPartType} from './meter-controls.js?v=2.12.0-beta.4';
+import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.5';
+import {normalizeMeterFace} from './meter-face.js?v=2.12.0-beta.5';
+import {component,definitions} from './models.js?v=2.12.0-beta.5';
+import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.5';
+import {KETTLE_MODEL} from './thermal.js?v=2.12.0-beta.5';
+import {dynamicMeterFields,meterControlOption,meterControlOptions,meterScaleParameterValue,physicalPartType} from './meter-controls.js?v=2.12.0-beta.5';
 
 export const meterKinds = {ammeter:'电流表',voltmeter:'电压表'};
 export const isMeter = type => Object.hasOwn(meterKinds,type);
@@ -13,6 +13,7 @@ const basePosts=[{id:'+',label:'+',x:38,y:160},{id:'-',label:'−',x:602,y:160}]
 export const meterPosts = design => design?.posts??basePosts;
 export const meterPartTypes={movement:'表头 G',...Object.fromEntries(Object.entries(definitions).map(([key,value])=>[key,value.name])),selector:'双掷开关',junction:'接线点'};
 export const meterPartPrefixes={movement:'g',resistor:'r',rheostat:'t',switch:'s',selector:'d',junction:'n'};
+export const meterPartLabel=({type,id,name})=>name||`${type==='movement'?'G':definitions[physicalPartType(type)]?.prefix??'N'}${id.slice(1)}`;
 export const meterDesignLimits = {parts:60,wires:240,posts:16,library:100,minResistance:.000001,maxResistance:1e9,minCurrent:1,maxCurrent:1e6};
 export const blankMeterDesign = () => ({type:'voltmeter',parts:[],wires:[],posts:[]});
 export const basicMeterPart=type=>Object.hasOwn(meterPartPrefixes,type);
@@ -267,7 +268,7 @@ export function meterControlPart(c,id,field){
   const part=c.meterDesign?.parts.find(part=>part.id===id),control=meterControlOption(part,field);
   if(!control)return null;
   const projected={...meterPartComponent(part),...meterRuntimeFields(c,part)};
-  return {...projected,part,control,name:part.name};
+  return {...projected,part,control,name:meterPartLabel(part)};
 }
 
 function runtimeDesign(c){

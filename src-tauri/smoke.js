@@ -101,6 +101,9 @@
     lower.value='50';lower.dispatchEvent(new Event('change'));
     const upper=document.querySelector('[aria-label="定义域上限（μA）"]');
     upper.value='900';upper.dispatchEvent(new Event('change'));
+    const divisions=document.querySelector('[aria-label="刻度分格"]');
+    divisions.value='100';divisions.dispatchEvent(new Event('change'));
+    check(board.querySelectorAll('.component-group.selected .meter-tick:not(.meter-extreme-tick)').length===101,'表盘没有绘出 100 个完整分格');
     check(board.querySelector('.meter-formula-reading')?.textContent==='∞'&&
       board.querySelectorAll('.meter-extreme-tick').length===2&&document.querySelector('[aria-label="标注数值个数"]')?.value==='4'&&
       document.querySelector('[aria-label="有效数字位数"]')?.value==='3'&&

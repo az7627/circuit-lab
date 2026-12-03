@@ -1,5 +1,6 @@
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.4';
-import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterPosts,meterRanges,meterUnit} from './meter-design.js?v=2.12.0-beta.4';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.5';
+import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterPosts,meterRanges,meterScaleValues,meterUnit} from './meter-design.js?v=2.12.0-beta.5';
+import {formatScaleValue,makeDialScale} from './meter-scale.js?v=2.12.0-beta.5';
 
 export {isMeter,meterRanges};
 export function meterConnection(c,wires=[]) {
@@ -38,4 +39,27 @@ export function meterValue(c,reading,input=meterConnection(c)){
     return (reading?.coilCurrent??0)/coilAmpsPerVolt/(type==='ammeter'?resistance:1);
   }
   return reading?.[c.type==='ammeter'?'current':'voltage']??0;
+}
+
+export function meterDialState(c,item,{coils,type,range,ratio,uncalibrated}){
+  const parts=c.meterDesign.parts,first=parts.find(part=>part.type==='movement'),target=item.target??first?.id;
+  const coil=coils?.[target],movement=parts.find(part=>part.id===target&&part.type==='movement');
+  const coilCurrent=(coil?.current??0)*1e6,coilFullScale=coil?.fullScaleMicroamps??movement?.fullScaleMicroamps??1000;
+  const useCoil=uncalibrated||target!==first?.id;
+  const dialScale=item.scale?.expression?makeDialScale(item.scale,meterScaleValues(c,item.scale.variables),coilFullScale,coilCurrent,item.divisions):null;
+  return {type:useCoil?'coil':type,range:useCoil?coilFullScale:range,ratio:useCoil?coilCurrent/coilFullScale:ratio,
+    dialScale,value:dialScale?dialScale.reading:useCoil?coilCurrent:range*ratio};
+}
+
+export function meterFaceReadouts(c,reading,input){
+  const dials=c.meterDesign?.face?.items.filter(item=>item.kind==='dial');
+  if(!dials?.length)return '';
+  const {type,range,uncalibrated}=input,ratio=meterValue(c,reading,input)/range;
+  return dials.map(item=>{
+    const state=meterDialState(c,item,{coils:reading?.coils,type,range,ratio,uncalibrated});
+    if(!state.dialScale&&(input.conflict||(input.error&&!uncalibrated)))return '—';
+    const value=formatScaleValue(state.value,item.significantDigits);
+    const label=item.label.trim()||(state.dialScale?'':state.type==='coil'?'μA':meterUnit(state.type));
+    return label&&value!=='—'?`${value} ${label}`:value;
+  }).join(' / ');
 }

@@ -1,32 +1,32 @@
-import {convertView,routeCircuit,moveItem,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.12.0-beta.4';
-import {isMeter,meterConnection,meterScale,meterValue,visibleTerminals,terminalLabel} from './meters.js?v=2.12.0-beta.4';
-import {commonMeterPost,dualRangeMeterDesign,meterRuntimeFields,meterPartComponent,partSettings,formatMeterNumber,meterControlPart,meterDesignLimits,meterPosts,meterUnit,normalizeMeterRuntime} from './meter-design.js?v=2.12.0-beta.4';
-import {applyMeterControl,meterControlValue,physicalPartType} from './meter-controls.js?v=2.12.0-beta.4';
-import {bindMeterEditor,designPartDetail,designPartLabel,designPartName} from './meter-editor.js?v=2.12.0-beta.4';
-import {acFrequency,DEFAULT_VIEW_MODE,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.4';
-import {symbol,thumbnail} from './symbols.js?v=2.12.0-beta.4';
-import {physicalSymbol,physicalMeterControls,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.12.0-beta.4';
+import {convertView,routeCircuit,moveItem,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.12.0-beta.5';
+import {isMeter,meterConnection,meterFaceReadouts,meterScale,meterValue,visibleTerminals,terminalLabel} from './meters.js?v=2.12.0-beta.5';
+import {commonMeterPost,dualRangeMeterDesign,meterRuntimeFields,meterPartComponent,partSettings,formatMeterNumber,meterControlPart,meterDesignLimits,meterPosts,meterUnit,normalizeMeterRuntime} from './meter-design.js?v=2.12.0-beta.5';
+import {applyMeterControl,meterControlValue,physicalPartType} from './meter-controls.js?v=2.12.0-beta.5';
+import {bindMeterEditor,designPartDetail,designPartLabel,designPartName} from './meter-editor.js?v=2.12.0-beta.5';
+import {acFrequency,DEFAULT_VIEW_MODE,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.5';
+import {symbol,thumbnail} from './symbols.js?v=2.12.0-beta.5';
+import {physicalSymbol,physicalMeterControls,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.12.0-beta.5';
 import {icons,icon} from './icons.js?v=2.10.0-beta.5';
-import {componentTerminal,componentBounds,componentHitBounds,labelOffset,fitCamera,viewportGeometry,panCamera} from './visuals.js?v=2.12.0-beta.4';
+import {componentTerminal,componentBounds,componentHitBounds,labelOffset,fitCamera,viewportGeometry,panCamera} from './visuals.js?v=2.12.0-beta.5';
 import {wirePoints,projectOnWire,splitWire,simplifyTrace,tracedRoute,nearestConnection} from './wiring.js?v=wire-curve-1';
-import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.12.0-beta.4';
-import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.12.0-beta.4';
-import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.12.0-beta.4';
+import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.12.0-beta.5';
+import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.12.0-beta.5';
+import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.12.0-beta.5';
 import {BellAudio} from './audio.js?v=2.6';
 import {RotorMotion} from './motion.js?v=2.6';
-import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.12.0-beta.4';
+import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.12.0-beta.5';
 import {saveFile,androidSystemBars,systemDesktop} from './platform.js?v=2.9.1';
 import {zoomView,startPinch,movePinch} from './camera.js';
-import {schematicJunctionDots} from './connections.js?v=2.12.0-beta.4';
-import {CircuitSimulation} from './simulation.js?v=2.12.0-beta.4';
+import {schematicJunctionDots} from './connections.js?v=2.12.0-beta.5';
+import {CircuitSimulation} from './simulation.js?v=2.12.0-beta.5';
 import {bindLibraryDrag} from './library-drag.js?v=2.10.0-beta.4';
-import {renderBoardLayer} from './wire-renderer.js?v=2.12.0-beta.4';
+import {renderBoardLayer} from './wire-renderer.js?v=2.12.0-beta.5';
 import {physicalWireCurve,physicalWirePolyline,straightWire} from './cable-curve.js?v=wire-display-3';
 import {bindWindowGestures} from './window-gestures.js?v=2.10.0';
 import {displayReadings} from './readings.js';
 import {uiScale,normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
-import {appliancePlugPins,socketConnections,socketFields,socketPins} from './terminals.js?v=2.12.0-beta.4';
-import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.12.0-beta.4';
+import {appliancePlugPins,socketConnections,socketFields,socketPins} from './terminals.js?v=2.12.0-beta.5';
+import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.12.0-beta.5';
 
 if(location.protocol==='circuit:'||globalThis.Capacitor?.getPlatform?.()==='android'){
   document.querySelector('.settings-backup p').textContent='实验保存在当前设备。导出备份可保留全部实验与归档内容。';
@@ -287,6 +287,8 @@ function componentDetail(c,reading,input){
   if(unit)return `${c.value} ${unit}`;
   if(c.type==='switch')return c.closed?'闭合':'断开';
   if(c.type==='spdt')return `接通支路 ${c.position}`;
+  const faceReading=meterFaceReadouts(c,reading,input);
+  if(faceReading)return faceReading;
   if(c.meterDesign&&((input.error&&!input.uncalibrated)||input.conflict))return '—';
   return `${fixed(meterValue(c,reading,input))} ${input?.uncalibrated?'μA':meterUnit(input?.type??c.type)}`;
 }
@@ -334,8 +336,9 @@ function syncAudio(){
 }
 function boardComponentLabels(c,physical,offset,detail){
   const split=physical&&c.meterPart==='movement',x=c.x+offset.x,y=c.y+offset.y;
+  if(physical&&c.meterDesign?.face)return `<text class="component-name" style="text-anchor:end" x="${x-7}" y="${y}">${esc(label(c))}</text><text class="component-value" style="text-anchor:start" x="${x+7}" y="${y}">${esc(detail)}</text>`;
   const nameX=physical&&!split?x-24:x,valueX=physical&&!split?x+15:x;
-  return `<text class="component-name" x="${nameX}" y="${y}">${esc(label(c))}</text><text class="component-value" x="${valueX}" y="${y+(physical&&!split?0:18)}">${detail}</text>`;
+  return `<text class="component-name" x="${nameX}" y="${y}">${esc(label(c))}</text><text class="component-value" x="${valueX}" y="${y+(physical&&!split?0:18)}">${esc(detail)}</text>`;
 }
 function renderBoard(){
   const physical=state.viewMode==='physical';
@@ -344,7 +347,7 @@ function renderBoard(){
   const focused=document.activeElement,owner=focused?.closest('[data-surface-owner]')?.dataset.surfaceOwner,selector=owner&&focused.dataset.meterControl?`[data-surface-owner="${owner}"] [data-meter-control="${focused.dataset.meterControl}"][data-meter-field="${focused.dataset.meterField}"]`:focused?.dataset.terminal?`[data-terminal="${focused.dataset.terminal}"]`:focused?.dataset.component?`[data-component="${focused.dataset.component}"]`:focused?.dataset.wire?`[data-wire="${focused.dataset.wire}"]`:null;
   const defs='<defs><radialGradient id="lampGlow"><stop offset="0" stop-color="#ffd477" stop-opacity=".9"/><stop offset=".55" stop-color="#ffde9b" stop-opacity=".3"/><stop offset="1" stop-color="#ffe69b" stop-opacity="0"/></radialGradient></defs>';
   const parts=editingMeter&&meterEditor.layer==='face'?[...state.components].sort((a,b)=>Number(b.surfaceItem.kind==='case')-Number(a.surfaceItem.kind==='case')):state.components;
-  const components=parts.map(c=>{const reading=solution.components[c.id],meter=isMeter(c.type),input=meter?meterConnection(c,state.wires):null,box=physical?physicalHitBounds(c):componentHitBounds(c),l=physical?physicalLabelOffset(c):labelOffset(c),detail=componentDetail(c,reading,input),appearance={plugged:plugs.plugged.has(c.id),power:Math.abs(componentPower(c,reading)),current:reading?.current??0,voltage:reading?.voltage??0,meterReading:c.meterDesign?meterValue(c,reading,input):null,meterType:input?.type,uncalibrated:input?.uncalibrated,coils:reading?.coils,internal:reading?.internal,renderRotor:(id,reading)=>fan({id,x:0,y:0},reading),alternating:!c.meterDesign&&reading?.alternating,motion:store.data.settings.motion,time:performance.now()/1000,range:input?.range,detachControls:surfaceControls,interactiveControls:false,surfacePreview:c.surfaceItem?meterEditor.artworkPreview(c):undefined};return `<g class="component-group ${selected===c.id?'selected':''}" data-component="${c.id}" role="button" tabindex="0" aria-label="${esc(componentName(c))} ${esc(label(c))}，${detail}"><rect class="component-hit" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="transparent"/>${c.meterDesign?`<title>${esc(componentName(c))}</title>`:''}<rect class="component-outline" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="8"/><g class="${physical?'physical-symbol':'component-symbol'}" transform="translate(${c.x} ${c.y}) rotate(${c.angle})${physical&&c.physicalFlip?' scale(-1 1)':''}">${physical?physicalSymbol(c,appearance):symbol(c,appearance)}</g>${c.type==='motor'?fan(c,reading)+(physical?'':`<text class="motor-letter" x="${c.x}" y="${c.y+8}">M</text>`):''}${!physical&&['ammeter','voltmeter'].includes(c.type)?`<text class="meter-letter" x="${c.x}" y="${c.y+8}">${input.uncalibrated?'G':meterUnit(input.type)}</text>`:''}${boardComponentLabels(c,physical,l,detail)}</g>`;}).join('');
+  const components=parts.map(c=>{const reading=solution.components[c.id],meter=isMeter(c.type),input=meter?meterConnection(c,state.wires):null,box=physical?physicalHitBounds(c):componentHitBounds(c),l=physical?physicalLabelOffset(c):labelOffset(c),detail=componentDetail(c,reading,input),appearance={plugged:plugs.plugged.has(c.id),power:Math.abs(componentPower(c,reading)),current:reading?.current??0,voltage:reading?.voltage??0,meterReading:c.meterDesign?meterValue(c,reading,input):null,meterType:input?.type,uncalibrated:input?.uncalibrated,coils:reading?.coils,internal:reading?.internal,renderRotor:(id,reading)=>fan({id,x:0,y:0},reading),alternating:!c.meterDesign&&reading?.alternating,motion:store.data.settings.motion,time:performance.now()/1000,range:input?.range,detachControls:surfaceControls,interactiveControls:false,surfacePreview:c.surfaceItem?meterEditor.artworkPreview(c):undefined};return `<g class="component-group ${selected===c.id?'selected':''}" data-component="${c.id}" role="button" tabindex="0" aria-label="${esc(componentName(c))} ${esc(label(c))}，${esc(detail)}"><rect class="component-hit" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="transparent"/>${c.meterDesign?`<title>${esc(componentName(c))}</title>`:''}<rect class="component-outline" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="8"/><g class="${physical?'physical-symbol':'component-symbol'}" transform="translate(${c.x} ${c.y}) rotate(${c.angle})${physical&&c.physicalFlip?' scale(-1 1)':''}">${physical?physicalSymbol(c,appearance):symbol(c,appearance)}</g>${c.type==='motor'?fan(c,reading)+(physical?'':`<text class="motor-letter" x="${c.x}" y="${c.y+8}">M</text>`):''}${!physical&&['ammeter','voltmeter'].includes(c.type)?`<text class="meter-letter" x="${c.x}" y="${c.y+8}">${input.uncalibrated?'G':meterUnit(input.type)}</text>`:''}${boardComponentLabels(c,physical,l,detail)}</g>`;}).join('');
   const wires=state.wires.map((w,index)=>{const points=wirePoints(w,terminalPoint,state.viewMode),path=physical?displayedCable(w,points).path:straightWire(points),current=solution.wires[w.id]??0,hits=physical?'':points.slice(1).map((p,i)=>{const a=points[i];return `<rect class="wire-segment-hit" width="${Math.hypot(p.x-a.x,p.y-a.y)}" height="14" y="-7" transform="translate(${a.x} ${a.y}) rotate(${Math.atan2(p.y-a.y,p.x-a.x)*180/Math.PI})"/>`;}).join(''),color=['#ce6b59','#597da9','#659185','#b68b51'][index%4];return `<g data-wire="${w.id}" role="button" tabindex="0" aria-label="导线 ${w.id}" style="--wire-color:${color}">${hits}${physical?`<path class="physical-wire-shadow" d="${path}"/>`:''}<path class="wire-base ${selected===w.id?'selected':''}" d="${path}"/>${physical?`<path class="physical-wire-highlight" d="${path}"/>`:''}<path class="wire-hit" d="${path}"/>${state.showCurrent&&Math.abs(current)>1e-8?`<path class="wire-flow ${current<0?'reverse':''}" d="${path}"/>`:''}</g>`;}).join('');
   const connectedPorts=new Set(state.wires.flatMap(w=>[w.a,w.b]));
   const terminals=state.components.filter(c=>!plugs.plugged.has(c.id)).map(c=>visibleTerminals(c,state.wires,state.viewMode).map(i=>{const key=`${c.id}:${i}`,p=terminalPoint(key);return `<g class="terminal-group ${connectedPorts.has(key)?'connected':''} ${selected===c.id?'owner-selected':''}" data-terminal="${key}" data-owner-component="${c.id}" role="button" tabindex="0" aria-label="${esc(label(c))} ${esc(terminalLabel(c,i,state.wires,state.viewMode))}"><circle class="terminal-hit" cx="${p.x}" cy="${p.y}" r="12"/><circle class="terminal ${pendingTerminal===key?'pending':''}" cx="${p.x}" cy="${p.y}" r="4.5"/>${isMeter(c.type)&&!physical?`<text class="battery-polarity" x="${p.x+(c.angle%180===90?10:0)}" y="${p.y-10}" text-anchor="middle">${c.meterDesign?esc(meterPosts(c.meterDesign)[i].label):i===1?'−':'+'}</text>`:''}</g>`;}).join('')).join('');
@@ -411,9 +414,12 @@ function renderProperties(){
   if(d.unit)bindComponentParameter(c,'value',{number:$('propertyNumber'),range:$('propertyRange'),valid:value=>validComponentValue(c.type,value)});
   if(isMeter(c.type)){
     const input=meterConnection(c,state.wires),unit=input.uncalibrated?'μA':meterUnit(input.type);
-    const description=c.meterDesign?`${visibleTerminals(c,state.wires,state.viewMode).length} 个外部接线柱 · ${input.uncalibrated?'按表头电流显示':input.error?'所接量程未校准':`内阻 ${formatMeterNumber(input.resistance)} Ω`}`:
+    const hasDial=c.meterDesign?.face?.items.some(item=>item.kind==='dial');
+    const description=c.meterDesign?`${visibleTerminals(c,state.wires,state.viewMode).length} 个外部接线柱${hasDial&&input.uncalibrated?'':` · ${input.uncalibrated?'按表头电流显示':input.error?'所接量程未校准':`内阻 ${formatMeterNumber(input.resistance)} Ω`}`}`:
       '左柱为公共负端，中柱为小量程正端，右柱为大量程正端。更换正接线柱即可更改量程。';
-    panel.querySelector('.property-actions').insertAdjacentHTML('beforebegin',`<div class="meter-range-info"><strong><span id="meterReadingKind"></span>${input.error&&!input.uncalibrated?'当前量程未校准':`当前量程：0–${formatMeterNumber(input.range)} ${unit}`}</strong><p>${description}</p><b id="meterWarning" class="meter-warning" role="status" hidden></b></div>`);
+    const summary=hasDial?'表盘示数 <span id="meterFaceReading"></span>':
+      input.error&&!input.uncalibrated?'当前量程未校准':`当前量程：0–${formatMeterNumber(input.range)} ${unit}`;
+    panel.querySelector('.property-actions').insertAdjacentHTML('beforebegin',`<div class="meter-range-info"><strong><span id="meterReadingKind"></span>${summary}</strong><p>${description}</p><b id="meterWarning" class="meter-warning" role="status" hidden></b></div>`);
     panel.querySelector('.property-actions').insertAdjacentHTML('afterbegin',`<button id="editPlacedMeter">${icon('pencil')}改装此表</button>`);
     $('editPlacedMeter').onclick=()=>showMeterEditor(`placed:${c.id}`);
   }
@@ -534,6 +540,7 @@ function renderPhysics(){
   if(isMeter(meter?.type)&&warning){
     const connection=meterConnection(meter,state.wires),reading=solution.components[meter.id];
     const scale=meterScale(meterValue(meter,reading,connection),connection.range,!meter.meterDesign&&reading?.alternating);
+    if($('meterFaceReading'))$('meterFaceReading').textContent=meterFaceReadouts(meter,reading,connection);
     $('meterReadingKind').textContent=reading?.alternating?'交流瞬时读数 · ':'';
     warning.textContent=connection.conflict?(meter.meterDesign?'已连接多个量程柱。读取量程时请选择一个。':'两个正接线柱同时接线，请保留一个。'):(connection.uncalibrated?undefined:connection.error)??(scale.overload?
       (meter.meterDesign?'已超量程，请减小被测值。':'已超量程，请改接大量程或减小被测值。'):

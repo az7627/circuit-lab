@@ -1,8 +1,8 @@
-import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.4';
-import {upgradeStoredState} from './visuals.js?v=2.12.0-beta.4';
-import {componentTerminalIndices,socketConnections,socketFields,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.4';
-import {normalizeMeterLibrary,normalizeMeterRuntime,normalizeMeterTemplate} from './meter-design.js?v=2.12.0-beta.4';
-import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.12.0-beta.4';
+import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.5';
+import {upgradeStoredState} from './visuals.js?v=2.12.0-beta.5';
+import {componentTerminalIndices,socketConnections,socketFields,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.5';
+import {normalizeMeterLibrary,normalizeMeterRuntime,normalizeMeterTemplate} from './meter-design.js?v=2.12.0-beta.5';
+import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.12.0-beta.5';
 export const clone=value=>JSON.parse(JSON.stringify(value));
 /** Editing can delete a part that an inactive drawing still references. Its
  * wiring cache is disposable; the active circuit and surviving poses are not.

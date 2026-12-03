@@ -1,4 +1,4 @@
-import {isHouseholdLoad} from './models.js?v=2.12.0-beta.4';
+import {isHouseholdLoad} from './models.js?v=2.12.0-beta.5';
 
 export const terminalIndices=type=>type==='ground'?[0]:type==='energyMeter'?[0,1,2,3]:
   ['spdt','ammeter','voltmeter','rheostat','socket','householdKettle'].includes(type)?[0,1,2]:[0,1];

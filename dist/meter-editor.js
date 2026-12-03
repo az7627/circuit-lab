@@ -1,10 +1,10 @@
-import {component,createPreset} from './models.js?v=2.12.0-beta.4';
-import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterScaleValues,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.0-beta.4';
-import {defaultMeterFace,dialLabelCount,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.0-beta.4';
-import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.0-beta.4';
-import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.0-beta.4';
-import {compileScale,defaultScale,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.4';
-import {appliancePlugPins,socketFields} from './terminals.js?v=2.12.0-beta.4';
+import {component,createPreset,definitions} from './models.js?v=2.12.0-beta.5';
+import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartLabel,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterScaleValues,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.0-beta.5';
+import {defaultMeterFace,dialLabelCount,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.0-beta.5';
+import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.0-beta.5';
+import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.0-beta.5';
+import {compileScale,defaultScale,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.5';
+import {appliancePlugPins,socketFields} from './terminals.js?v=2.12.0-beta.5';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -17,7 +17,7 @@ const sources=modes.flatMap(([type,name])=>[
 const identity=(prefix,items)=>{let n=1;while(items.some(item=>item.id===prefix+n))n++;return prefix+n;};
 const spatial=({x,y,angle})=>({x,y,...(angle?{angle}:{})});
 const freeBoard=()=>createPreset('free');
-const partChoice=part=>[part.id,`${meterPartTypes[part.type]} ${part.name||part.id.toUpperCase()}`];
+const partChoice=part=>[part.id,`${meterPartTypes[part.type]} ${meterPartLabel(part)}`];
 const unbound=['','未绑定'];
 
 function scaleIssue(scale,design){
@@ -62,7 +62,7 @@ function faceToBoard(face){return {...freeBoard(),components:face.items.map(surf
 function boardToFace(board){return {items:board.components.map(c=>({...c.surfaceItem,x:c.x,y:c.y,angle:c.angle}))};}
 
 export const designPartName=c=>c.surfaceItem?surfaceKinds[c.surfaceItem.kind]:c.meterPost?`接线柱 ${c.meterPost.label}`:meterPartTypes[c.meterPart];
-export const designPartLabel=c=>c.meterPost?c.meterPost.label:c.surfaceItem?'':c.meterName||c.id.toUpperCase();
+export const designPartLabel=c=>c.meterPost?c.meterPost.label:c.surfaceItem?'':meterPartLabel({type:c.meterPart,id:c.id,name:c.meterName});
 export function designPartDetail(c){
   if(c.meterPart==='movement')return `${formatMeterNumber(c.value)} Ω · ${formatMeterNumber(c.fullScaleMicroamps)} μA`;
   if(c.meterPart==='rheostat'||c.meterPart==='resistor')return `${formatMeterNumber(c.value)} Ω`;
@@ -160,7 +160,13 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
       return postPart({id,label:`P${id.slice(1)}`,x:point.x,y:point.y},identity('k',board.components));
     }
     if(!Object.hasOwn(meterPartTypes,key)||key==='junction'||items.length+board.junctions.length>=meterDesignLimits.parts)return null;
-    const type=key==='spdt'?'selector':key,id=identity(meterPartPrefixes[type]??'z',board.components);
+    const type=key==='spdt'?'selector':key,definition=definitions[key];
+    const prefix=meterPartPrefixes[type]??definition.idPrefix??definition.prefix[0].toLowerCase();
+    // k-prefixed IDs are reserved for the canvas proxies of the separate binding-post list.
+    const base=prefix==='k'?'z':prefix,labels=new Set(items.map(designPartLabel));
+    let number=1;
+    while(board.components.some(c=>c.id===base+number)||labels.has(meterPartLabel({type,id:base+number})))number++;
+    const id=base+number;
     return internalPart({id,type,...point,...(['movement','resistor','rheostat'].includes(type)?{resistance:100}:{}),fullScaleMicroamps:1000,closed:true,position:1,slider:.5});
   }
   function cards(){
@@ -331,7 +337,7 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
         n('接线柱半径','radius',4,40);
       }
     }else{
-      f('元件标记','meterName',{maxLength:16});
+      f('元件标记','meterName',{maxLength:16,placeholder:designPartLabel(c)});
       for(const option of meterControlOptions({type:c.meterPart})){
         const {key,label,kind}=option;
         if(kind==='action'){

@@ -1,5 +1,5 @@
-import {meterControlOption,meterControlOptions,meterScaleParameters} from './meter-controls.js?v=2.12.0-beta.4';
-import {compileScale,formatScaleValue,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.4';
+import {meterControlOption,meterControlOptions,meterScaleParameters} from './meter-controls.js?v=2.12.0-beta.5';
+import {compileScale,formatScaleValue,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.5';
 
 export const surfaceKinds={case:'外壳',dial:'指针表盘',text:'文字标签',control:'操作控件',indicator:'实物元件',jack:'接线柱'};
 export const faceLimit=80;
@@ -136,7 +136,7 @@ export function faceGeometry(face){
 
 const coords=(angle,r)=>[Math.sin(angle*Math.PI/180)*r,-Math.cos(angle*Math.PI/180)*r];
 const print=(x,y,value,size,fill,extra='')=>`<text x="${x}" y="${y}" fill="${fill}" stroke="none" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="${size}" ${extra}>${safe(value)}</text>`;
-function dialMarks(ticks,count,start,sweep,thin){
+function dialMarks(ticks,count){
   const labels=new Set(ticks.filter(tick=>tick.extreme)),regular=ticks.filter(tick=>!tick.extreme)
     .filter((tick,i,points)=>!i||tick.fraction-points[i-1].fraction>1e-12);
   if(regular.length){
@@ -149,19 +149,10 @@ function dialMarks(ticks,count,start,sweep,thin){
       labels.add(regular[nearest]);
     }
   }
-  if(!thin)return {labels,visible:ticks};
-  const visibleAngles=[...labels].map(tick=>start+sweep*tick.fraction);
-  const visible=ticks.filter(tick=>{
-    if(labels.has(tick))return true;
-    const angle=start+sweep*tick.fraction;
-    if(visibleAngles.some(mark=>Math.min(Math.abs(mark-angle),360-Math.abs(mark-angle))<3))return false;
-    visibleAngles.push(angle);
-    return true;
-  });
-  return {labels,visible};
+  return labels;
 }
 
-export function surfaceItemArt(item,{type='voltmeter',range=1,ratio=0,part=null,post=null,interactive=false,indicatorMarkup='',scaleValues={},coilCurrent=0,coilFullScale=1000}={}){
+export function surfaceItemArt(item,{type='voltmeter',range=1,ratio=0,part=null,post=null,interactive=false,indicatorMarkup='',scaleValues={},coilCurrent=0,coilFullScale=1000,dialScale}={}){
   const {color}=item;
   if(item.kind==='case')return `<rect x="${-item.width/2}" y="${-item.height/2}" width="${item.width}" height="${item.height}" rx="${item.corner}" fill="${color}" stroke="#283547" stroke-width="2"/>`;
   if(item.kind==='text')return print(0,item.size*.33,item.text,item.size,color);
@@ -177,21 +168,23 @@ export function surfaceItemArt(item,{type='voltmeter',range=1,ratio=0,part=null,
     const role=interactive&&control?(slider?` role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(fraction*100)}"`:' role="button"'):'';
     return `<g${role}${interactive&&control?` tabindex="0" data-meter-control="${item.target}" data-meter-field="${control.key}" data-control-width="${width}" aria-label="${safe(caption)}"`:''}>${print(0,-height*.7,caption,Math.max(9,width*.16),'#aebdd0')}<rect x="${-width/2}" y="${-height/2}" width="${width}" height="${height}" rx="${height*.27}" fill="${color}" stroke="#27364a"/>${marks}</g>`;
   }
-const {radius,start,end,divisions,ink,needle,significantDigits=3}=item,sweep=end-start,r=radius*.84;
+  const {radius,start,end,divisions,ink,needle,significantDigits=3}=item,sweep=end-start,r=radius*.84;
   const marks=item.marks.split('|'),unit=type==='coil'?'μA':type==='ammeter'?'A':'V';
-  const scale=item.scale?.expression?makeDialScale(item.scale,scaleValues,coilFullScale,coilCurrent,divisions):null;
+  const scale=dialScale??(item.scale?.expression?makeDialScale(item.scale,scaleValues,coilFullScale,coilCurrent,divisions):null);
   let markIndex=0;
   const tickList=scale?scale.ticks:Array.from({length:divisions+1},(_,index)=>({fraction:index/divisions,value:range*index/divisions}));
-  const {visible,labels}=dialMarks(tickList,dialLabelCount(item),start,sweep,scale&&item.scale.spacing==='value');
-  const ticks=visible.map(tick=>{
+  const labels=dialMarks(tickList,dialLabelCount(item));
+  const ticks=tickList.map((tick,i)=>{
     const {fraction,value,extreme}=tick;
     const angle=start+sweep*fraction,long=labels.has(tick);
     const [x,y]=coords(angle,r),[a,b]=coords(angle,r*(long?.86:.92));
     const [tx,ty]=coords(angle,r*(extreme?1.095:.69));
+    const neighborGap=Math.min(fraction-(tickList[i-1]?.fraction??-Infinity),(tickList[i+1]?.fraction??Infinity)-fraction);
+    const stroke=Math.min(radius*(long?.021:.011),r*.55*Math.PI/180*sweep*(neighborGap||Infinity));
     const label=long?(!scale&&marks[markIndex++]?.trim())||formatScaleValue(value,significantDigits):'';
     const title=long?`<title>${safe(label)}</title>`:'';
     const caption=long?print(tx,ty+radius*.035,label,radius*.115,ink,extreme?'class="meter-extreme-label"':'class="meter-scale-label"'):'';
-    return `<path class="meter-tick${extreme?' meter-extreme-tick':''}"${extreme?` data-extreme="${extreme}"`:''} data-tick-angle="${angle}" d="M${x} ${y}L${a} ${b}" fill="none" stroke="${ink}" stroke-width="${radius*(long?.021:.011)}">${title}</path>${caption}`;
+    return `<path class="meter-tick${extreme?' meter-extreme-tick':''}"${extreme?` data-extreme="${extreme}"`:''} data-tick-angle="${angle}" d="M${x} ${y}L${a} ${b}" fill="none" stroke="${ink}" stroke-width="${stroke}">${title}</path>${caption}`;
   }).join('');
   const angle=start+sweep*Math.max(-.08,Math.min(1.06,scale?.fraction??ratio));
   const warning=scale?.error?`<title>${safe(scale.error)}</title>`:'';

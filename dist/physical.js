@@ -1,13 +1,13 @@
-import {meterRanges,meterScale} from './meters.js?v=2.12.0-beta.4';
-import {customMeterOffset,feedbackLevel,lampAppearance} from './visuals.js?v=2.12.0-beta.4';
-import {meterControlPart,meterPartComponent,meterPosts,meterRuntimeFields,meterScaleValues,meterSpecification,meterUnit} from './meter-design.js?v=2.12.0-beta.4';
-import {faceGeometry,surfaceIndicators,surfaceItemArt,surfaceItemExtents} from './meter-face.js?v=2.12.0-beta.4';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.4';
-import {componentTerminal} from './visuals.js?v=2.12.0-beta.4';
+import {meterDialState,meterRanges,meterScale} from './meters.js?v=2.12.0-beta.5';
+import {customMeterOffset,feedbackLevel,lampAppearance} from './visuals.js?v=2.12.0-beta.5';
+import {meterControlPart,meterPartComponent,meterPosts,meterRuntimeFields,meterSpecification,meterUnit} from './meter-design.js?v=2.12.0-beta.5';
+import {faceGeometry,surfaceIndicators,surfaceItemArt,surfaceItemExtents} from './meter-face.js?v=2.12.0-beta.5';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.5';
+import {componentTerminal} from './visuals.js?v=2.12.0-beta.5';
 import {bellResponse} from './audio.js?v=2.6';
 import {ledLevel} from './led.js';
-import {definitions,sourceFrequency} from './models.js?v=2.12.0-beta.4';
-import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.12.0-beta.4';
+import {definitions,sourceFrequency} from './models.js?v=2.12.0-beta.5';
+import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.12.0-beta.5';
 
 // Terminal identities stay stable; student meters expose three physical binding posts.
 const extents={battery:[-58,-32,58,32],acSource:[-58,-32,58,32],mains:[-58,-32,58,32],lamp:[-58,-56,58,29],householdLamp:[-58,-40,58,28],householdKettle:[-58,-50,58,30],householdHeater:[-58,-33,58,33],energyMeter:[-58,-43,58,43],socket:[-58,-54,58,43],ground:[-26,-38,26,21],resistor:[-58,-19,58,19],switch:[-58,-39,58,24],breaker:[-58,-29,58,29],spdt:[-58,-42,58,42],ammeter:[-58,-45,58,49],voltmeter:[-58,-45,58,49],rheostat:[-58,-58,58,31],motor:[-58,-33,58,37],bell:[-37,-36,37,58],heater:[-58,-28,58,28],capacitor:[-58,-29,58,29],led:[-58,-32,58,18],inductor:[-58,-25,58,25],fuse:[-58,-17,58,17]};
@@ -38,14 +38,9 @@ function meterFaceArt(c,options,layer){
   return `<g transform="scale(${scale}) translate(${-x} ${-y})">${items.map(item=>{
     const part=item.kind==='control'?meterControlPart(c,item.target,item.field):null,control=!!part;
     if((layer==='controls'&&!control)||(layer==='body'&&control))return '';
-    const first=c.meterDesign.parts.find(part=>part.type==='movement'),target=item.target??first?.id;
-    const coil=options.coils?.[target],movement=c.meterDesign.parts.find(part=>part.id===target&&part.type==='movement');
-    const coilCurrent=(coil?.current??0)*1e6,coilFullScale=coil?.fullScaleMicroamps??movement?.fullScaleMicroamps??1000;
-    const useCoil=item.kind==='dial'&&(options.uncalibrated||target!==first?.id);
-    const artwork=useCoil?{type:'coil',range:coilFullScale,ratio:coilCurrent/coilFullScale}:options;
-    const scaleValues=item.scale?.expression?meterScaleValues(c,item.scale.variables):undefined;
+    const dial=item.kind==='dial'?meterDialState(c,item,options):null;
     return `<g transform="translate(${item.x} ${item.y}) rotate(${item.angle})">${surfaceItemArt(item,{
-      ...artwork,coilCurrent,coilFullScale,scaleValues,post:posts.find(post=>post.id===item.target),part,indicatorMarkup:mountedIndicatorArt(c,item,options)
+      ...options,...dial,post:posts.find(post=>post.id===item.target),part,indicatorMarkup:mountedIndicatorArt(c,item,options)
     })}</g>`;
   }).join('')}</g>`;
 }
