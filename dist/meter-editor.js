@@ -1,10 +1,10 @@
-import {component,createPreset} from './models.js?v=2.12.0-beta.3';
-import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterScaleValues,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.0-beta.3';
-import {defaultMeterFace,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.0-beta.3';
-import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.0-beta.3';
-import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.0-beta.3';
-import {compileScale,defaultScale,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.3';
-import {appliancePlugPins,socketFields} from './terminals.js?v=2.12.0-beta.3';
+import {component,createPreset} from './models.js?v=2.12.0-beta.4';
+import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterScaleValues,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.0-beta.4';
+import {defaultMeterFace,dialLabelCount,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.0-beta.4';
+import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.0-beta.4';
+import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.0-beta.4';
+import {compileScale,defaultScale,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.4';
+import {appliancePlugPins,socketFields} from './terminals.js?v=2.12.0-beta.4';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -28,7 +28,7 @@ function scaleIssue(scale,design){
     if(!meterScaleParameters(design.parts.find(part=>part.id===target)).some(option=>option.key===field))return `变量 ${name} 需要绑定内部元件参数`;
     names.push(name);
   }
-  if(scale.minX!==null&&scale.maxX!==null&&scale.maxX<=scale.minX)return '结束电流须大于起始电流';
+  if(scale.minX!==null&&scale.maxX!==null&&scale.maxX<=scale.minX)return '函数定义域的上限须大于下限';
   try{compileScale(scale.expression,names);}catch(error){return error.message;}
   return '';
 }
@@ -226,17 +226,34 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
   function scaleProperties(fields,item,design){
     const scale=item.scale??defaultScale();
     const box=document.createElement('fieldset');box.className='meter-fields meter-scale-fields';
-    box.innerHTML='<legend>函数刻度</legend><p>x 是表头电流（μA），y 是显示示数。可用 + − * / ^、括号、sqrt、log 等函数。</p>';
+    box.innerHTML='<legend>函数刻度</legend><p>x 是表头电流（μA），y 是显示示数。乘号可省略，例如 1001x。</p>';
     fields.append(box);
     const update=patch=>change(()=>{item.scale={...scale,...patch};});
     const assign=(label,key,options)=>makeField(box,label,scale,key,options,value=>update({[key]:value}));
     assign('显示函数 y =','expression',{maxLength:240,placeholder:'例如 x^2 / 1000',wide:true});
     if(!scale.expression.trim())return;
     assign('刻度分布','spacing',{choices:[['angle','角度等分'],['value','数值等分']],wide:true});
-    assign('起始电流（μA）','minX',{min:-1e12,max:1e12,optional:true,placeholder:'0'});
+    const reading=document.createElement('label'),readingToggle=document.createElement('input');
+    reading.className='meter-field-wide meter-scale-toggle';
+    readingToggle.type='checkbox';readingToggle.checked=item.showReading!==false;
+    readingToggle.onchange=()=>change(()=>{item.showReading=readingToggle.checked;});
+    reading.append(readingToggle,'显示中央实时示数');
+    box.append(reading);
     const head=design.parts.find(part=>part.id===item.target&&part.type==='movement')??design.parts.find(part=>part.type==='movement');
     const coilFullScale=head?.fullScaleMicroamps??1000;
-    assign('结束电流（μA）','maxX',{min:-1e12,max:1e12,optional:true,placeholder:String(coilFullScale)});
+    const domain=document.createElement('p');
+    domain.textContent=`函数定义域决定哪段电流绘制常规刻度。留空用 0 和 ${coilFullScale} μA，指针始终按完整量程偏转。`;
+    box.append(domain);
+    const lower=assign('定义域下限（μA）','minX',{min:-1e12,max:1e12,optional:true,placeholder:'0'});
+    const upper=assign('定义域上限（μA）','maxX',{min:-1e12,max:1e12,optional:true,placeholder:String(coilFullScale)});
+    domain.id='meterScaleDomainHelp';
+    for(const input of [lower,upper])input.setAttribute('aria-describedby',domain.id);
+    const extremes=document.createElement('label'),toggle=document.createElement('input');
+    extremes.className='meter-field-wide meter-scale-toggle';
+    toggle.type='checkbox';toggle.checked=scale.showExtrema!==false;
+    toggle.onchange=()=>update({showExtrema:toggle.checked});
+    extremes.append(toggle,'标注量程内的域外极值（含 ∞）');
+    box.append(extremes);
     const targets=design.parts.filter(part=>meterScaleParameters(part).length);
     const changeBinding=(index,binding)=>update({variables:scale.variables.map((old,i)=>i===index?binding:old)});
     const button=(label,action)=>{
@@ -279,7 +296,18 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
         const heads=design.parts.filter(part=>part.type==='movement').map(partChoice);
         f('绑定表头','target',{choices:[['','默认表头'],...heads]},value=>value||null);
         n('表盘半径','radius',12,400);n('起始角度','start',-170,item.end-10);n('结束角度','end',item.start+10,170);
-        n('刻度分格','divisions',2,100,true);n('每几格标注','major',1,100,true);
+        makeField(fields,'刻度分格',item,'divisions',{min:2,max:100,integer:true},value=>change(()=>{
+          item.labelCount??=dialLabelCount(item);
+          item.divisions=value;
+        }));
+        const labelCount=makeField(fields,'标注数值个数',{labelCount:dialLabelCount(item)},'labelCount',{min:0,max:101,integer:true},
+          value=>change(()=>{item.labelCount=value;}));
+        const help=document.createElement('small');help.id='dialLabelCountHelp';help.className='meter-field-wide';
+        help.textContent='沿常规刻度弧等距取点，标在最近的刻度线上。同一刻度只标一次。';
+        labelCount.setAttribute('aria-describedby',help.id);
+        makeField(fields,'有效数字位数',{significantDigits:item.significantDigits??3},'significantDigits',{min:1,max:12,integer:true},
+          value=>change(()=>{item.significantDigits=value;}));
+        fields.append(help);
         f('表盘字样','label',{maxLength:28});
         if(!item.scale?.expression?.trim())f('刻度标注（用 | 分隔）','marks',{maxLength:280});
         color('刻度颜色','ink');color('指针颜色','needle');

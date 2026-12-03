@@ -5,12 +5,13 @@ const functions=Object.freeze({
 const constants=Object.freeze({pi:Math.PI,e:Math.E});
 const identifier=/^[A-Za-z_][A-Za-z_0-9]{0,15}$/;
 export const validScaleVariable=name=>typeof name==='string'&&identifier.test(name)&&name!=='x'&&name!=='__proto__'&&!Object.hasOwn(constants,name)&&!Object.hasOwn(functions,name);
-export const defaultScale=()=>({expression:'',spacing:'angle',minX:null,maxX:null,variables:[]});
+export const defaultScale=()=>({expression:'',spacing:'angle',minX:null,maxX:null,showExtrema:true,variables:[]});
 
 // Compile arithmetic into an interpreter tree. Formula text never becomes JavaScript.
 export function compileScale(source,names=[]){
   if(typeof source!=='string'||source.length>240)throw new Error('函数最多 240 个字符');
-  const tokens=source.match(/\s+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|[+\-*/^(),]|./gu)?.filter(token=>!/^\s+$/u.test(token))??[];
+  const expression=source.replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-');
+  const tokens=expression.match(/\s+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|[+\-*/^(),]|./gu)?.filter(token=>!/^\s+$/u.test(token))??[];
   if(tokens.length>140)throw new Error('函数过于复杂');
   const variables=new Set(['x',...names]);
   let index=0;
@@ -32,9 +33,16 @@ export function compileScale(source,names=[]){
   }
   function power(){const base=atom();return take('^')?{kind:'^',left:base,right:unary()}:base;}
   function unary(){return take('-')?{kind:'negate',value:unary()}:take('+')?unary():power();}
-  function product(){
+  function implicitProduct(){
     let value=unary();
-    while(tokens[index]==='*'||tokens[index]==='/')value={kind:tokens[index++],left:value,right:unary()};
+    while(tokens[index]==='('||/^[A-Za-z_]/.test(tokens[index]??'')){
+      value={kind:'*',left:value,right:unary()};
+    }
+    return value;
+  }
+  function product(){
+    let value=implicitProduct();
+    while(tokens[index]==='*'||tokens[index]==='/')value={kind:tokens[index++],left:value,right:implicitProduct()};
     return value;
   }
   function sum(){
@@ -55,56 +63,135 @@ export function compileScale(source,names=[]){
   return (x,values={})=>evaluate(tree,x,values);
 }
 
-export function formatScaleValue(value){
+export function formatScaleValue(value,digits=3){
   if(value===Infinity)return '∞';
   if(value===-Infinity)return '−∞';
   if(!Number.isFinite(value))return '—';
-  return String(Number(value.toPrecision(5)));
+  return String(Number(value.toPrecision(digits)));
 }
 
 const layouts=new WeakMap();
 export function makeDialScale(settings,values,fullScale,x,divisions){
-  const key=JSON.stringify([settings.expression,settings.spacing,settings.minX,settings.maxX,fullScale,divisions,settings.variables.map(({name})=>[name,values[name]])]);
+  const key=JSON.stringify([settings.expression,settings.spacing,settings.minX,settings.maxX,settings.showExtrema,fullScale,divisions,
+    settings.variables.map(({name})=>[name,values[name]])]);
   let layout=layouts.get(settings);
   if(!layout||layout.key!==key){
     layout={key,...layoutScale(settings,values,fullScale,divisions)};
     layouts.set(settings,layout);
   }
-  if(!layout.ticks)return {error:layout.error};
-  return {ticks:layout.ticks,reading:layout.evaluate(x,values),fraction:(x-layout.min)/layout.span,error:layout.error};
+  const within=x>=layout.min&&x<=layout.max,reading=within?layout.at(x):NaN;
+  const atExtreme=layout.extremes?.some(point=>point.x===x||
+    (Number.isFinite(point.value)&&Math.abs(point.x-x)<=fullScale*1e-9));
+  return {ticks:layout.ticks??[],reading:atExtreme?layout.at(x):Number.isFinite(reading)?reading:NaN,fraction:x/fullScale,error:layout.error};
 }
 
 function layoutScale(settings,values,fullScale,divisions){
-  const min=settings.minX??0,max=settings.maxX??fullScale;
-  if(!Number.isFinite(min)||!Number.isFinite(max)||!Number.isFinite(max-min)||max<=min)return {error:'最大表头电流须大于最小表头电流'};
+  const min=Math.max(0,settings.minX??0),max=Math.min(fullScale,settings.maxX??fullScale);
+  if(!(max>min))return {error:'函数定义域须与表头量程有一段重叠'};
   let evaluate;
   try{evaluate=compileScale(settings.expression,settings.variables.map(variable=>variable.name));}
   catch(error){return {error:error.message};}
-  const at=input=>evaluate(input,values),span=max-min;
-  const ticks=Array.from({length:divisions+1},(_,i)=>({fraction:i/divisions,value:at(min+span*i/divisions)}));
-  let error;
-  if(settings.spacing==='value'){
-    const first=at(min),last=at(max),increasing=last>first;
-    let previous=first,monotone=Number.isFinite(first)&&Number.isFinite(last)&&first!==last;
-    for(let i=1;i<=128&&monotone;i++){
-      const sample=at(min+span*i/128);
-      monotone=Number.isFinite(sample)&&(increasing?sample>previous:sample<previous);
-      previous=sample;
-    }
-    if(monotone){
-      for(const [i,tick] of ticks.entries()){
-        const fraction=i/divisions;
-        tick.value=first*(1-fraction)+last*fraction;
-        if(i===0||i===divisions)continue;
-        let left=0,right=1;
-        for(let pass=0;pass<36;pass++){
-          const middle=(left+right)/2;
-          if((at(min+span*middle)<tick.value)===increasing)left=middle;
-          else right=middle;
-        }
-        tick.fraction=(left+right)/2;
+  const at=x=>evaluate(x,values);
+  const points=settings.spacing==='value'?sampleCurve(at,min,max):null;
+  const regular=settings.spacing==='value'?valueTicks(at,points,min,max,divisions):
+    Array.from({length:divisions+1},(_,index)=>{
+      const x=index===divisions?max:min+(max-min)*index/divisions;
+      return {x,value:at(x),index};
+    }).filter(point=>Number.isFinite(point.value));
+  const extremes=settings.showExtrema===false?[]:outsideExtremes(at,min,max,fullScale,points);
+  const ticks=[...regular,...extremes].sort((a,b)=>a.x-b.x).map(tick=>({...tick,fraction:tick.x/fullScale}));
+  return {ticks,extremes,min,max,at,error:regular.length?undefined:'定义域内没有可绘制的有限刻度'};
+}
+
+function sampleCurve(at,min,max){
+  const count=512;
+  const samples=Array.from({length:count+1},(_,i)=>{
+    const x=i===count?max:min+(max-min)*i/count;
+    return {x,value:at(x)};
+  });
+  const points=[samples[0]];
+  for(let i=1;i<count;i++){
+    const [left,point,right]=[samples[i-1],samples[i],samples[i+1]];
+    if([left,point,right].every(p=>Number.isFinite(p.value))){
+      const low=point.value<=left.value&&point.value<=right.value;
+      const high=point.value>=left.value&&point.value>=right.value;
+      if(low!==high)points.push(refineExtreme(at,left,point,right,high));
+      else points.push(point);
+    }else points.push(point);
+  }
+  points.push(samples[count]);
+  return points.sort((a,b)=>a.x-b.x);
+}
+
+function refineExtreme(at,left,point,right,high){
+  let min=left.x,max=right.x,best=point;
+  for(let step=0;step<56;step++){
+    const a=min+(max-min)/3,b=max-(max-min)/3,ya=at(a),yb=at(b);
+    const candidate=high?Math.max(ya,yb):Math.min(ya,yb);
+    if(high?candidate>best.value:candidate<best.value)best={x:candidate===ya?a:b,value:candidate};
+    if((ya<yb)===high)min=a;
+    else max=b;
+  }
+  return best;
+}
+
+function bounds(points){
+  let low,high;
+  for(const point of points){
+    if(Number.isNaN(point.value))continue;
+    if(!low||point.value<low.value)low=point;
+    if(!high||point.value>high.value)high=point;
+  }
+  return [low,high];
+}
+
+function outsideExtremes(at,min,max,fullScale,points){
+  // Search the whole movement range. A singularity can mark an extreme, but never a regular tick.
+  const curve=(min===0&&max===fullScale&&points)?points:sampleCurve(at,0,fullScale);
+  const [low,high]=bounds([{x:min,value:at(min)},{x:max,value:at(max)},...curve]);
+  if(!low||low.value===high.value)return [];
+  const tolerance=fullScale*1e-9;
+  return [[low,'min'],[high,'max']].filter(([point])=>point.x<min-tolerance||point.x>max+tolerance||!Number.isFinite(point.value))
+    .map(([point,extreme])=>({...point,extreme}));
+}
+
+function valueTicks(at,points,min,max,divisions){
+  const finite=points.filter(point=>Number.isFinite(point.value));
+  if(!finite.length)return [];
+  // Keep an unbounded endpoint separate from the finite values used for equal steps.
+  const interior=(max-min)/20;
+  const unbounded=points.filter(point=>Math.abs(point.value)===Infinity);
+  const core=unbounded.length?finite.filter(point=>!unbounded.some(gap=>Math.abs(point.x-gap.x)<interior)):finite;
+  const [low,high]=bounds(core.length?core:finite);
+  if(low.value===high.value)return [{...low,index:0}];
+  const result=[];
+  for(let index=0;index<=divisions;index++){
+    const amount=index/divisions,value=low.value*(1-amount)+high.value*amount;
+    for(const [i,left] of points.entries()){
+      if(left.value===value&&left.value!==points[i-1]?.value){
+        result.push({x:left.x,value,index});
+        continue;
       }
-    }else error='数值等分要求函数在刻度范围内有限且单调，当前显示角度等分';
-  }else if(ticks.some(tick=>Number.isNaN(tick.value)))error='部分刻度输入超出函数定义域';
-  return {ticks,min,span,evaluate,error};
+      const right=points[i+1];
+      if(!right||Number.isNaN(left.value)||Number.isNaN(right.value))continue;
+      if(value>Math.min(left.value,right.value)&&value<Math.max(left.value,right.value)){
+        const x=invert(at,left,right,value,Math.max(Math.abs(low.value),Math.abs(high.value)));
+        if(x!==null)result.push({x,value,index});
+      }
+    }
+  }
+  return result;
+}
+
+function invert(at,left,right,value,scale){
+  const increasing=left.value<right.value;
+  let a=left.x,b=right.x;
+  for(let step=0;step<48;step++){
+    const middle=(a+b)/2,current=at(middle);
+    if(Number.isNaN(current))return null;
+    if((current<value)===increasing)a=middle;
+    else b=middle;
+  }
+  const x=(a+b)/2;
+  return Math.abs(at(x)-value)<=scale*1e-8?x:null;
 }

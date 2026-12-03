@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {analyzeMeterDesign,blankMeterDesign,dualRangeMeterDesign,meterPosts,meterRanges,meterScaleValues,normalizeMeterRuntime,stockMeterDesign} from '../dist/meter-design.js';
 import {blueprintToBoard,boardToBlueprint} from '../dist/meter-editor.js';
-import {defaultMeterFace,newSurfaceItem} from '../dist/meter-face.js';
+import {defaultMeterFace,newSurfaceItem,surfaceItemArt} from '../dist/meter-face.js';
 import {componentTerminal} from '../dist/visuals.js';
 import {physicalSymbol} from '../dist/physical.js';
 import {component,createPreset,definitions} from '../dist/models.js';
@@ -21,10 +21,19 @@ const wire=(a,b)=>({a,b});
 const template=(type,range)=>({id:`meter_${type}`,name:'改装电表',...stockMeterDesign(type,range)});
 function memoryStorage(){let value=null;return {getItem:()=>value,setItem:(_key,next)=>{value=next;}};}
 
-test('function scales support equal angles, equal values, decreasing curves and domain warnings',()=>{
-  const scale={...defaultScale(),expression:'x^2 + R',variables:[{name:'R'}]};
+test('formula parsing supports implicit multiplication without treating expressions as JavaScript',()=>{
+  const ohms=compileScale('6000000/(1001x) - 6000/1001');
+  near(ohms(500),6000/1001);
+  assert.equal(ohms(0),Infinity);
+  near(compileScale('2(x + 1) + 3sin(pi/2) + (x-1)(x+1)')(2),12);
   near(compileScale('-2^2 + max(2, sqrt(16)) + log(100)')(0),2);
+  near(compileScale('1/2x − 2×x ÷ 2')(2),-1.75);
   assert.throws(()=>compileScale('x; globalThis.alert(1)'));
+  assert.throws(()=>compileScale('1 2'));
+});
+
+test('function scales support equal angles, equal values and multiple angles for the same value',()=>{
+  const scale={...defaultScale(),expression:'x^2 + R',variables:[{name:'R'}]};
   const angles=makeDialScale(scale,{R:10},100,50,4);
   near(angles.reading,2510);
   near(angles.ticks[2].value,2510);
@@ -33,15 +42,77 @@ test('function scales support equal angles, equal values, decreasing curves and 
   near(values.ticks[2].value,5010);
   near(values.ticks[2].fraction,Math.SQRT1_2);
   near(values.fraction,.5);
-  const reciprocal={...defaultScale(),expression:'12/x',spacing:'value',minX:1,maxX:3};
+  const reciprocal={...defaultScale(),expression:'12/x',spacing:'value',minX:1,maxX:3,showExtrema:false};
   const decreasing=makeDialScale(reciprocal,{},100,1,2);
   near(decreasing.ticks[1].value,8);
-  near(decreasing.ticks[1].fraction,.25);
-  const turning=makeDialScale({...reciprocal,expression:'(x-2)^2'}, {},100,2,2);
-  assert.match(turning.error,/单调/);
-  near(turning.ticks[1].fraction,.5);
-  const infinite=makeDialScale({...defaultScale(),expression:'1/x'}, {},100,0,4);
-  assert.equal(formatScaleValue(infinite.ticks[0].value),'∞');
+  near(decreasing.ticks[1].fraction,.015);
+  const turning=makeDialScale({...reciprocal,expression:'(x-2)^2'}, {},4,2,2);
+  assert.equal(turning.error,undefined);
+  assert.deepEqual(turning.ticks.map(tick=>tick.value),[1,.5,0,.5,1]);
+  near(turning.ticks[1].fraction,(2-Math.SQRT1_2)/4);
+  near(turning.ticks[3].fraction,(2+Math.SQRT1_2)/4);
+});
+
+test('a dial function domain leaves the full needle travel and can label exterior ohmmeter extremes',()=>{
+  const ohms={...defaultScale(),expression:'6000000/(1001x) - 6000/1001',spacing:'value',minX:50,maxX:900};
+  const scale=makeDialScale(ohms,{},1000,0,4),regular=scale.ticks.filter(tick=>!tick.extreme);
+  assert.equal(scale.error,undefined);
+  assert.deepEqual(scale.ticks.filter(tick=>tick.extreme).map(tick=>[tick.fraction,formatScaleValue(tick.value)]),[[0,'∞'],[1,'0']]);
+  near(regular[0].fraction,.05);
+  near(regular.at(-1).fraction,.9);
+  near(regular[1].value-regular[0].value,regular[4].value-regular[3].value);
+  near(scale.fraction,0);
+  assert.equal(scale.reading,Infinity);
+  const outside=makeDialScale(ohms,{},1000,950,4);
+  near(outside.fraction,.95);
+  assert.ok(Number.isNaN(outside.reading));
+  const hidden=makeDialScale({...ohms,showExtrema:false},{},1000,0,4);
+  assert.deepEqual(hidden.ticks,regular);
+  assert.ok(Number.isNaN(hidden.reading));
+  const noBounds=makeDialScale({...ohms,minX:null,maxX:null},{},1000,0,4);
+  assert.equal(noBounds.error,undefined);
+  const finite=noBounds.ticks.filter(tick=>!tick.extreme);
+  near(finite[1].value-finite[0].value,finite[4].value-finite[3].value);
+  assert.notEqual(finite[1].fraction-finite[0].fraction,finite[4].fraction-finite[3].fraction);
+  const empty=makeDialScale({...ohms,minX:1100,maxX:1200},{},1000,50,4);
+  assert.deepEqual(empty.ticks,[]);
+  assert.match(empty.error,/量程/);
+});
+
+test('domain exterior extremum can occur at an interior pointer position',()=>{
+  const settings={...defaultScale(),expression:'10-(x-200)^2',minX:350,maxX:800};
+  const {ticks,reading,fraction}=makeDialScale(settings,{},1000,200,4);
+  const [peak,low]=ticks.filter(tick=>tick.extreme);
+  near(peak.value,10);
+  assert.ok(Math.abs(peak.fraction-.2)<1e-8);
+  near(low.fraction,1);
+  near(reading,10);
+  near(fraction,.2);
+});
+
+test('both dial modes find the nearest ticks to equally spaced label positions',()=>{
+  const scale={...defaultScale(),expression:'6000/x-6',minX:100};
+  const item={...newSurfaceItem('dial','f1',0,0),start:-80,end:80,labelCount:4,scale};
+  const markupLabels=art=>[...art.matchAll(/data-tick-angle="([^"]+)"[^>]+><title>([^<]+)<\/title>/g)]
+    .map(([,angle,label])=>({angle:Number(angle),label}));
+  for(const spacing of ['angle','value']){
+    const design={...item,scale:{...scale,spacing}};
+    const ticks=makeDialScale(design.scale,{},1000,0,30).ticks.filter(tick=>!tick.extreme);
+    const closest=point=>ticks.reduce((best,tick)=>
+      Math.abs(tick.fraction-point)+1e-12<Math.abs(best.fraction-point)?tick:best);
+    const expected=[.1,.4,.7,1].map(point=>closest(point)).map(tick=>
+      ({angle:-80+160*tick.fraction,label:formatScaleValue(tick.value)}));
+    assert.deepEqual(markupLabels(surfaceItemArt(design)),[{angle:-80,label:'∞'},...expected]);
+    assert.equal(markupLabels(surfaceItemArt({...design,labelCount:0})).length,1);
+    const middle=closest(.55);
+    assert.deepEqual(markupLabels(surfaceItemArt({...design,labelCount:1})).at(-1),
+      {angle:-80+160*middle.fraction,label:formatScaleValue(middle.value)});
+    assert.equal(markupLabels(surfaceItemArt({...design,labelCount:undefined})).length,5);
+  }
+  const precision={...item,scale:{...scale,expression:'1.234567x',minX:null}};
+  assert.match(surfaceItemArt(precision,{coilCurrent:1}),/class="meter-formula-reading">1\.23</);
+  assert.match(surfaceItemArt({...precision,significantDigits:5},{coilCurrent:1}),/class="meter-formula-reading">1\.2346</);
+  assert.doesNotMatch(surfaceItemArt({...precision,showReading:false}),/meter-formula-reading/);
 });
 
 test('each physical dial reads its own coil and the live resistance of a mapped rheostat',()=>{
@@ -53,7 +124,7 @@ test('each physical dial reads its own coil and the live resistance of a mapped 
   ],wires:[wire('z1:0','g1:0'),wire('g1:1','z1:1'),wire('z1:0','g2:0'),wire('g2:1','z1:1')]};
   model.face=defaultMeterFace([],null,model.parts);
   const variables=[{name:'R',target:'t1',field:'leftResistance'}];
-  for(const dial of model.face.items.filter(item=>item.kind==='dial'))dial.scale={...defaultScale(),expression:'x/100 + R',variables};
+  for(const dial of model.face.items.filter(item=>item.kind==='dial'))dial.scale={...defaultScale(),expression:'x/100 + R',variables,showExtrema:false};
   model.face.items.push({...newSurfaceItem('control','f4',400,300),target:'t1',field:'slider'});
   const c={...component('v1','voltmeter',250,180),meterDesign:model};
   const read=()=>{
@@ -66,6 +137,21 @@ test('each physical dial reads its own coil and the live resistance of a mapped 
   assert.deepEqual(read(),[85,82.5]);
   const saved=parseExperiment(serializeExperiment({...createPreset('free'),components:[c]},'函数刻度')).state.components[0];
   assert.deepEqual(saved.meterDesign.face,model.face);
+});
+
+test('an internal ideal short uses the same infinite-current model as the outer circuit',()=>{
+  const battery={id:'e1',type:'battery',x:0,y:0,settings:{value:6}};
+  const head={id:'g1',type:'movement',x:100,y:0,resistance:100,fullScaleMicroamps:1000};
+  const meterDesign={...blankMeterDesign(),id:'meter_short',name:'内部短路',parts:[battery,head],
+    wires:[wire('e1:0','e1:1'),wire('g1:0','e1:0'),wire('g1:1','e1:1')]};
+  const meter={...component('v1','voltmeter',200,200),meterDesign};
+  const result=solveCircuit([meter],[]),reading=result.components.v1;
+  assert.equal(result.status,'short');
+  assert.equal(result.current,Infinity);
+  assert.equal(reading.internal.e1.current,-Infinity);
+  assert.equal(reading.internal.e1.internalPower,0);
+  assert.equal(reading.coils.g1.current,0);
+  assert.equal(reading.power,0);
 });
 
 test('a deleted face jack hides just its external contact and keeps the internal circuit',()=>{

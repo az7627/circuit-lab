@@ -1,6 +1,6 @@
-import {customMeterInput,meterPartComponent,meterPosts,meterRuntimeFields,meterSpecification} from './meter-design.js?v=2.12.0-beta.3';
-import {dynamicMeterFields} from './meter-controls.js?v=2.12.0-beta.3';
-import {componentTerminalIndices,socketFields} from './terminals.js?v=2.12.0-beta.3';
+import {customMeterInput,meterPartComponent,meterPosts,meterRuntimeFields,meterSpecification} from './meter-design.js?v=2.12.0-beta.4';
+import {dynamicMeterFields} from './meter-controls.js?v=2.12.0-beta.4';
+import {componentTerminalIndices,socketFields} from './terminals.js?v=2.12.0-beta.4';
 
 export function expandMeterNetwork(components,wires,junctions){
   if(!Array.isArray(components)||!Array.isArray(wires)||!Array.isArray(junctions))return null;
@@ -81,8 +81,9 @@ export function foldMeterNetwork(result,network){
       if(part.type==='movement')coils[part.id]={current:reading.current,fullScaleMicroamps:projected.fullScaleMicroamps,alternating:reading.alternating};
     }
     const first=coils[model.design.parts.find(part=>part.type==='movement')?.id];
+    const power=potentials.reduce((sum,value,i)=>value===0?sum:sum+value*currents[i],0);
     components[c.id]={voltage:(potentials[positive]??0)-(potentials[common]??0),current:currents[positive]??0,
-      power:potentials.reduce((sum,value,i)=>sum+value*currents[i],0),coilCurrent:first?.current??0,coils,internal,
+      power:Number.isNaN(power)?null:power,coilCurrent:first?.current??0,coils,internal,
       ...(Object.values(coils).some(coil=>coil.alternating)?{alternating:true}:{})};
   }
   return {...result,components,nodes,wires,

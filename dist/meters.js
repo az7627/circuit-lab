@@ -1,5 +1,5 @@
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.3';
-import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterPosts,meterRanges,meterUnit} from './meter-design.js?v=2.12.0-beta.3';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.4';
+import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterPosts,meterRanges,meterUnit} from './meter-design.js?v=2.12.0-beta.4';
 
 export {isMeter,meterRanges};
 export function meterConnection(c,wires=[]) {
@@ -9,7 +9,7 @@ export function meterConnection(c,wires=[]) {
   return {type:c.type,range:low?ranges[0]:ranges[1],positive:low?2:0,conflict:low&&high,connected:connected(1)&&(low||high)};
 }
 export function meterScale(value,range,alternating=false) {
-  const ratio=Number.isFinite(value)?(alternating?Math.abs(value):value)/range:0;
+  const ratio=(alternating?Math.abs(value):value)/range||0;
   return {angle:-60+120*Math.max(-.08,Math.min(1.06,ratio)),overload:ratio>1+1e-8,reversed:ratio< -1e-8,ratio};
 }
 export function visibleTerminals(c,wires,mode) {

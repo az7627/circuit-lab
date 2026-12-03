@@ -1,8 +1,8 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource} from './models.js?v=2.12.0-beta.3';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.3';
-import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.0-beta.3';
-import {faceGeometry} from './meter-face.js?v=2.12.0-beta.3';
+import {isVoltageSource} from './models.js?v=2.12.0-beta.4';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.4';
+import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.0-beta.4';
+import {faceGeometry} from './meter-face.js?v=2.12.0-beta.4';
 export function terminalOffset(type,index,mode='schematic') {
   if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
   if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};

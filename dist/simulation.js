@@ -1,7 +1,7 @@
-import {solveCircuit,solvePrimitiveCircuit,motorBackEmf} from './solver.js?v=2.12.0-beta.3';
-import {expandMeterNetwork,foldMeterNetwork,saveMeterDynamics} from './meter-network.js?v=2.12.0-beta.3';
-import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.12.0-beta.3';
-import {advanceKettle} from './thermal.js?v=2.12.0-beta.3';
+import {solveCircuit,solvePrimitiveCircuit,motorBackEmf} from './solver.js?v=2.12.0-beta.4';
+import {expandMeterNetwork,foldMeterNetwork,saveMeterDynamics} from './meter-network.js?v=2.12.0-beta.4';
+import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.12.0-beta.4';
+import {advanceKettle} from './thermal.js?v=2.12.0-beta.4';
 
 const isClosedBreaker = component => component.type==='breaker'&&component.closed&&!component.tripped;
 
@@ -132,7 +132,7 @@ export class CircuitSimulation {
       for(const meter of energyMeters){
         const power=result.components[meter.id].power;
         const previous=measure?this.measurements.previous[meter.id].power:power;
-        meter.energyKWh=(meter.energyKWh??0)+(previous+power)/2*dt/3_600_000;
+        if(Number.isFinite(previous+power))meter.energyKWh=(meter.energyKWh??0)+(previous+power)/2*dt/3_600_000;
       }
       let thermostatOpened=false;
       for(const kettle of kettles){

@@ -1,8 +1,8 @@
-import {isVoltageSource} from './models.js?v=2.12.0-beta.3';
-import {circuitNets} from './topology.js?v=2.12.0-beta.3';
-import {componentTerminal,terminalOffset} from './visuals.js?v=2.12.0-beta.3';
+import {isVoltageSource} from './models.js?v=2.12.0-beta.4';
+import {circuitNets} from './topology.js?v=2.12.0-beta.4';
+import {componentTerminal,terminalOffset} from './visuals.js?v=2.12.0-beta.4';
 import {wirePoints} from './wiring.js?v=2.6';
-import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0-beta.3';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0-beta.4';
 
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
 const degreeOf=state=>{const degree=new Map();for(const w of state.wires)for(const key of [w.a,w.b])degree.set(key,(degree.get(key)??0)+1);return degree;};

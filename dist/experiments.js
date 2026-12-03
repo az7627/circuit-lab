@@ -1,8 +1,8 @@
-import {clone,normalizeState} from './data.js?v=2.12.0-beta.3';
-import {definitions,normalizeComponentPreset} from './models.js?v=2.12.0-beta.3';
+import {clone,normalizeState} from './data.js?v=2.12.0-beta.4';
+import {definitions,normalizeComponentPreset} from './models.js?v=2.12.0-beta.4';
 import {normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
-import {normalizeLibrarySettings} from './library-settings.js?v=2.12.0-beta.3';
-import {meterDesignLimits,normalizeMeterLibrary,normalizeMeterTemplate} from './meter-design.js?v=2.12.0-beta.3';
+import {normalizeLibrarySettings} from './library-settings.js?v=2.12.0-beta.4';
+import {meterDesignLimits,normalizeMeterLibrary,normalizeMeterTemplate} from './meter-design.js?v=2.12.0-beta.4';
 export const EXPERIMENTS_KEY='circuit-lab-experiments-v2';
 const defaultSettings={sound:true,volume:.35,motion:true,theme:'system',uiScale:1,fitPhysicalWires:false};
 export function saveErrorMessage(error){

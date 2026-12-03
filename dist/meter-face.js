@@ -1,5 +1,5 @@
-import {meterControlOption,meterControlOptions,meterScaleParameters} from './meter-controls.js?v=2.12.0-beta.3';
-import {compileScale,formatScaleValue,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.3';
+import {meterControlOption,meterControlOptions,meterScaleParameters} from './meter-controls.js?v=2.12.0-beta.4';
+import {compileScale,formatScaleValue,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.4';
 
 export const surfaceKinds={case:'外壳',dial:'指针表盘',text:'文字标签',control:'操作控件',indicator:'实物元件',jack:'接线柱'};
 export const faceLimit=80;
@@ -8,12 +8,13 @@ const finite=(value,min,max)=>Number.isFinite(value)&&value>=min&&value<=max;
 const color=value=>typeof value==='string'&&/^#[\da-f]{6}$/i.test(value);
 const safe=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 export const isControl=part=>meterControlOptions(part).length>0;
+export const dialLabelCount=item=>item.labelCount??Math.ceil(item.divisions/item.major)+1;
 
 export function newSurfaceItem(kind,id,x,y){
   const base={id,kind,x,y,angle:0};
   switch(kind){
     case 'case':return {...base,width:230,height:154,corner:12,color:'#405167'};
-    case 'dial':return {...base,target:null,radius:55,start:-65,end:65,divisions:30,major:10,label:'',marks:'',color:'#f6f2e8',ink:'#354452',needle:'#c65f51'};
+    case 'dial':return {...base,target:null,radius:55,start:-65,end:65,divisions:30,major:10,labelCount:4,label:'',marks:'',color:'#f6f2e8',ink:'#354452',needle:'#c65f51'};
     case 'text':return {...base,text:'电表',size:14,color:'#ffffff'};
     case 'control':return {...base,target:null,label:'',width:58,color:'#314255'};
     case 'indicator':return {...base,target:null,size:75,color:'#405167'};
@@ -24,8 +25,9 @@ export function newSurfaceItem(kind,id,x,y){
 function normalizeScale(settings,parts){
   if(!settings||typeof settings.expression!=='string'||settings.expression.length>240||!['angle','value'].includes(settings.spacing)||
     !Array.isArray(settings.variables)||settings.variables.length>12)return null;
-  const {expression,spacing,minX,maxX}=settings;
+  const {expression,spacing,minX,maxX,showExtrema}=settings;
   if((minX!==null&&!Number.isFinite(minX))||(maxX!==null&&!Number.isFinite(maxX))||(minX!==null&&maxX!==null&&maxX<=minX))return null;
+  if(showExtrema!==undefined&&typeof showExtrema!=='boolean')return null;
   const names=new Set(),variables=[];
   for(const binding of settings.variables){
     if(!binding||!validScaleVariable(binding.name)||names.has(binding.name))return null;
@@ -34,7 +36,7 @@ function normalizeScale(settings,parts){
     names.add(name);variables.push({name,target,field});
   }
   if(expression.trim())try{compileScale(expression,[...names]);}catch{return null;}
-  return {expression:expression.trim(),spacing,minX,maxX,variables};
+  return {expression:expression.trim(),spacing,minX,maxX,variables,...(showExtrema===undefined?{}:{showExtrema})};
 }
 export function defaultMeterFace(posts,appearance,parts=[]){
   const movements=parts.filter(part=>part.type==='movement'),count=Math.max(1,movements.length);
@@ -42,7 +44,8 @@ export function defaultMeterFace(posts,appearance,parts=[]){
   for(let i=0;i<count;i++)items.push({...newSurfaceItem('dial',`f${i+2}`,420+110*(i-(count-1)/2),237),target:movements[i]?.id??null});
   if(appearance){
     items[0].color=appearance.color;
-    for(const dial of items.slice(1))Object.assign(dial,{divisions:appearance.divisions,major:appearance.divisions/(appearance.divisions===30?3:5),label:appearance.label});
+    for(const dial of items.slice(1))Object.assign(dial,{divisions:appearance.divisions,major:appearance.divisions/(appearance.divisions===30?3:5),
+      labelCount:appearance.divisions===30?4:6,label:appearance.label});
   }
   const common=posts.findIndex(post=>post.common??(post.id==='-'));
   const order=[...(common>=0?[common]:[]),...posts.map((_,i)=>i).filter(i=>i!==common&&i!==0),...(common===0||!posts.length?[]:[0])];
@@ -67,14 +70,18 @@ export function normalizeMeterFace(face,posts,parts){
       if(!finite(width,30,1200)||!finite(height,30,1200)||!finite(corner,0,100))return null;
       items.push({...base,width,height,corner});
     }else if(kind==='dial'){
-      const {radius,start,end,divisions,major,label,marks,ink,needle,target,scale}=item;
+      const {radius,start,end,divisions,major,label,marks,ink,needle,target,scale,labelCount,significantDigits,showReading}=item;
       if(!finite(radius,12,400)||!finite(start,-170,160)||!finite(end,-160,170)||end-start<10||
         !Number.isInteger(divisions)||!finite(divisions,2,100)||!Number.isInteger(major)||!finite(major,1,100)||
         typeof label!=='string'||label.length>28||typeof marks!=='string'||marks.length>280||!color(ink)||!color(needle)||
-        (target!=null&&!parts.some(part=>part.id===target&&part.type==='movement')))return null;
+        (target!=null&&!parts.some(part=>part.id===target&&part.type==='movement'))||
+        (labelCount!==undefined&&(!Number.isInteger(labelCount)||!finite(labelCount,0,101)))||
+        (significantDigits!==undefined&&(!Number.isInteger(significantDigits)||!finite(significantDigits,1,12)))||
+        (showReading!==undefined&&typeof showReading!=='boolean'))return null;
       const normalized=scale===undefined?undefined:normalizeScale(scale,parts);
       if(normalized===null)return null;
-      items.push({...base,radius,start,end,divisions,major,label,marks,ink,needle,...(target===undefined?{}:{target}),...(normalized?{scale:normalized}:{})});
+      items.push({...base,radius,start,end,divisions,major,label,marks,ink,needle,...(target===undefined?{}:{target}),...(normalized?{scale:normalized}:{}),
+        ...(labelCount===undefined?{}:{labelCount}),...(significantDigits===undefined?{}:{significantDigits}),...(showReading===undefined?{}:{showReading})});
     }else if(kind==='text'){
       const {text,size}=item;
       if(typeof text!=='string'||text.length>60||!finite(size,5,100))return null;
@@ -129,6 +136,31 @@ export function faceGeometry(face){
 
 const coords=(angle,r)=>[Math.sin(angle*Math.PI/180)*r,-Math.cos(angle*Math.PI/180)*r];
 const print=(x,y,value,size,fill,extra='')=>`<text x="${x}" y="${y}" fill="${fill}" stroke="none" text-anchor="middle" font-family="Arial, Microsoft YaHei, sans-serif" font-size="${size}" ${extra}>${safe(value)}</text>`;
+function dialMarks(ticks,count,start,sweep,thin){
+  const labels=new Set(ticks.filter(tick=>tick.extreme)),regular=ticks.filter(tick=>!tick.extreme)
+    .filter((tick,i,points)=>!i||tick.fraction-points[i-1].fraction>1e-12);
+  if(regular.length){
+    const first=regular[0].fraction,last=regular.at(-1).fraction;
+    let nearest=0;
+    for(let i=0;i<count;i++){
+      const point=first+(last-first)*(count===1?.5:i/(count-1));
+      while(nearest+1<regular.length&&
+        Math.abs(regular[nearest+1].fraction-point)+1e-12<Math.abs(regular[nearest].fraction-point))nearest++;
+      labels.add(regular[nearest]);
+    }
+  }
+  if(!thin)return {labels,visible:ticks};
+  const visibleAngles=[...labels].map(tick=>start+sweep*tick.fraction);
+  const visible=ticks.filter(tick=>{
+    if(labels.has(tick))return true;
+    const angle=start+sweep*tick.fraction;
+    if(visibleAngles.some(mark=>Math.min(Math.abs(mark-angle),360-Math.abs(mark-angle))<3))return false;
+    visibleAngles.push(angle);
+    return true;
+  });
+  return {labels,visible};
+}
+
 export function surfaceItemArt(item,{type='voltmeter',range=1,ratio=0,part=null,post=null,interactive=false,indicatorMarkup='',scaleValues={},coilCurrent=0,coilFullScale=1000}={}){
   const {color}=item;
   if(item.kind==='case')return `<rect x="${-item.width/2}" y="${-item.height/2}" width="${item.width}" height="${item.height}" rx="${item.corner}" fill="${color}" stroke="#283547" stroke-width="2"/>`;
@@ -145,17 +177,28 @@ export function surfaceItemArt(item,{type='voltmeter',range=1,ratio=0,part=null,
     const role=interactive&&control?(slider?` role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(fraction*100)}"`:' role="button"'):'';
     return `<g${role}${interactive&&control?` tabindex="0" data-meter-control="${item.target}" data-meter-field="${control.key}" data-control-width="${width}" aria-label="${safe(caption)}"`:''}>${print(0,-height*.7,caption,Math.max(9,width*.16),'#aebdd0')}<rect x="${-width/2}" y="${-height/2}" width="${width}" height="${height}" rx="${height*.27}" fill="${color}" stroke="#27364a"/>${marks}</g>`;
   }
-  const {radius,start,end,divisions,major,ink,needle}=item,sweep=end-start,r=radius*.84,marks=item.marks.split('|'),unit=type==='coil'?'μA':type==='ammeter'?'A':'V';
+const {radius,start,end,divisions,ink,needle,significantDigits=3}=item,sweep=end-start,r=radius*.84;
+  const marks=item.marks.split('|'),unit=type==='coil'?'μA':type==='ammeter'?'A':'V';
   const scale=item.scale?.expression?makeDialScale(item.scale,scaleValues,coilFullScale,coilCurrent,divisions):null;
   let markIndex=0;
-  const ticks=Array.from({length:divisions+1},(_,i)=>{
-    const angle=start+sweep*(scale?.ticks?.[i].fraction??i/divisions),long=i===divisions||i%major===0;
-    const [x,y]=coords(angle,r),[a,b]=coords(angle,r*(long?.86:.92)),[tx,ty]=coords(angle,r*.69);
-    const label=long?(scale?.ticks?formatScaleValue(scale.ticks[i].value):marks[markIndex++]?.trim()||Number((range*i/divisions).toPrecision(3))):'';
-    return `<path class="meter-tick" data-tick-angle="${angle}" d="M${x} ${y}L${a} ${b}" fill="none" stroke="${ink}" stroke-width="${radius*(long?.021:.011)}"/>${long?print(tx,ty+radius*.035,label,radius*.115,ink):''}`;
+  const tickList=scale?scale.ticks:Array.from({length:divisions+1},(_,index)=>({fraction:index/divisions,value:range*index/divisions}));
+  const {visible,labels}=dialMarks(tickList,dialLabelCount(item),start,sweep,scale&&item.scale.spacing==='value');
+  const ticks=visible.map(tick=>{
+    const {fraction,value,extreme}=tick;
+    const angle=start+sweep*fraction,long=labels.has(tick);
+    const [x,y]=coords(angle,r),[a,b]=coords(angle,r*(long?.86:.92));
+    const [tx,ty]=coords(angle,r*(extreme?1.095:.69));
+    const label=long?(!scale&&marks[markIndex++]?.trim())||formatScaleValue(value,significantDigits):'';
+    const title=long?`<title>${safe(label)}</title>`:'';
+    const caption=long?print(tx,ty+radius*.035,label,radius*.115,ink,extreme?'class="meter-extreme-label"':'class="meter-scale-label"'):'';
+    return `<path class="meter-tick${extreme?' meter-extreme-tick':''}"${extreme?` data-extreme="${extreme}"`:''} data-tick-angle="${angle}" d="M${x} ${y}L${a} ${b}" fill="none" stroke="${ink}" stroke-width="${radius*(long?.021:.011)}">${title}</path>${caption}`;
   }).join('');
   const angle=start+sweep*Math.max(-.08,Math.min(1.06,scale?.fraction??ratio));
   const warning=scale?.error?`<title>${safe(scale.error)}</title>`:'';
-  const caption=scale?print(0,radius*.30,item.label,radius*.13,ink)+print(0,radius*.58,formatScaleValue(scale.reading),radius*.22,ink,'class="meter-formula-reading"'):print(0,radius*.39,item.label||unit,radius*.16,ink);
+  const showReading=scale&&item.showReading!==false;
+  const caption=scale?
+    print(0,radius*(showReading?.30:.39),item.label,radius*.13,ink)+
+      (showReading?print(0,radius*.58,formatScaleValue(scale.reading,significantDigits),radius*.22,ink,'class="meter-formula-reading"'):''):
+    print(0,radius*.39,item.label||unit,radius*.16,ink);
   return `${warning}<circle r="${radius}" fill="${color}" stroke="${ink}" stroke-width="${radius*.032}"/>${ticks}${caption}<path class="meter-needle" data-range="${range}" data-angle="${angle}" d="M0 ${radius*.10}V${-r*.88}" transform="rotate(${angle})" stroke="${needle}" stroke-width="${radius*.032}"/><circle r="${radius*.05}" fill="${ink}"/>`;
 }

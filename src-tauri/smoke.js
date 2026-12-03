@@ -94,10 +94,17 @@
     document.querySelector('[data-add="meter:dial"]').click();
     check(board===document.getElementById('board')&&document.querySelector('[aria-label="刻度分格"]')&&document.querySelector('[aria-label="绑定表头"]'),'表面布局或表盘参数未加载');
     const formula=document.querySelector('[aria-label="显示函数 y ="]');
-    formula.value='x^2 / 1000';formula.dispatchEvent(new Event('change'));
+    formula.value='6000000/(1001x) - 6000/1001';formula.dispatchEvent(new Event('change'));
     const spacing=document.querySelector('[aria-label="刻度分布"]');
     spacing.value='value';spacing.dispatchEvent(new Event('change'));
-    check(board.querySelector('.meter-formula-reading')&&document.querySelector('[data-add="meter:indicator"]'),'函数刻度或表面实物元件未加载');
+    const lower=document.querySelector('[aria-label="定义域下限（μA）"]');
+    lower.value='50';lower.dispatchEvent(new Event('change'));
+    const upper=document.querySelector('[aria-label="定义域上限（μA）"]');
+    upper.value='900';upper.dispatchEvent(new Event('change'));
+    check(board.querySelector('.meter-formula-reading')?.textContent==='∞'&&
+      board.querySelectorAll('.meter-extreme-tick').length===2&&document.querySelector('[aria-label="标注数值个数"]')?.value==='4'&&
+      document.querySelector('[aria-label="有效数字位数"]')?.value==='3'&&
+      document.querySelector('[data-add="meter:indicator"]'),'函数定义域、数值标注、域外极值或表面实物元件未加载');
     document.getElementById('physicalTab').click();
     check(board.querySelector('[data-component="e1"]'),'返回实物图后实验电路丢失');
     await invoke('system_smoke_report',{report:{engine:navigator.userAgent,components:2,theme:'dark',uiScale:1.25,persistence:true,export:true,fullscreen:true,currentFlow:true,titleBar:true,windowGestures:chrome.windows,meterWorkbench:true}});

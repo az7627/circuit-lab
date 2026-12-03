@@ -1,8 +1,8 @@
-import {customMeterOffset,lampAppearance,heaterAppearance} from './visuals.js?v=2.12.0-beta.3';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.3';
+import {customMeterOffset,lampAppearance,heaterAppearance} from './visuals.js?v=2.12.0-beta.4';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.4';
 import {ledLevel} from './led.js';
 import {bellResponse} from './audio.js?v=2.6';
-import {kettleAppearance} from './thermal.js?v=2.12.0-beta.3';
+import {kettleAppearance} from './thermal.js?v=2.12.0-beta.4';
 export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,plugged=false}={}) {
   const reading={power,current};
   const active=!thumbnail && Math.abs(current)>1e-8;

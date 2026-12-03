@@ -4,17 +4,16 @@
  * have infinite resistance. A voltage supernode formulation avoids the
  * singular matrices caused by open circuits and floating components.
  */
-import {componentTerminalIndices,contactIndex,socketConnections,socketCurrentId,socketPins,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.3';
-import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.3';
-import {expandMeterNetwork,foldMeterNetwork} from './meter-network.js?v=2.12.0-beta.3';
-import {kettleSwitchOn} from './thermal.js?v=2.12.0-beta.3';
-import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.3';
+import {componentTerminalIndices,contactIndex,socketConnections,socketCurrentId,socketPins,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.4';
+import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.4';
+import {expandMeterNetwork,foldMeterNetwork} from './meter-network.js?v=2.12.0-beta.4';
+import {kettleSwitchOn} from './thermal.js?v=2.12.0-beta.4';
+import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.4';
 const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','householdHeater','energyMeter','socket','ground']);
 const HOUSEHOLD_CONTACTS = new Set(['energyMeter','socket','ground']);
 const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater','householdLamp','householdKettle','householdHeater']);
 const resistanceOf = (component) => component.type === 'fuse' ? 0.2 : isHouseholdLoad(component.type) ? householdResistance(component.value) : component.value;
 const VOLTAGE_EPSILON = 1e-9;
-const SHORT_SOURCE_RESISTANCE = .5;
 const sourceStrength = source => isVoltageSource(source.type) ? source.value : 0;
 const isAC = source => isAlternatingSource(source.type);
 export function motorBackEmf(voltage,resistance){return Math.sign(voltage)*Math.max(0,40/resistance*Math.abs(voltage)-.35)/(40/resistance+.72);}
@@ -143,6 +142,43 @@ function idealSourceConstraints(count,sources,zeroUnion){
   return {group,offset,groupCount,shorted};
 }
 
+function projectShortCircuit(count,ideal,shorted,constraints){
+  const {group,offset,groupCount}=constraints;
+  const loops=ideal.filter(source=>shorted.has(source.id));
+  const edges=loops.map(({a,b,emf})=>({a:group[a],b:group[b],weight:1,emf:emf-(offset[a]-offset[b])}));
+  const injection=new Array(groupCount).fill(0);
+  for(const {a,b,emf} of edges){injection[a]+=emf;injection[b]-=emf;}
+  const {potential,connected}=solveGraph(groupCount,edges,injection);
+  const adjusted=offset.map((value,i)=>value+potential[group[i]]);
+  const roots=new Map(),islands=group.map(index=>{
+    const root=connected.find(index);
+    if(!roots.has(root))roots.set(root,roots.size);
+    return roots.get(root);
+  });
+  const coefficients=new Map(),scales=new Array(roots.size).fill(0),outflow=new Array(count).fill(0);
+  for(const [index,source] of loops.entries()){
+    const {a,b,emf}=edges[index],coefficient=potential[a]-potential[b]-emf;
+    coefficients.set(source.id,coefficient);
+    scales[islands[source.a]]=Math.max(scales[islands[source.a]],Math.abs(coefficient));
+    outflow[source.a]+=coefficient;outflow[source.b]-=coefficient;
+  }
+  // Route the divergent part separately; the linear solver only handles finite coefficients.
+  const other=ideal.filter(source=>!shorted.has(source.id));
+  const {potential:flow}=solveGraph(count,other,outflow.map(value=>-value));
+  for(const {id,a,b} of other)coefficients.set(id,flow[a]-flow[b]);
+  return {group:islands,offset:adjusted,groupCount:roots.size,coefficients,scales};
+}
+
+function reconstructWireFlow(terminals,branches,wireEdges,currents){
+  const outflow=new Array(terminals.size).fill(0);
+  for(const branch of branches){
+    const current=currents.get(branch.id)??0;
+    outflow[terminals.get(branch.terminalA)]+=current;
+    outflow[terminals.get(branch.terminalB)]-=current;
+  }
+  return solveGraph(terminals.size,wireEdges,outflow.map(value=>-value)).potential;
+}
+
 export function solveCircuit(components, wires, junctions = [], transient = null) {
   const network=expandMeterNetwork(components,wires,junctions);
   if(!network)return emptyResult(components,'invalid','元件、导线或改装电表数据无效。',wires);
@@ -247,30 +283,30 @@ export function solvePrimitiveCircuit(components, wires, junctions = [], transie
     const make=(id,one,two,value=component.value)=>({...component,id,value,terminalA:`${component.id}:${one}`,terminalB:`${component.id}:${two}`,a:terminalNodes[terminals.get(`${component.id}:${one}`)],b:terminalNodes[terminals.get(`${component.id}:${two}`)]});
     return component.type==='rheostat'?[make(component.id,0,1,component.value*(component.slider??1)),make(`${component.id}~right`,1,2,component.value*(1-(component.slider??1)))]:[make(component.id,0,contactIndex(component))];
   });
-  const sourceEmf=branch=>isAC(branch)
-    ? branch.value*Math.SQRT2*Math.sin(2*Math.PI*((sourceFrequency(branch)*time)%1))
-    : sourceStrength(branch);
-  let sources = branches.filter(branch => (isVoltageSource(branch.type)&&!(branch.internalResistance>0)) || branch.type === 'ammeter')
+  const sourceEmf=branch=>{
+    if(!isAC(branch))return sourceStrength(branch);
+    const sine=Math.sin(2*Math.PI*((sourceFrequency(branch)*time)%1));
+    return Math.abs(sine)<1e-14?0:branch.value*Math.SQRT2*sine;
+  };
+  const sources = branches.filter(branch => (isVoltageSource(branch.type)&&!(branch.internalResistance>0)) || branch.type === 'ammeter')
     .map(branch => ({ ...branch, emf: sourceEmf(branch), weight: 1 }));
   const zeroUnion = new UnionFind(count);
   for (const source of sources) if (sourceStrength(source) === 0) zeroUnion.join(source.a, source.b);
   const directlyShorted=source=>zeroUnion.find(source.a)===zeroUnion.find(source.b);
   const shorted=new Set(sources.filter(source=>sourceStrength(source)!==0&&directlyShorted(source)).map(source=>source.id));
-  sources=sources.filter(source=>!shorted.has(source.id));
-  let constraints=idealSourceConstraints(count,sources,zeroUnion);
+  let constraints=idealSourceConstraints(count,sources.filter(source=>!shorted.has(source.id)),zeroUnion);
   if(constraints.error)return invalid(constraints.error);
   for(const id of constraints.shorted)shorted.add(id);
-  if(shorted.size){
-    // An ideal voltage source has no finite short-circuit current. Use the
-    // fallback series resistance for just the supplies in that loop.
-    for(const branch of branches)if(shorted.has(branch.id))branch.internalResistance=SHORT_SOURCE_RESISTANCE;
-    sources=sources.filter(source=>!shorted.has(source.id));
-    constraints=idealSourceConstraints(count,sources,zeroUnion);
-    if(constraints.error)return invalid(constraints.error);
-  }
-  const {group,offset,groupCount}=constraints;
 
   try {
+    if(shorted.size){
+      constraints=idealSourceConstraints(count,sources.filter(source=>!shorted.has(source.id)),zeroUnion);
+      if(constraints.error)return invalid(constraints.error);
+      constraints=projectShortCircuit(count,sources,shorted,constraints);
+    }
+    const {group,offset,groupCount,coefficients,scales}=constraints;
+    const measured=(current,coefficient,node)=>Math.abs(coefficient)>(scales?.[group[node]]??0)*Number.EPSILON*32?
+      Math.sign(coefficient)*Infinity:cleanCurrent(current);
     const loads = branches.filter(branch=>(RESISTIVE_TYPES.has(branch.type)&&branch.value>0&&(branch.type!=='householdKettle'||kettleSwitchOn(branch)))||(branch.type==='fuse'&&!branch.blown)||branch.type==='led'||(isVoltageSource(branch.type)&&branch.internalResistance>0)||(branch.type==='capacitor'&&transient?.dt>0)||(branch.type==='inductor'&&dynamicInductors));
     const models=new Map(),guess=new Map(loads.map(load=>[load.id,0]));
     const nonlinear=loads.some(load=>load.type==='led'||(load.type==='motor'&&!transient));
@@ -307,14 +343,12 @@ export function solvePrimitiveCircuit(components, wires, junctions = [], transie
 
     // Reconstruct currents through closed switches using KCL on the original
     // terminal graph, while ideal wire loops again use the least-norm solution.
-    const terminalOutflow = new Array(terminals.size).fill(0);
-    for (const branch of [...loads, ...sources]) {
-      const current = currents.get(branch.id) || 0;
-      terminalOutflow[terminals.get(branch.terminalA)] += current;
-      terminalOutflow[terminals.get(branch.terminalB)] -= current;
+    const wireFlow=reconstructWireFlow(terminals,[...loads,...sources],wireEdges,currents);
+    const shortFlow=coefficients?reconstructWireFlow(terminals,sources,wireEdges,coefficients):null;
+    for(const {id,a,b} of wireEdges)if(id){
+      currents.set(id,wireFlow[a]-wireFlow[b]);
+      if(shortFlow)coefficients.set(id,shortFlow[a]-shortFlow[b]);
     }
-    const { potential: wireFlow } = solveGraph(terminals.size, wireEdges, terminalOutflow.map((value) => -value));
-    for (const edge of wireEdges) if (edge.id) currents.set(edge.id, wireFlow[edge.a] - wireFlow[edge.b]);
 
     const electrical = new UnionFind(count);
     for (const branch of [...loads, ...sources]) electrical.join(branch.a, branch.b);
@@ -338,11 +372,11 @@ export function solvePrimitiveCircuit(components, wires, junctions = [], transie
     for (const branch of branches) {
       const sameIsland = electrical.find(branch.a) === electrical.find(branch.b);
       const drop = sameIsland ? voltage[branch.a] - voltage[branch.b] : 0;
-      const current = cleanCurrent(currents.get(branch.id) || 0);
-      const power = drop * current;
-      if (![drop, current, power].every(Number.isFinite)) throw new Error('Non-finite result');
+      const finiteCurrent=currents.get(branch.id)??0;
+      if(!Number.isFinite(drop)||!Number.isFinite(drop*finiteCurrent))throw new Error('Non-finite result');
+      const current=measured(finiteCurrent,coefficients?.get(branch.id)??0,branch.a),power=drop===0?0:drop*current;
       readings[branch.id] = { voltage: clean(drop), current: clean(current), power: clean(power) };
-      if(isVoltageSource(branch.type))readings[branch.id].internalPower=current*current*(branch.internalResistance??0);
+      if(isVoltageSource(branch.type))readings[branch.id].internalPower=finiteCurrent*finiteCurrent*(branch.internalResistance??0);
       if(sameIsland&&acIslands.has(electrical.find(branch.a)))readings[branch.id].alternating=true;
       if(branch.type==='motor'){readings[branch.id].backEmf=models.get(branch.id)?.emf??0;readings[branch.id].heatPower=current*current*branch.value;readings[branch.id].mechanicalPower=power-readings[branch.id].heatPower;}
       if (isVoltageSource(branch.type) && power < -1e-12) {
@@ -364,9 +398,10 @@ export function solvePrimitiveCircuit(components, wires, junctions = [], transie
       const a=node(c,0),b=node(c,c.type==='energyMeter'?2:1);
       const sameIsland=electrical.find(a)===electrical.find(b);
       const drop=sameIsland?clean(voltage[a]-voltage[b]):0;
-      const current=cleanCurrent(c.type==='socket'?
-        socketPins.reduce((sum,pins)=>sum+(currents.get(socketCurrentId(c.id,pins))??0),0):currents.get(c.id)??0);
-      readings[c.id]={voltage:drop,current,power:clean(drop*current)};
+      const pins=c.type==='socket'?socketPins.map(pins=>socketCurrentId(c.id,pins)):[c.id];
+      const sum=map=>pins.reduce((total,id)=>total+(map?.get(id)??0),0);
+      const current=measured(sum(currents),sum(coefficients),a);
+      readings[c.id]={voltage:drop,current,power:drop===0?0:clean(drop*current)};
       if(sameIsland&&acIslands.has(electrical.find(a)))readings[c.id].alternating=true;
       if(c.type==='socket')readings[c.id].grounded=grounded.has(c.id);
     }
@@ -382,9 +417,10 @@ export function solvePrimitiveCircuit(components, wires, junctions = [], transie
     const wireReadings = Object.create(null);
     for (const edge of wireEdges) {
       if (edge.wireId) {
-        const current = cleanCurrent(wireFlow[edge.a] - wireFlow[edge.b]);
-        if (!Number.isFinite(current)) throw new Error('Non-finite wire current');
-        wireReadings[edge.wireId] = current;
+        const current=wireFlow[edge.a]-wireFlow[edge.b];
+        if(!Number.isFinite(current))throw new Error('Non-finite wire current');
+        const limit=shortFlow?shortFlow[edge.a]-shortFlow[edge.b]:0;
+        wireReadings[edge.wireId]=measured(current,limit,terminalNodes[edge.a]);
       }
     }
     const packUnion=new UnionFind(count),allSources=[...sources,...loads.filter(b=>isVoltageSource(b.type))];for(const source of allSources)packUnion.join(source.a,source.b);
@@ -393,13 +429,13 @@ export function solvePrimitiveCircuit(components, wires, junctions = [], transie
     const sourceVoltage=packs.length===1?packs[0].voltage:null;
     const sourceMode=!packs.length?'none':packs.length>1?'multiple':sourceVoltage===null?'tapped':'pack';
     const shortCurrent=directShorts.reduce((sum,b)=>sum+Math.abs(currents.get(b.id)??0),0);
-    const loopCurrent=Math.max(0,...[...shorted].map(id=>Math.abs(currents.get(id)??0)));
+    const loopCurrent=Math.max(0,...[...shorted].map(id=>Math.abs(readings[id].current)));
     const reportedCurrent=cleanCurrent(Math.max(shortCurrent,loopCurrent,packs.reduce((sum,pack)=>sum+pack.current,0)));
     const resistance=short?0:!containsAc&&powered&&sourceVoltage!==null&&reportedCurrent>0?sourceVoltage/reportedCurrent:null;
     const nodes = Object.create(null);
     for (const [terminal, i] of terminals) nodes[terminal] = clean(voltage[terminalNodes[i]]);
     return { status: short?'short':powered ? 'ok' : 'open',
-      message: powered ? '电路已接通，电压与电流已实时计算。' :
+      message: loopCurrent===Infinity?'理想电源短路，电流无有限值。':short?'电源短路。':powered ? '电路已接通，电压与电流已实时计算。' :
         packs.length ? '电路未形成有电流的闭合回路，请连接导线并闭合开关。' : '请加入电源并连接闭合回路。',
       components: readings, current: reportedCurrent, sourceVoltage, sourceMode,
       resistance: resistance === null ? null : clean(resistance), powered, nodes, wires: wireReadings };
