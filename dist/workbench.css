@@ -192,6 +192,7 @@ dialog[open]::backdrop{background:#29223455}
 @media(prefers-reduced-motion:reduce){.bell-vibrating{animation:none}}
 .switch-port-label{font:10px Arial,sans-serif;fill:#9b82b3;stroke:none;text-anchor:middle;pointer-events:none}
 .spdt-options{display:flex;gap:7px;margin:16px 0 10px}
+.spdt-options.multi-throw-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
 .spdt-options .switch-action{flex:1;margin:0;padding:10px 5px;font-size:10px}
 .spdt-options .active{background:#eee7fc;color:#8060ad;border-color:#bda6d9}
 .experiment-menu{position:fixed;z-index:250;width:170px;background:white;border:1px solid #e7dfef;box-shadow:0 8px 30px #51405f1c;border-radius:9px;padding:5px}

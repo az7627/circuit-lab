@@ -1,14 +1,24 @@
-import {isHouseholdLoad} from './models.js?v=2.12.0-beta.5';
+import {isHouseholdLoad,isSelectorSwitch,rangeSwitchThrows} from './models.js?v=2.12.0-beta.6';
 
 export const terminalIndices=type=>type==='ground'?[0]:type==='energyMeter'?[0,1,2,3]:
+  type==='rangeSwitch'?Array.from({length:rangeSwitchThrows.default+1},(_,index)=>index):
   ['spdt','ammeter','voltmeter','rheostat','socket','householdKettle'].includes(type)?[0,1,2]:[0,1];
 export function componentTerminalIndices(c){
   if(c.surfaceItem)return [];
+  if(c.type==='rangeSwitch')return Array.from({length:c.throws+1},(_,index)=>index);
   if(!c.meterDesign)return terminalIndices(c.type);
   const posts=c.meterDesign.posts??[{id:'+'},{id:'-'}],mapped=c.meterDesign.face?.items.filter(item=>item.kind==='jack').map(item=>item.target);
   return posts.flatMap((post,i)=>!mapped||mapped.includes(post.id)?[i]:[]);
 }
-export const contactIndex=component=>component.type==='spdt'?component.position:1;
+export const contactIndex=component=>isSelectorSwitch(component.type)?component.position:1;
+export function minimumSwitchThrows(id,wires){
+  let min=rangeSwitchThrows.min;
+  for(const wire of wires)for(const endpoint of [wire.a,wire.b]){
+    const [part,index]=endpoint.split(':');
+    if(part===id)min=Math.max(min,Number(index));
+  }
+  return min;
+}
 
 export const appliancePlugPins=type=>isHouseholdLoad(type)?terminalIndices(type).length:0;
 export const socketFields={2:'pluggedTwo',3:'pluggedThree'};

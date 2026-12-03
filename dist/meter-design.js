@@ -1,9 +1,9 @@
-import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.5';
-import {normalizeMeterFace} from './meter-face.js?v=2.12.0-beta.5';
-import {component,definitions} from './models.js?v=2.12.0-beta.5';
-import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.5';
-import {KETTLE_MODEL} from './thermal.js?v=2.12.0-beta.5';
-import {dynamicMeterFields,meterControlOption,meterControlOptions,meterScaleParameterValue,physicalPartType} from './meter-controls.js?v=2.12.0-beta.5';
+import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.6';
+import {normalizeMeterFace} from './meter-face.js?v=2.12.0-beta.6';
+import {component,definitions,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.0-beta.6';
+import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.6';
+import {KETTLE_MODEL} from './thermal.js?v=2.12.0-beta.6';
+import {dynamicMeterFields,meterControlOption,meterControlOptions,meterScaleParameterValue,physicalPartType} from './meter-controls.js?v=2.12.0-beta.6';
 
 export const meterKinds = {ammeter:'电流表',voltmeter:'电压表'};
 export const isMeter = type => Object.hasOwn(meterKinds,type);
@@ -12,7 +12,7 @@ export const meterRanges = type => type==='ammeter'?[.6,3]:[3,15];
 const basePosts=[{id:'+',label:'+',x:38,y:160},{id:'-',label:'−',x:602,y:160}];
 export const meterPosts = design => design?.posts??basePosts;
 export const meterPartTypes={movement:'表头 G',...Object.fromEntries(Object.entries(definitions).map(([key,value])=>[key,value.name])),selector:'双掷开关',junction:'接线点'};
-export const meterPartPrefixes={movement:'g',resistor:'r',rheostat:'t',switch:'s',selector:'d',junction:'n'};
+export const meterPartPrefixes={movement:'g',resistor:'r',rheostat:'t',switch:'s',selector:'d',rangeSwitch:'o',junction:'n'};
 export const meterPartLabel=({type,id,name})=>name||`${type==='movement'?'G':definitions[physicalPartType(type)]?.prefix??'N'}${id.slice(1)}`;
 export const meterDesignLimits = {parts:60,wires:240,posts:16,library:100,minResistance:.000001,maxResistance:1e9,minCurrent:1,maxCurrent:1e6};
 export const blankMeterDesign = () => ({type:'voltmeter',parts:[],wires:[],posts:[]});
@@ -24,6 +24,7 @@ export function meterPartComponent(part){
   return {...component(part.id,type,part.x,part.y,part.resistance,part.angle??0),
     ...(part.type==='movement'?{fullScaleMicroamps:part.fullScaleMicroamps}:{}),
     ...(part.type==='switch'?{closed:part.closed}:{}),...(part.type==='selector'?{position:part.position}:{}),
+    ...(part.type==='rangeSwitch'?{throws:part.throws,position:part.position}:{}),
     ...(part.type==='rheostat'?{slider:part.slider}:{}),...part.settings};
 }
 export function partSettings(part,c){
@@ -99,17 +100,18 @@ function normalizeBlueprint(input){
   for(const part of input.parts){
     if(!part||typeof part.id!=='string'||!/^[a-z]\d{1,6}$/.test(part.id)||ids.has(part.id)||
       !Object.hasOwn(meterPartTypes,part.type)||!atCanvas(part))return null;
-    const {id,type,x,y,resistance,fullScaleMicroamps,angle,name,closed,slider,position}=part;
+    const {id,type,x,y,resistance,fullScaleMicroamps,angle,name,closed,slider,position,throws}=part;
     const resistive=['resistor','movement','rheostat'].includes(type);
     if(resistive&&!inRange(resistance,limits.minResistance,limits.maxResistance))return null;
     if(type==='movement'&&!inRange(fullScaleMicroamps,limits.minCurrent,limits.maxCurrent))return null;
     if((angle!==undefined&&![0,90,180,270].includes(angle))||
       (name!==undefined&&(typeof name!=='string'||name.length>16))||
       (type==='switch'&&typeof closed!=='boolean')||(type==='selector'&&![1,2].includes(position))||
+      (type==='rangeSwitch'&&(!validSwitchThrows(throws)||!validSwitchPosition(position,throws)))||
       (type==='rheostat'&&!inRange(slider,0,1)))return null;
     const normalized={id,type,x,y,...(angle?{angle}:{}),...(name?.trim()?{name:name.trim()}:{}),...(resistive?{resistance}:{}),
       ...(type==='movement'?{fullScaleMicroamps}:{}),...(type==='switch'?{closed}:{}),
-      ...(type==='selector'?{position}:{}),...(type==='rheostat'?{slider}:{})};
+      ...(type==='selector'?{position}:{}),...(type==='rangeSwitch'?{position,throws}:{}),...(type==='rheostat'?{slider}:{})};
     if(!basicMeterPart(type)){
       if(!settingsAreValid(normalized,part.settings??{}))return null;
       normalized.settings=partSettings(normalized,{...meterPartComponent(normalized),...part.settings});
@@ -152,7 +154,7 @@ export function analyzeMeterDesign(input,{allowInactive=false}={}){
   for(const part of design.parts){
     const [a,b,c]=meterPartPorts(part).map(key=>ports.get(key));
     if(part.type==='switch'&&part.closed)nets.join(a,b);
-    if(part.type==='selector')nets.join(a,part.position===1?b:c);
+    if(['selector','rangeSwitch'].includes(part.type))nets.join(a,ports.get(`${part.id}:${part.position}`));
     if(part.type==='rheostat'&&part.slider===0)nets.join(a,b);
     if(part.type==='rheostat'&&part.slider===1)nets.join(b,c);
   }
@@ -256,12 +258,13 @@ export function meterRuntimeFields(c,part){
   return {[meterControlOption(part)?.key]:value};
 }
 
+export function meterParameterValue(c,target,field){
+  const part=c.meterDesign.parts.find(item=>item.id===target);
+  return part?meterScaleParameterValue({...meterPartComponent(part),...meterRuntimeFields(c,part)},field):NaN;
+}
+
 export function meterScaleValues(c,variables=[]){
-  return Object.fromEntries(variables.map(({name,target,field})=>{
-    const part=c.meterDesign.parts.find(item=>item.id===target);
-    const projected=part?{...meterPartComponent(part),...meterRuntimeFields(c,part)}:null;
-    return [name,projected?meterScaleParameterValue(projected,field):NaN];
-  }));
+  return Object.fromEntries(variables.map(({name,target,field})=>[name,meterParameterValue(c,target,field)]));
 }
 
 export function meterControlPart(c,id,field){
@@ -323,5 +326,6 @@ export function customMeterInput(c,wires){
   const movement=c.meterDesign.parts.find(part=>part.type==='movement');
   return {...(measured??{type:'ammeter',range:meterRuntimeFields(c,movement).fullScaleMicroamps??movement.fullScaleMicroamps}),positive,common,
     uncalibrated:!measured,conflict:used.length>1&&fallback>=0&&c.meterDesign.parts.filter(part=>part.type==='movement').length===1,
-    error:calibration?.error,connected:used.length>0&&connected.has(common)};
+    error:calibration?.error,connected:used.length>0&&connected.has(common),
+    wiredPosts:new Set(indices.filter(i=>connected.has(i)).map(i=>meterPosts(c.meterDesign)[i].id))};
 }

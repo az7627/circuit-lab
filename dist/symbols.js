@@ -1,10 +1,20 @@
-import {customMeterOffset,lampAppearance,heaterAppearance} from './visuals.js?v=2.12.0-beta.5';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.5';
+import {customMeterOffset,lampAppearance,heaterAppearance,rangeSwitchHalfHeight,rangeSwitchTerminal} from './visuals.js?v=2.12.0-beta.6';
+import {rangeSwitchThrows} from './models.js?v=2.12.0-beta.6';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.6';
 import {ledLevel} from './led.js';
 import {bellResponse} from './audio.js?v=2.6';
-import {kettleAppearance} from './thermal.js?v=2.12.0-beta.5';
+import {kettleAppearance} from './thermal.js?v=2.12.0-beta.6';
 export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,plugged=false}={}) {
   const reading={power,current};
+  if(c.type==='rangeSwitch'){
+    const count=c.throws??rangeSwitchThrows.default,upright=thumbnail?0:-(c.angle??0),target=rangeSwitchTerminal(count,c.position??1);
+    const marker=(value,x,y)=>`<text class="switch-port-label" x="${x}" y="${y}" transform="rotate(${upright} ${x} ${y})">${value}</text>`;
+    const contacts=Array.from({length:count},(_,index)=>{
+      const port=index+1,{x,y}=rangeSwitchTerminal(count,port);
+      return `<path d="M28 ${y}H${x}"/><circle cx="25" cy="${y}" r="3"/>`+marker(port,42,y-6);
+    }).join('');
+    return `<path d="M-54 0h26M-22 0 22 ${target.y}"/><circle cx="-25" r="3"/>`+marker('C',-43,-9)+contacts;
+  }
   const active=!thumbnail && Math.abs(current)>1e-8;
   if(c.type==='junction') return '<path d="M-48 0H48M0-25v50"/><circle r="8" fill="#8c70b2"/>';
   if(c.type==='energyMeter')return '<rect x="-35" y="-35" width="70" height="70" rx="4"/><path d="M-54-22H54M-54 22H54" fill="none"/><text class="meter-digits" y="5">kWh</text><text class="battery-polarity" x="-48" y="-27">L</text><text class="battery-polarity" x="-48" y="35">N</text>';
@@ -52,4 +62,4 @@ export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,
   }).join('');
   return `<path d="${leads}"/><circle r="26"/>${thumbnail ? `<text class="meter-letter" y="8">${c.type === 'ammeter' ? 'A' : 'V'}</text>` : ''}`;
 }
-export function thumbnail(type) { const view=type==='rheostat'?'-65 -62 130 93':type==='bell'?'-52 -35 104 97':type==='spdt'?'-62 -44 124 88':['energyMeter','socket','ground','householdKettle'].includes(type)?'-62 -59 124 106':'-62 -32 124 64';return `<svg viewBox="${view}" aria-hidden="true"><g class="component-symbol">${symbol({ type, closed: false }, {thumbnail:true})}</g></svg>`; }
+export function thumbnail(type) { const half=rangeSwitchHalfHeight(rangeSwitchThrows.default),view=type==='rangeSwitch'?`-62 ${-half} 124 ${2*half}`:type==='rheostat'?'-65 -62 130 93':type==='bell'?'-52 -35 104 97':type==='spdt'?'-62 -44 124 88':['energyMeter','socket','ground','householdKettle'].includes(type)?'-62 -59 124 106':'-62 -32 124 64';return `<svg viewBox="${view}" aria-hidden="true"><g class="component-symbol">${symbol({ type, closed: false }, {thumbnail:true})}</g></svg>`; }

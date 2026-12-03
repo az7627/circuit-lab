@@ -1,8 +1,8 @@
-import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.5';
-import {upgradeStoredState} from './visuals.js?v=2.12.0-beta.5';
-import {componentTerminalIndices,socketConnections,socketFields,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.5';
-import {normalizeMeterLibrary,normalizeMeterRuntime,normalizeMeterTemplate} from './meter-design.js?v=2.12.0-beta.5';
-import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.12.0-beta.5';
+import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.0-beta.6';
+import {upgradeStoredState} from './visuals.js?v=2.12.0-beta.6';
+import {componentTerminalIndices,socketConnections,socketFields,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.6';
+import {normalizeMeterLibrary,normalizeMeterRuntime,normalizeMeterTemplate} from './meter-design.js?v=2.12.0-beta.6';
+import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.12.0-beta.6';
 export const clone=value=>JSON.parse(JSON.stringify(value));
 /** Editing can delete a part that an inactive drawing still references. Its
  * wiring cache is disposable; the active circuit and surviving poses are not.
@@ -36,7 +36,8 @@ export function normalizeState(input){
   for(const c of d.components){
     const type=c&&Object.hasOwn(definitions,c.type)&&definitions[c.type];
     if(!type||!/^[a-z]\d+$/.test(c.id)||!Number.isSafeInteger(Number(c.id.slice(1)))||ids.has(c.id)||!Number.isFinite(c.x)||!Number.isFinite(c.y)||!validComponentValue(c.type,c.value)||![0,90,180,270].includes(c.angle)||typeof c.closed!=='boolean'||(c.type==='fuse'&&typeof c.blown!=='boolean'))return null;
-    if(c.type==='spdt'&&![1,2].includes(c.position))return null;
+    if(c.type==='spdt'&&(!validSwitchPosition(c.position,2)||c.throws!==undefined))return null;
+    if(c.type==='rangeSwitch'&&(!validSwitchThrows(c.throws)||!validSwitchPosition(c.position,c.throws)))return null;
     if(c.type==='breaker'){c.tripped??=false;if(typeof c.tripped!=='boolean'||(c.closed&&c.tripped))return null;}
     if(c.type==='energyMeter'){c.energyKWh??=0;if(!Number.isFinite(c.energyKWh))return null;}
     if(c.type==='householdKettle'){

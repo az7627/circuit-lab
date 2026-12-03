@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {analyzeMeterDesign,blankMeterDesign,dualRangeMeterDesign,meterPosts,meterRanges,meterScaleValues,normalizeMeterRuntime,stockMeterDesign} from '../dist/meter-design.js';
 import {blueprintToBoard,boardToBlueprint,designPartLabel} from '../dist/meter-editor.js';
-import {defaultMeterFace,newSurfaceItem,surfaceItemArt} from '../dist/meter-face.js';
+import {defaultMeterFace,dialProfile,newSurfaceItem,surfaceItemArt} from '../dist/meter-face.js';
 import {componentTerminal} from '../dist/visuals.js';
 import {physicalSymbol} from '../dist/physical.js';
 import {component,createPreset,definitions} from '../dist/models.js';
 import {CircuitSimulation} from '../dist/simulation.js';
 import {meterControlOptions} from '../dist/meter-controls.js';
-import {meterConnection,meterFaceReadouts,meterValue,visibleTerminals} from '../dist/meters.js';
+import {meterConnection,meterDialState,meterFaceReadouts,meterValue,visibleTerminals} from '../dist/meters.js';
 import {convertView} from '../dist/layout.js';
 import {normalizeState} from '../dist/data.js';
 import {parseExperiment,serializeExperiment} from '../dist/files.js';
@@ -168,6 +168,54 @@ test('a placed ohmmeter exposes screen readings from its face formula and unit',
   assert.doesNotMatch(physicalSymbol(meter,{coils:reading.coils}),/meter-formula-reading/);
   model.face.items.push({...first,id:'f8',label:'单位',scale:{...first.scale,expression:'x'}});
   assert.equal(meterFaceReadouts(meter,reading,input),'10 Ω / 231 单位');
+});
+
+test('a four-way range switch changes real current and selects only matching scale profiles',()=>{
+  const resistances=[1,100,1000,10000];
+  const parts=[
+    {id:'g1',type:'movement',resistance:100,fullScaleMicroamps:1000},
+    {id:'e1',type:'battery',settings:{value:.1}},
+    {id:'o1',type:'rangeSwitch',throws:4,position:1},
+    ...resistances.map((resistance,i)=>({id:`r${i+1}`,type:'resistor',resistance}))
+  ].map(part=>({...part,x:0,y:0}));
+  const posts=[{id:'+',label:'红',x:0,y:0},{id:'-',label:'黑',x:100,y:0}];
+  const model={...blankMeterDesign(),id:'meter_four_ranges',name:'四档欧姆表',parts,posts,wires:[
+    wire('e1:0','g1:0'),wire('g1:1','o1:0'),wire('e1:1','-'),
+    ...resistances.flatMap((_,i)=>[wire(`o1:${i+1}`,`r${i+1}:0`),wire(`r${i+1}:1`,'+')])
+  ]};
+  model.face=defaultMeterFace(posts,null,parts);
+  const dial=model.face.items.find(item=>item.kind==='dial');
+  dial.label='Ω';dial.visibleProfiles=2;
+  dial.profiles=resistances.map((r,i)=>({...dialProfile(dial,`s${i+1}`,`×${10**i}`),
+    scale:{...defaultScale(),expression:`100000/x - ${100+r}`},rules:[
+      {source:'part',target:'o1',field:'position',operator:'eq',value:i+1},
+      {source:'post',target:'+',field:'connected',operator:'eq',value:1}
+    ]}));
+  dial.profiles.push({...dialProfile(dial,'s5','表头'),unit:'μA',scale:{...defaultScale(),expression:'x'}},
+    dialProfile(dial,'s6','其他参考'));
+  model.face.items.push({...newSurfaceItem('control','f5',510,255),target:'o1',field:'position',detentLabels:'×1 | ×10 | ×100 | ×1000'});
+  const c={...component('v1','voltmeter',250,180),meterDesign:model};
+  const partsPlaced=[c,component('r1','resistor',250,370,10)];
+  const wires=[{id:'w1',...wire('v1:0','r1:0')},{id:'w2',...wire('r1:1','v1:1')}];
+  const ids=(reading,input)=>meterDialState(c,dial,{...input,ratio:0,coils:reading.coils}).dialTracks.map(track=>track.style.id);
+  for(const [i,resistance] of resistances.entries()){
+    c.meterRuntime=normalizeMeterRuntime(c,{o1:{position:i+1}});
+    assert.deepEqual(c.meterRuntime,{o1:{position:i+1}});
+    const result=solveCircuit(partsPlaced,wires),reading=result.components.v1,input=meterConnection(c,wires);
+    assert.equal(result.status,'ok');
+    near(reading.coils.g1.current,.1/(110+resistance));
+    assert.deepEqual(ids(reading,input),[`s${i+1}`,'s5']);
+    assert.match(meterFaceReadouts(c,reading,input),/^10 Ω \/ /);
+    const art=physicalSymbol(c,{coils:reading.coils,wiredPosts:input.wiredPosts});
+    assert.equal([...art.matchAll(/class="meter-scale-ring"/g)].length,2);
+  }
+  assert.deepEqual(ids(solveCircuit(partsPlaced,[]).components.v1,meterConnection(c,[])),['s5','s6']);
+  assert.equal(normalizeMeterRuntime(c,{o1:{position:5}}),null);
+  const state={...createPreset('free'),components:partsPlaced,wires};
+  const restored=parseExperiment(serializeExperiment(state,'四档')).state.components[0];
+  assert.deepEqual(restored.meterRuntime,c.meterRuntime);
+  assert.deepEqual(restored.meterDesign.face,model.face);
+  assert.equal(restored.meterDesign.parts[2].throws,4);
 });
 
 test('each physical dial reads its own coil and the live resistance of a mapped rheostat',()=>{

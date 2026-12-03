@@ -1,10 +1,10 @@
-import {definitions} from './models.js?v=2.12.0-beta.5';
+import {definitions} from './models.js?v=2.12.0-beta.6';
 
 export const libraryPresets={
   all:{name:'全部元件'},
-  basic:{name:'基础电路',types:['battery','lamp','resistor','switch','spdt','ammeter','voltmeter','rheostat','fuse']},
-  ac:{name:'交流与动态电路',types:['battery','acSource','lamp','resistor','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','heater','capacitor','led','inductor','fuse']},
-  household:{name:'家庭电路',types:['switch','spdt','ammeter','voltmeter','fuse','mains','breaker','energyMeter','socket','ground','householdLamp','householdKettle','householdHeater']},
+  basic:{name:'基础电路',types:['battery','lamp','resistor','switch','spdt','rangeSwitch','ammeter','voltmeter','rheostat','fuse']},
+  ac:{name:'交流与动态电路',types:['battery','acSource','lamp','resistor','switch','spdt','rangeSwitch','ammeter','voltmeter','rheostat','motor','bell','heater','capacitor','led','inductor','fuse']},
+  household:{name:'家庭电路',types:['switch','spdt','rangeSwitch','ammeter','voltmeter','fuse','mains','breaker','energyMeter','socket','ground','householdLamp','householdKettle','householdHeater']},
   custom:{name:'自定义'}
 };
 

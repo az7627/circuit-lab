@@ -1,8 +1,8 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource} from './models.js?v=2.12.0-beta.5';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.5';
-import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.0-beta.5';
-import {faceGeometry} from './meter-face.js?v=2.12.0-beta.5';
+import {isVoltageSource,rangeSwitchThrows} from './models.js?v=2.12.0-beta.6';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.6';
+import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.0-beta.6';
+import {faceGeometry} from './meter-face.js?v=2.12.0-beta.6';
 export function terminalOffset(type,index,mode='schematic') {
   if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
   if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};
@@ -11,13 +11,16 @@ export function terminalOffset(type,index,mode='schematic') {
   if(isVoltageSource(type))return {x:index===0?54:-54,y:0};
   if(type==='ammeter'||type==='voltmeter')return mode==='physical'?{x:index===1?-32:index===2?0:32,y:34}:{x:index===1?-54:54,y:0};
   if(type==='spdt')return index===0?{x:-54,y:0}:{x:54,y:index===1?-24:24};
+  if(type==='rangeSwitch')return rangeSwitchTerminal(rangeSwitchThrows.default,index);
   if(type==='rheostat') return index===1?{x:0,y:-54}:{x:index===0?-54:54,y:18};
   if(type==='bell') return {x:index===0?-14:14,y:54};
   return {x:index===0?-54:54,y:0};
 }
 export function componentTerminal(c,index,mode='schematic') {
-  return componentPoint(c,c.meterDesign?customMeterOffset(c,index,mode):terminalOffset(c.type,index,mode),mode);
+  return componentPoint(c,c.meterDesign?customMeterOffset(c,index,mode):c.type==='rangeSwitch'?rangeSwitchTerminal(c.throws,index):terminalOffset(c.type,index,mode),mode);
 }
+export const rangeSwitchTerminal=(count,index)=>index===0?{x:-54,y:0}:{x:54,y:(index-(count+1)/2)*22};
+export const rangeSwitchHalfHeight=count=>rangeSwitchTerminal(count,count).y+14;
 export function customMeterOffset(c,index,mode){
   const posts=meterPosts(c.meterDesign),count=posts.length,common=commonMeterPost(c.meterDesign);
   if(!posts[index])return {x:0,y:0};
@@ -53,6 +56,7 @@ export const applianceCordPorts={
 };
 export function labelOffset(c) {
   if(c.type==='spdt')return c.angle%180===90?{x:-72,y:4}:{x:0,y:61};
+  if(c.type==='rangeSwitch')return c.angle%180===90?{x:-72,y:4}:{x:0,y:rangeSwitchHalfHeight(c.throws)+17};
   if(c.type==='bell') return c.angle%180===0?{x:65,y:4}:{x:0,y:48};
   if(c.type==='rheostat'&&c.angle===180)return {x:0,y:84};
   if(c.type==='rheostat'&&c.angle===270)return {x:-98,y:4};
@@ -61,7 +65,8 @@ export function labelOffset(c) {
 }
 /** Pointer target follows the symbol, with a small margin and no name/value labels. */
 export function componentHitBounds(c) {
-  const extents={
+  const half=c.type==='rangeSwitch'?rangeSwitchHalfHeight(c.throws):0;
+  const extents=half?[-54,-half,54,half]:{
     battery:[-54,-24,54,24],acSource:[-54,-26,54,26],resistor:[-54,-13,54,13],
     breaker:[-54,-27,54,4],householdKettle:[-54,-50,54,20],
     energyMeter:[-54,-37,54,37],socket:[-54,-54,54,38],ground:[-24,-38,24,20],

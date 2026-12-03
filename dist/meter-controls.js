@@ -1,5 +1,5 @@
-import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.5';
-import {KETTLE_MODEL,refillKettle,validWaterVolume} from './thermal.js?v=2.12.0-beta.5';
+import {acFrequency,definitions,isAlternatingSource,isSelectorSwitch,isVoltageSource,switchThrowCount,validSwitchPosition,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.6';
+import {KETTLE_MODEL,refillKettle,validWaterVolume} from './thermal.js?v=2.12.0-beta.6';
 
 const number=(key,label,min,max,valid=value=>Number.isFinite(value)&&value>=min&&value<=max)=>({key,label,kind:'slider',min,max,valid});
 const toggle=(key,label)=>({key,label,kind:'toggle',valid:value=>typeof value==='boolean'});
@@ -17,7 +17,11 @@ export function meterControlOptions(part){
   if(isVoltageSource(type))controls.push(number('internalResistance','电源内阻（Ω）',0,100,validInternalResistance));
   if(isAlternatingSource(type))controls.push(number('frequency','频率（Hz）',acFrequency.min,acFrequency.max,validAcFrequency));
   if(['switch','breaker'].includes(type))controls.push(toggle('closed','通断'));
-  if(type==='spdt')controls.push({key:'position',label:'切换支路',kind:'selector',valid:value=>value===1||value===2});
+  if(isSelectorSwitch(type)){
+    const count=switchThrowCount({...part,type});
+    controls.push({key:'position',label:part.type==='rangeSwitch'?'当前档位':'切换支路',kind:'selector',count,
+      valid:value=>validSwitchPosition(value,count)});
+  }
   if(type==='rheostat')controls.push(number('slider','滑片位置',0,1));
   if(type==='motor')controls.push(toggle('stalled','堵转／释放'));
   if(type==='capacitor')controls.push(reset('discharge','放电'));
@@ -50,7 +54,7 @@ export function meterControlValue(c,control,candidates=[],fraction=null){
   const {key,kind}=control;
   if(kind==='slider')return control.min+(control.max-control.min)*fraction;
   if(kind==='toggle')return !c[key];
-  if(kind==='selector')return c.position===1?2:1;
+  if(kind==='selector')return c.position%control.count+1;
   if(kind==='choice'){
     const values=[null,...candidates];
     return values[(values.indexOf(c[key])+1)%values.length];

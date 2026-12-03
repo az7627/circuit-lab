@@ -1,7 +1,7 @@
-import {isVoltageSource} from './models.js?v=2.12.0-beta.5';
-import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0-beta.5';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.12.0-beta.5';
-import {meterConnection} from './meters.js?v=2.12.0-beta.5';
+import {isSelectorSwitch,isVoltageSource} from './models.js?v=2.12.0-beta.6';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0-beta.6';
+import {componentTerminal,componentHitBounds} from './visuals.js?v=2.12.0-beta.6';
+import {meterConnection} from './meters.js?v=2.12.0-beta.6';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -145,7 +145,7 @@ export function analyzeCircuit(state) {
     const used=indices.filter(index=>state.wires.some(w=>w.a===`${c.id}:${index}`||w.b===`${c.id}:${index}`));
     const common=c.meterDesign?(input.common>=0?input.common:used.find(i=>i!==positive)??positive):1;
     const ports=c.type==='ground'?[0,0]:c.type==='rheostat'&&used.length===2?used.includes(1)?[used.find(i=>i!==1),1]:[0,2]:[positive,common];
-    const multiport=['energyMeter','socket'].includes(c.type)||((c.meterDesign||['spdt','rheostat','householdKettle'].includes(c.type))&&used.length>2);
+    const multiport=['energyMeter','socket','rangeSwitch'].includes(c.type)||((c.meterDesign||['spdt','rheostat','householdKettle'].includes(c.type))&&used.length>2);
     return {kind:'leaf',component:c,key:c.id,a:nets.find(`${c.id}:${ports[0]}`),b:nets.find(`${c.id}:${ports[1]}`),ports,multiport};
   }).sort((a,b)=>ordered(a.key,b.key));
   // Additional posts and plug cords connect layout groups without adding user wires.
@@ -163,7 +163,7 @@ export function analyzeCircuit(state) {
   while(pending.size){
     const first=[...pending].find(e=>isVoltageSource(e.component.type))??[...pending][0],connected=distances(connectivity,first.a),cluster=[...pending].filter(e=>connected.has(e.a)||connected.has(e.b));cluster.forEach(e=>pending.delete(e));
     const source=cluster.find(e=>isVoltageSource(e.component.type)&&e.a!==e.b),branches=cluster.filter(e=>e!==source),start=source?.b??first.a,end=source?.a??[...distances(branches,start)].sort((a,b)=>b[1]-a[1]||ordered(a[0],b[0]))[0]?.[0]??first.b;
-    const reducible=branches.length&&cluster.every(e=>!e.multiport&&e.component.type!=='spdt')&&branches.every(e=>e.a!==e.b),simple=reducible?reduceBranches(branches,start,end):null,bridge=reducible&&!simple?bridgeTree(branches,start,end):null,tree=simple??bridge?.tree;
+    const reducible=branches.length&&cluster.every(e=>!e.multiport&&!isSelectorSwitch(e.component.type))&&branches.every(e=>e.a!==e.b),simple=reducible?reduceBranches(branches,start,end):null,bridge=reducible&&!simple?bridgeTree(branches,start,end):null,tree=simple??bridge?.tree;
     const loadTree=loadStructure(tree),kinds=new Set(),visit=t=>{if(!t)return;kinds.add(t.kind);t.children?.forEach(visit);};visit(loadTree);
     // For the textbook classification, ammeters are wires and voltmeters are
     // open measurement branches. Keep the full tree as well: an ammeter may

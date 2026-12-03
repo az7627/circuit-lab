@@ -1,11 +1,11 @@
-import {isVoltageSource} from './models.js?v=2.12.0-beta.5';
-import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,labelOffset,socketCordPorts} from './visuals.js?v=2.12.0-beta.5';
-import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.0-beta.5';
+import {isVoltageSource} from './models.js?v=2.12.0-beta.6';
+import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,labelOffset,socketCordPorts} from './visuals.js?v=2.12.0-beta.6';
+import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.0-beta.6';
 import {wirePoints,simplifyTrace} from './wiring.js?v=2.6';
-import {circuitNets,layoutSchematic} from './topology.js?v=2.12.0-beta.5';
-import {arrangeBench} from './bench.js?v=2.12.0-beta.5';
-import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.0-beta.5';
-import {pruneLayoutCaches} from './data.js?v=2.12.0-beta.5';
+import {circuitNets,layoutSchematic} from './topology.js?v=2.12.0-beta.6';
+import {arrangeBench} from './bench.js?v=2.12.0-beta.6';
+import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.0-beta.6';
+import {pruneLayoutCaches} from './data.js?v=2.12.0-beta.6';
 
 const eps=1e-6,copy=p=>({x:p.x,y:p.y}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inflate=(b,p)=>({x:b.x-p,y:b.y-p,width:b.width+p*2,height:b.height+p*2});
@@ -319,7 +319,7 @@ function editSchematic(state,options,memo,signature){
 
 export function routeCircuit(state,mode=state.viewMode,options={}){
   if(mode!=='schematic')return routeIndividualCircuit(state,mode,options);
-  const signature=JSON.stringify([state.components.map(c=>[c.id,c.type,c.x,c.y,c.angle,c.closed,c.position]),state.junctions.map(n=>[n.id,n.x,n.y]),state.wires.map(w=>[w.id,w.a,w.b])]);
+  const signature=JSON.stringify([state.components.map(c=>[c.id,c.type,c.x,c.y,c.angle,c.closed,c.position,c.throws]),state.junctions.map(n=>[n.id,n.x,n.y]),state.wires.map(w=>[w.id,w.a,w.b])]);
   const memo=schematicPlans.get(state);
   if(!options.force&&!options.optimize&&memo?.signature===signature&&!options.ids&&state.wires.every(w=>w.via!==undefined))return;
   if(!options.force&&!options.optimize&&(memo||options.preserveSchematic||options.ids))return editSchematic(state,options,memo,signature);

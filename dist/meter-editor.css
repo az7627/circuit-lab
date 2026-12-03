@@ -9,12 +9,41 @@
 .meter-workspace-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:none;margin-bottom:10px}
 .meter-workspace-tools[hidden],.workbench-tools>button[hidden]{display:none}
 .tools-above .meter-workspace-tools{width:110px;min-width:110px;margin:0}
-.meter-workspace-tools button,.meter-design-nav button{padding:6px 4px;border-radius:5px;color:var(--text-secondary);font-size:10px;background:var(--soft-bg)}
+.meter-workspace-tools button{padding:6px 4px;border-radius:5px;color:var(--text-secondary);font-size:10px;background:var(--soft-bg)}
 .meter-workspace-tools button:last-child{grid-column:1/-1}
 .meter-workspace-tools button[aria-pressed="true"],.meter-design-nav button[aria-pressed="true"]{background:var(--purple-soft);color:var(--purple-dark)}
-.meter-design-nav{display:flex;gap:5px;margin-bottom:10px}
-.meter-design-nav button{flex:1}
-.meter-design-nav button:last-child{flex:0 0 26px;font-size:14px;padding:2px}
+.meter-design-nav{display:flex;gap:6px;margin-bottom:16px}
+.meter-design-nav button,.dial-profile-tabs button{padding:7px 12px;border-radius:6px;color:var(--text-secondary);background:var(--soft-bg)}
+.meter-dialog{width:min(800px,calc(92vw / var(--ui-scale,1) - var(--safe-left) - var(--safe-right)));padding:0;overflow:hidden}
+.meter-dialog[open]{display:flex;flex-direction:column}
+.meter-dialog>.dialog-header,.meter-dialog>.confirm-actions{flex:none;margin:0;padding:13px 20px}
+.meter-dialog>.dialog-header{border-bottom:1px solid var(--line)}
+.meter-dialog>.confirm-actions{border-top:1px solid var(--line)}
+#meterSettingsContent,#dialSettingsContent{min-height:0;overflow:auto;padding:16px 20px}
+#dialSettingsError{flex:none;margin:0;padding:6px 20px}
+.dial-settings-dialog{width:min(1024px,calc(94vw / var(--ui-scale,1) - var(--safe-left) - var(--safe-right)))}
+.meter-settings-grid,.dial-editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.dial-editor-grid{grid-template-columns:minmax(170px,.6fr) minmax(0,1.4fr)}
+.meter-dialog-section{min-width:0;padding:14px;border:1px solid var(--line);border-radius:9px}
+.meter-dialog-section h3{margin:0 0 12px;font-size:14px}
+.meter-dialog .meter-fields label{font-size:12px}
+.meter-dialog .meter-fields input,.meter-dialog .meter-fields select{min-height:34px;padding:5px 8px}
+.meter-dialog .meter-fields input[type=checkbox]{min-height:0}
+.meter-dialog .meter-scale-fields{margin-bottom:12px;padding:12px}
+.meter-dialog .meter-scale-fields legend{font-weight:600}
+.meter-dialog .meter-scale-fields p{font-size:12px}
+.dial-profile-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.dial-profile-tabs button[aria-pressed="true"]{background:var(--purple-soft);color:var(--purple-dark)}
+.dial-rule{border-top:1px solid var(--line);padding-top:8px}
+#dialPreview{display:block;width:100%;max-height:260px;margin-bottom:12px}
+#dialPreviewCurrent{width:100%;accent-color:var(--purple)}
+.meter-detent-controls{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+.meter-detent-controls .spdt-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+@media(min-width:681px){.dial-editor-grid>aside{position:sticky;top:0}}
+@media(max-width:680px){
+  .meter-settings-grid,.dial-editor-grid{grid-template-columns:minmax(0,1fr)}
+  #dialPreview{max-height:160px}
+}
 .meter-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;grid-column:1/-1}
 #meterFields{grid-template-columns:minmax(0,1fr)}
 .meter-fields label{display:grid;gap:4px;font-size:10px;color:var(--text-secondary);min-width:0}
@@ -23,12 +52,10 @@
 .meter-scale-fields legend{padding:0 4px}
 .meter-scale-fields p,.meter-field-wide{grid-column:1/-1}
 .meter-scale-fields p{margin:0;font-size:11px;line-height:1.5;color:var(--text-secondary)}
-#dialLabelCountHelp{font-size:10px;color:var(--text-secondary)}
 .meter-scale-fields .meter-scale-warning{color:var(--danger,#c96357)}
 .meter-scale-fields .meter-scale-toggle{display:flex;align-items:center;gap:6px}
 .meter-scale-toggle input[type=checkbox]{width:auto;min-height:0;margin:0;accent-color:var(--purple)}
 .meter-scale-fields .button{min-width:0;padding:4px 6px;white-space:normal}
-#loadMeterSource{font-size:10px;padding:5px 8px}
 .meter-calibration{margin:9px 0;color:var(--text-secondary);font-size:10px}
 .meter-calibration div{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
 .meter-calibration strong{color:var(--text-main)}

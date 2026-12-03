@@ -1,13 +1,13 @@
-import {solveCircuit,solvePrimitiveCircuit,motorBackEmf} from './solver.js?v=2.12.0-beta.5';
-import {expandMeterNetwork,foldMeterNetwork,saveMeterDynamics} from './meter-network.js?v=2.12.0-beta.5';
-import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.12.0-beta.5';
-import {advanceKettle} from './thermal.js?v=2.12.0-beta.5';
+import {solveCircuit,solvePrimitiveCircuit,motorBackEmf} from './solver.js?v=2.12.0-beta.6';
+import {expandMeterNetwork,foldMeterNetwork,saveMeterDynamics} from './meter-network.js?v=2.12.0-beta.6';
+import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.12.0-beta.6';
+import {advanceKettle} from './thermal.js?v=2.12.0-beta.6';
 
 const isClosedBreaker = component => component.type==='breaker'&&component.closed&&!component.tripped;
 
 function measurementKey(components,wires,junctions){
   return JSON.stringify([
-    components.map(c=>[c.id,c.type,c.value,c.frequency,c.internalResistance,c.slider,c.closed,c.blown,c.tripped,c.position,c.stalled,c.pluggedTwo,c.pluggedThree,c.pluggedAppliance,c.pluggedKettle,c.caseFault,c.heaterOn]),
+    components.map(c=>[c.id,c.type,c.value,c.frequency,c.internalResistance,c.slider,c.closed,c.blown,c.tripped,c.position,c.throws,c.stalled,c.pluggedTwo,c.pluggedThree,c.pluggedAppliance,c.pluggedKettle,c.caseFault,c.heaterOn]),
     wires.map(w=>[w.id,w.a,w.b]),
     junctions.map(n=>n.id)
   ]);

@@ -4,12 +4,12 @@
  * have infinite resistance. A voltage supernode formulation avoids the
  * singular matrices caused by open circuits and floating components.
  */
-import {componentTerminalIndices,contactIndex,socketConnections,socketCurrentId,socketPins,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.5';
-import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.5';
-import {expandMeterNetwork,foldMeterNetwork} from './meter-network.js?v=2.12.0-beta.5';
-import {kettleSwitchOn} from './thermal.js?v=2.12.0-beta.5';
-import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isVoltageSource,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.0-beta.5';
-const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','householdHeater','energyMeter','socket','ground']);
+import {componentTerminalIndices,contactIndex,socketConnections,socketCurrentId,socketPins,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.6';
+import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.6';
+import {expandMeterNetwork,foldMeterNetwork} from './meter-network.js?v=2.12.0-beta.6';
+import {kettleSwitchOn} from './thermal.js?v=2.12.0-beta.6';
+import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isSelectorSwitch,isVoltageSource,switchThrowCount,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.0-beta.6';
+const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','rangeSwitch','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','householdHeater','energyMeter','socket','ground']);
 const HOUSEHOLD_CONTACTS = new Set(['energyMeter','socket','ground']);
 const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater','householdLamp','householdKettle','householdHeater']);
 const resistanceOf = (component) => component.type === 'fuse' ? 0.2 : isHouseholdLoad(component.type) ? householdResistance(component.value) : component.value;
@@ -33,7 +33,7 @@ function sourcePacks(branches,sources,group,voltage,passiveOutflow,readings,zero
     packs.get(id).batteries.push(battery);
   }
   for(const source of sources){const pack=packs.get(group[source.a]);if(!pack)continue;const a=node(source.a),b=node(source.b);for(const n of [a,b]){pack.vertices.add(n);if(a!==b)pack.degree.set(n,(pack.degree.get(n)??0)+1);}}
-  for(const branch of branches){if(isVoltageSource(branch.type)||['ammeter','inductor','spdt'].includes(branch.type)||(isManualSwitch(branch.type)&&branch.closed))continue;for(const n of [branch.a,branch.b])packs.get(group[n])?.ports.add(node(n));}
+  for(const branch of branches){if(isVoltageSource(branch.type)||['ammeter','inductor'].includes(branch.type)||isSelectorSwitch(branch.type)||(isManualSwitch(branch.type)&&branch.closed))continue;for(const n of [branch.a,branch.b])packs.get(group[n])?.ports.add(node(n));}
   return [...packs.values()].map(pack=>{
     if(pack.ports.size<2)for(const [n,degree] of pack.degree)if(degree===1)pack.ports.add(n);
     if(pack.ports.size<2){const first=[...pack.ports][0]??node(pack.batteries[0].a);pack.ports.add(first);const furthest=[...pack.vertices].reduce((a,b)=>Math.abs(voltage[a]-voltage[first])>=Math.abs(voltage[b]-voltage[first])?a:b,first);pack.ports.add(furthest);}
@@ -194,7 +194,11 @@ export function solvePrimitiveCircuit(components, wires, junctions = [], transie
   for (const component of components) {
     if (!component || typeof component.id !== 'string' || !component.id ||
       ids.has(component.id) || !TYPES.has(component.type)) return invalid();
-    if(component.type==='spdt'&&![1,2].includes(component.position))return invalid('请选择双掷开关的支路 1 或 2。');
+    if(isSelectorSwitch(component.type)){
+      const count=switchThrowCount(component);
+      if(!validSwitchThrows(count)||!validSwitchPosition(component.position,count))
+        return invalid('开关档位超出可接通的支路范围。');
+    }
     if(isVoltageSource(component.type)&&component.internalResistance!==undefined&&!validInternalResistance(component.internalResistance))return invalid('电源内阻必须是非负有限数值。');
     if(isAC(component)&&!validAcFrequency(sourceFrequency(component)))return invalid('交流频率须在 0.1–100 Hz 之间。');
     if(component.type==='breaker'&&component.closed&&component.tripped)return invalid('断路器跳闸后须复位才能合闸。');
@@ -261,7 +265,7 @@ export function solvePrimitiveCircuit(components, wires, junctions = [], transie
       if(low&&high)return invalid('同一电表的两个正接线柱不能同时接线，请选择一个量程。');
       const a=terminals.get(`${component.id}:0`),b=terminals.get(`${component.id}:2`);union.join(a,b);wireEdges.push({a,b,weight:1});
     }
-    if ((isManualSwitch(component.type) && (component.closed || component.type === 'spdt')) || (component.type === 'inductor'&&!dynamicInductors)) {
+    if ((isManualSwitch(component.type) && (component.closed || isSelectorSwitch(component.type))) || (component.type === 'inductor'&&!dynamicInductors)) {
       const a = terminals.get(`${component.id}:0`), b = terminals.get(`${component.id}:${contactIndex(component)}`);
       union.join(a, b);
       wireEdges.push({ a, b, weight: 1, id: component.id });
