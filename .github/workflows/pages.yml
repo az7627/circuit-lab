@@ -1,11 +1,12 @@
-name: Pages Preview
+name: GitHub Pages
 
 on:
   push:
-    branches: [codex/github-pages-test]
+    branches: [main]
+    paths: [dist/**, .github/workflows/pages.yml]
 
 concurrency:
-  group: pages-preview
+  group: github-pages
   cancel-in-progress: false
 
 jobs:
