@@ -147,6 +147,9 @@ jobs:
       - name: Check UI scaling and tiny readings
         if: runner.os == 'Windows'
         run: npm run test:preferences
+      - name: Check schematic wiring and view conversion
+        if: runner.os == 'Windows'
+        run: npm run test:editing
       - run: npm run system:build
       - name: Check system WebView application
         if: runner.os != 'Linux'
@@ -169,6 +172,15 @@ jobs:
         with:
           name: diagnostics-system-${{ matrix.os }}
           path: artifacts/system-webview/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload schematic wiring screenshots
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: schematic-wiring-screenshots
+          path: artifacts/editing/
           if-no-files-found: ignore
           retention-days: 7
 

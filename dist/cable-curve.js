@@ -1,4 +1,4 @@
-import {simplifyTrace} from './wiring.js?v=wire-display-2';
+import {simplifyTrace} from './wiring.js?v=2.12.1-beta.3';
 
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const vector = (a,b) => ({x:b.x-a.x,y:b.y-a.y});

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {voltmeterTapCircuit,bypassCircuit} from './fixtures/schematic-editing.mjs';
 import {component} from '../dist/models.js';
-import {routeCircuit,pointIn,routeIsClear,countWireCrossings,convertView} from '../dist/layout.js';
+import {routeCircuit,pointIn,routeIsClear,countWireCrossings,convertView,moveItem} from '../dist/layout.js';
 import {wirePoints} from '../dist/wiring.js';
 import {electricalSignature,schematicJunctionDots} from '../dist/connections.js';
 import {solveCircuit} from '../dist/solver.js';
 import {serializeExperiment,parseExperiment} from '../dist/files.js';
+import {movableObstacle} from './fixtures/conversion-circuits.mjs';
 
 const draw=state=>routeCircuit(state,'schematic',{preserveSchematic:true});
 const points=(state,wire)=>wirePoints(wire,key=>pointIn(state,key,'schematic')).map(({x,y})=>({x,y}));
@@ -52,4 +53,18 @@ test('edited measurement and bypass geometry survive files, reload routing and v
     const state=make();draw(state);state.wires.push({id:'w99',a,b});draw(state);const original=structuredClone(state),loaded=parseExperiment(serializeExperiment(state,'编辑接线回归')).state;draw(loaded);assert.deepEqual(loaded.wires,original.wires);assert.equal(electricalSignature(loaded),electricalSignature(original));
     convertView(loaded,'physical');convertView(loaded,'schematic');assert.deepEqual(loaded.wires,original.wires);assert.deepEqual(loaded.junctions,original.junctions);assert.deepEqual(loaded.components,original.components);
   }
+});
+
+test('dragging an unwired symbol onto a schematic lead clears the new obstacle without changing connections',()=>{
+  const state=movableObstacle();
+  draw(state);
+  const before=structuredClone(state),signature=electricalSignature(state),session={};
+  moveItem(state,'r1',{x:335,y:230},before,{session});
+  const wire=state.wires.find(w=>w.id==='w2');
+  assert.notDeepEqual(wire.via,before.wires.find(w=>w.id===wire.id).via);
+  assert.ok(routeIsClear(points(state,wire),state,wire,'schematic'));
+  assert.equal(electricalSignature(state),signature);
+  for(const old of before.wires.filter(w=>w.id!==wire.id))assert.deepEqual(state.wires.find(w=>w.id===old.id),old);
+  moveItem(state,'r1',{x:335,y:100},before,{session});
+  assert.deepEqual(state.wires,before.wires);
 });

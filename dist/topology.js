@@ -1,17 +1,17 @@
-import {isSelectorSwitch,isVoltageSource} from './models.js?v=2.12.1-beta.2';
-import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.1-beta.2';
-import {componentTerminal,componentHitBounds,schematicPoint} from './visuals.js?v=2.12.1-beta.2';
-import {meterConnection} from './meters.js?v=2.12.1-beta.2';
+import {isSelectorSwitch,isVoltageSource} from './models.js?v=2.12.1-beta.3';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.1-beta.3';
+import {componentTerminal,componentHitBounds,schematicPoint} from './visuals.js?v=2.12.1-beta.3';
+import {meterConnection} from './meters.js?v=2.12.1-beta.3';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
 const median=values=>{const a=[...values].sort((a,b)=>a-b);return a.length?a[Math.floor(a.length/2)]:0;};
 
 /** Wires, including chains of loose junctions, form one electrical node. */
-export function circuitNets(state) {
+export function circuitNets(state,{aliasMeterPosts=true}={}) {
   const parent=new Map(),find=key=>{if(!parent.has(key))parent.set(key,key);if(parent.get(key)!==key)parent.set(key,find(parent.get(key)));return parent.get(key);};
   const join=(a,b)=>{a=find(a);b=find(b);if(a!==b)parent.set(ordered(a,b)<0?b:a,ordered(a,b)<0?a:b);};
-  for(const c of state.components){for(const i of componentTerminalIndices(c))find(`${c.id}:${i}`);if(meter(c)&&!c.meterDesign)join(`${c.id}:0`,`${c.id}:2`);}
+  for(const c of state.components){for(const i of componentTerminalIndices(c))find(`${c.id}:${i}`);if(aliasMeterPosts&&meter(c)&&!c.meterDesign)join(`${c.id}:0`,`${c.id}:2`);}
   for(const n of state.junctions)find(`${n.id}:0`);
   for(const w of state.wires)join(w.a,w.b);
   const groups=new Map();for(const key of parent.keys()){const net=find(key);if(!groups.has(net))groups.set(net,[]);groups.get(net).push(key);}
@@ -197,12 +197,22 @@ export function layoutSchematic(state) {
   }
   const adjacent=new Map();for(const w of state.wires)for(const [a,b] of [[w.a,w.b],[w.b,w.a]]){if(!adjacent.has(a))adjacent.set(a,[]);adjacent.get(a).push(b);}
   const byId=new Map(state.components.map(c=>[c.id,c])),used=new Map();
+  const floating=new Map();
+  let bottom=top;
+  for(const keys of nets.groups.values()){
+    if(keys.some(key=>byId.has(key.split(':')[0])))continue;
+    const orderedKeys=[...keys].sort(ordered);
+    for(const [i,key] of orderedKeys.entries())floating.set(key,{x:100+(i%6)*90,y:bottom+Math.floor(i/6)*80});
+    bottom+=Math.ceil(orderedKeys.length/6)*80;
+  }
   for(const n of [...state.junctions].sort((a,b)=>ordered(a.id,b.id))){
-    const net=nets.find(`${n.id}:0`),ports=[],queue=[[`${n.id}:0`,0]],seen=new Set();let nearest=Infinity;
+    const key=`${n.id}:0`,loose=floating.get(key);
+    if(loose){Object.assign(n,loose);continue;}
+    const net=nets.find(key),ports=[],queue=[[key,0]],seen=new Set();let nearest=Infinity;
     for(const [key,depth] of queue){if(seen.has(key)||depth>nearest)continue;seen.add(key);const [id,index]=key.split(':'),c=byId.get(id);if(c){nearest=depth;ports.push(componentTerminal(c,Number(index)));continue;}for(const key2 of adjacent.get(key)??[])queue.push([key2,depth+1]);}
     const locations=anchors.get(net)??ports,x=median(locations.map(p=>p.x)),y=median(ports.length?ports.map(p=>p.y):locations.map(p=>p.y));
     Object.assign(n,{x:Math.round(x/10)*10,y:ports.length?y:Math.round(y/10)*10});
-    const key=`${n.x}:${n.y}`,count=used.get(key)??0;used.set(key,count+1);if(count)n.y+=count*24;
+    const position=`${n.x}:${n.y}`,count=used.get(position)??0;used.set(position,count+1);if(count)n.y+=count*24;
     for(let attempt=0;attempt<20;attempt++){const box=state.components.map(componentHitBounds).find(b=>n.x>b.x-10&&n.x<b.x+b.width+10&&n.y>b.y-10&&n.y<b.y+b.height+10);if(!box)break;const candidates=[{x:box.x-20,y:n.y},{x:box.x+box.width+20,y:n.y},{x:n.x,y:box.y-20},{x:n.x,y:box.y+box.height+20}];candidates.sort((a,b)=>Math.hypot(a.x-n.x,a.y-n.y)-Math.hypot(b.x-n.x,b.y-n.y));Object.assign(n,candidates[0]);}
   }
   return nets;

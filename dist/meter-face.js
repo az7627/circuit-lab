@@ -1,5 +1,5 @@
-import {meterControlOption,meterControlOptions,meterScaleParameters} from './meter-controls.js?v=2.12.1-beta.2';
-import {compileScale,formatScaleValue,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.1-beta.2';
+import {meterControlOption,meterControlOptions,meterScaleParameters} from './meter-controls.js?v=2.12.1-beta.3';
+import {compileScale,formatScaleValue,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.1-beta.3';
 
 export const surfaceKinds={case:'外壳',dial:'指针表盘',text:'文字标签',control:'操作控件',indicator:'实物元件',jack:'接线柱'};
 export const faceLimit=80;

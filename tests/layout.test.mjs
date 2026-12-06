@@ -118,8 +118,12 @@ test('nested series and parallel groups retain orthogonal routes at fractional l
 test('wire-node reduction keeps low-range meter ports, open switches and loose-node chains',()=>{
   const state=regressionScene();state.components.find(c=>c.id==='s1').closed=false;state.wires.find(w=>w.a==='v1:0').a='v1:2';
   state.junctions.push({id:'n1',x:0,y:0},{id:'n2',x:50,y:50});const old=state.wires[0].b;state.wires[0].b='n1:0';state.wires.push({id:'w9',a:'n1:0',b:'n2:0'},{id:'w10',a:'n2:0',b:old});
-  const wires=connections(state),nets=circuitNets(state);assert.equal(nets.find('v1:0'),nets.find('v1:2'));assert.equal(nets.find('e1:0'),nets.find(old));
-  convertView(state,'schematic');assert.deepEqual(connections(state),wires);assert.equal(countWireCrossings(state),0);assert.equal(solveCircuit(state.components,state.wires,state.junctions).current,0);
+  const nets=circuitNets(state);assert.equal(nets.find('v1:0'),nets.find('v1:2'));assert.equal(nets.find('e1:0'),nets.find(old));
+  convertView(state,'schematic');
+  assert.equal(state.junctions.length,0);
+  assert.ok(state.wires.some(w=>w.a==='v1:2'||w.b==='v1:2'));
+  const after=circuitNets(state);assert.equal(after.find('e1:0'),after.find(old));
+  assert.equal(countWireCrossings(state),0);assert.equal(solveCircuit(state.components,state.wires,state.junctions).current,0);
 });
 
 test('small physical drag steps change the cable continuously and returning restores its trace',()=>{
@@ -183,13 +187,18 @@ test('preview repairs only the obstructed span while preserving the distant hand
   assert.deepEqual(route.physicalVia.slice(0,3),trace.slice(0,3));assert.deepEqual(route.physicalVia.slice(-3),trace.slice(-3));assert.deepEqual(connections(state),connections(before));
 });
 
-test('moving an unattached ammeter or junction across a closed loop preserves all wires in either view',()=>{
+test('moving an unattached ammeter or junction across a closed loop preserves topology and only detours around schematic symbols',()=>{
   for(const mode of ['physical','schematic'])for(const id of ['a9','n9']){
     const state=releaseScene();if(mode==='schematic')convertView(state,mode);
     state.components.push(component('a9','ammeter',800,0));state.junctions.push({id:'n9',x:800,y:0});const before=clone(state),session={};
-    for(let i=1;i<=40;i++){moveItem(state,id,{x:800-900*i/40,y:500*i/40},before,{preview:true,session});assert.deepEqual(state.wires,before.wires,`${mode} ${id} step ${i}`);}
-    moveItem(state,id,{},before,{finalize:true,session});assert.deepEqual(state.wires,before.wires);
-    const moved=clone(state);moveItem(state,id,{x:300,y:100,...(id==='a9'?{angle:90}:{})},moved);assert.deepEqual(state.wires,before.wires);
+    for(let i=1;i<=40;i++){
+      moveItem(state,id,{x:800-900*i/40,y:500*i/40},before,{preview:true,session});
+      assert.deepEqual(connections(state),connections(before));
+      if(mode==='physical'||id==='n9')assert.deepEqual(state.wires,before.wires,`${mode} ${id} step ${i}`);
+    }
+    const preview=clone(state.wires);
+    moveItem(state,id,{},before,{finalize:true,session});assert.deepEqual(state.wires,preview);
+    moveItem(state,id,{x:800,y:0},before);assert.deepEqual(state.wires,before.wires);
     assert.equal(solveCircuit(state.components,state.wires,state.junctions).current,.6);
   }
 });

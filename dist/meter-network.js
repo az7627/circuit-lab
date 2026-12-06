@@ -1,6 +1,6 @@
-import {customMeterInput,meterPartComponent,meterPosts,meterRuntimeFields,meterSpecification} from './meter-design.js?v=2.12.1-beta.2';
-import {dynamicMeterFields} from './meter-controls.js?v=2.12.1-beta.2';
-import {componentTerminalIndices,socketFields} from './terminals.js?v=2.12.1-beta.2';
+import {customMeterInput,meterPartComponent,meterPosts,meterRuntimeFields,meterSpecification} from './meter-design.js?v=2.12.1-beta.3';
+import {dynamicMeterFields} from './meter-controls.js?v=2.12.1-beta.3';
+import {componentTerminalIndices,socketFields} from './terminals.js?v=2.12.1-beta.3';
 
 export function expandMeterNetwork(components,wires,junctions){
   if(!Array.isArray(components)||!Array.isArray(wires)||!Array.isArray(junctions))return null;

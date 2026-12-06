@@ -1,8 +1,8 @@
-import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.1-beta.2';
-import {upgradeStoredState} from './visuals.js?v=2.12.1-beta.2';
-import {componentTerminalIndices,socketConnections,socketFields,usesPluggedTerminal} from './terminals.js?v=2.12.1-beta.2';
-import {normalizeMeterLibrary,normalizeMeterRuntime,normalizeMeterTemplate} from './meter-design.js?v=2.12.1-beta.2';
-import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.12.1-beta.2';
+import {acFrequency,definitions,isAlternatingSource,isVoltageSource,validAcFrequency,validComponentValue,validInternalResistance,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.1-beta.3';
+import {upgradeStoredState} from './visuals.js?v=2.12.1-beta.3';
+import {componentTerminalIndices,socketConnections,socketFields,usesPluggedTerminal} from './terminals.js?v=2.12.1-beta.3';
+import {normalizeMeterLibrary,normalizeMeterRuntime,normalizeMeterTemplate} from './meter-design.js?v=2.12.1-beta.3';
+import {KETTLE_MODEL,validWaterVolume} from './thermal.js?v=2.12.1-beta.3';
 export const clone=value=>JSON.parse(JSON.stringify(value));
 /** Editing can delete a part that an inactive drawing still references. Its
  * wiring cache is disposable; the active circuit and surviving poses are not.
@@ -84,7 +84,7 @@ export function normalizeState(input){
       let circuit=null;if(layout.wires!==undefined||layout.junctions!==undefined){circuit=normalizeState({...d,layouts:undefined,wires:layout.wires,junctions:layout.junctions});if(!circuit)return null;}
       const layoutIds=new Set([...d.components.map(c=>c.id),...(circuit?.junctions??d.junctions).map(n=>n.id)]);
       const poses={};for(const [id,p] of Object.entries(layout.poses)){if(!layoutIds.has(id))continue;if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||(p.angle!==undefined&&![0,90,180,270].includes(p.angle))||(p.physicalFlip!==undefined&&typeof p.physicalFlip!=='boolean'))return null;poses[id]={x:p.x,y:p.y,...(p.angle!==undefined?{angle:p.angle}:{}),...(p.physicalFlip!==undefined?{physicalFlip:p.physicalFlip}:{})};}
-      if(layout.version!==undefined&&(!Number.isSafeInteger(layout.version)||layout.version<1||layout.version>5))return null;
+      if(layout.version!==undefined&&(!Number.isSafeInteger(layout.version)||layout.version<1||layout.version>6))return null;
       if(layout.automatic!==undefined&&typeof layout.automatic!=='boolean')return null;
       if(layout.signature!==undefined&&(typeof layout.signature!=='string'||layout.signature.length>200000))return null;
       const view=layout.view;if(view&&(!Number.isFinite(view.x)||!Number.isFinite(view.y)||!Number.isFinite(view.zoom)||view.zoom<=0||view.zoom>5))return null;layouts[mode]={poses,...(circuit?{wires:circuit.wires,junctions:circuit.junctions}:{}),...(layout.version!==undefined?{version:layout.version}:{}),...(layout.automatic!==undefined?{automatic:layout.automatic}:{}),...(layout.signature!==undefined?{signature:layout.signature}:{}),...(view?{view:{x:view.x,y:view.y,zoom:view.zoom}}:{})};

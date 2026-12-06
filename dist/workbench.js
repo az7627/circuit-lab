@@ -1,35 +1,36 @@
-import {convertView,routeCircuit,moveItem,schematicSnap,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.12.1-beta.2';
-import {isMeter,meterConnection,meterFaceReadouts,meterScale,meterValue,visibleTerminals,terminalLabel} from './meters.js?v=2.12.1-beta.2';
-import {commonMeterPost,dualRangeMeterDesign,meterRuntimeFields,meterPartComponent,partSettings,formatMeterNumber,meterControlPart,meterDesignLimits,meterPosts,meterUnit,normalizeMeterRuntime} from './meter-design.js?v=2.12.1-beta.2';
-import {applyMeterControl,meterControlValue,physicalPartType} from './meter-controls.js?v=2.12.1-beta.2';
-import {rangeDetentLabel} from './meter-face.js?v=2.12.1-beta.2';
-import {newSymbolItem,symbolItemArt,symbolStrokeLimit} from './meter-symbol.js?v=2.12.1-beta.2';
-import {canvasPoint,drawnSymbolShape,hitSymbolItem,symbolHandles,symbolHints,symbolPlaceTools,symbolShapeTools,symbolShortcuts,symbolTools,transformSymbol,worldPoint} from './symbol-canvas.js?v=2.12.1-beta.2';
-import {bindMeterEditor,designPartDetail,designPartLabel,designPartName,switchMeterWiringView} from './meter-editor.js?v=2.12.1-beta.2';
-import {acFrequency,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isSelectorSwitch,isVoltageSource,rangeSwitchThrows,switchThrowCount,validAcFrequency,validComponentValue,validInternalResistance,validSwitchPosition,validSwitchThrows} from './models.js?v=2.12.1-beta.2';
-import {symbol,schematicMeterControls,schematicTerminalLeads,thumbnail} from './symbols.js?v=2.12.1-beta.2';
-import {physicalSymbol,physicalMeterControls,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.12.1-beta.2';
+import {convertView,routeCircuit,moveItem,schematicSnap,planSchematicLead,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.12.1-beta.3';
+import {isMeter,meterConnection,meterFaceReadouts,meterScale,meterValue,visibleTerminals,terminalLabel} from './meters.js?v=2.12.1-beta.3';
+import {commonMeterPost,dualRangeMeterDesign,meterRuntimeFields,meterPartComponent,partSettings,formatMeterNumber,meterControlPart,meterDesignLimits,meterPosts,meterUnit,normalizeMeterRuntime} from './meter-design.js?v=2.12.1-beta.3';
+import {applyMeterControl,meterControlValue,physicalPartType} from './meter-controls.js?v=2.12.1-beta.3';
+import {rangeDetentLabel} from './meter-face.js?v=2.12.1-beta.3';
+import {newSymbolItem,symbolItemArt,symbolStrokeLimit} from './meter-symbol.js?v=2.12.1-beta.3';
+import {canvasPoint,drawnSymbolShape,hitSymbolItem,symbolHandles,symbolHints,symbolPlaceTools,symbolShapeTools,symbolShortcuts,symbolTools,transformSymbol,worldPoint} from './symbol-canvas.js?v=2.12.1-beta.3';
+import {bindMeterEditor,designPartDetail,designPartLabel,designPartName,switchMeterWiringView} from './meter-editor.js?v=2.12.1-beta.3';
+import {acFrequency,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isSelectorSwitch,isVoltageSource,rangeSwitchThrows,switchThrowCount,validAcFrequency,validComponentValue,validInternalResistance,validSwitchPosition,validSwitchThrows} from './models.js?v=2.12.1-beta.3';
+import {symbol,schematicMeterControls,schematicTerminalLeads,thumbnail} from './symbols.js?v=2.12.1-beta.3';
+import {physicalSymbol,physicalMeterControls,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.12.1-beta.3';
 import {icons,icon} from './icons.js?v=2.10.0-beta.5';
-import {componentTerminal,componentBounds,componentHitBounds,customMeterOffset,labelOffset,fitCamera,viewportGeometry,panCamera,schematicGrid,schematicPoint,schematicPose} from './visuals.js?v=2.12.1-beta.2';
-import {wirePoints,projectOnWire,splitWire,simplifyTrace,tracedRoute,nearestConnection} from './wiring.js?v=wire-curve-1';
-import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.12.1-beta.2';
-import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.12.1-beta.2';
-import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.12.1-beta.2';
+import {componentTerminal,componentBounds,componentHitBounds,customMeterOffset,labelOffset,fitCamera,viewportGeometry,panCamera,schematicGrid,schematicPoint,schematicPose} from './visuals.js?v=2.12.1-beta.3';
+import {wirePoints,splitWire,simplifyTrace,tracedRoute,nearestConnection} from './wiring.js?v=2.12.1-beta.3';
+import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.12.1-beta.3';
+import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.12.1-beta.3';
+import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.12.1-beta.3';
 import {BellAudio} from './audio.js?v=2.6';
 import {RotorMotion} from './motion.js?v=2.6';
-import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.12.1-beta.2';
+import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.12.1-beta.3';
 import {saveFile,androidSystemBars,systemDesktop} from './platform.js?v=2.9.1';
 import {zoomView,startPinch,movePinch} from './camera.js';
-import {schematicJunctionDots} from './connections.js?v=2.12.1-beta.2';
-import {CircuitSimulation} from './simulation.js?v=2.12.1-beta.2';
+import {schematicCrossingGaps,schematicJunctionDots} from './connections.js?v=2.12.1-beta.3';
+import {circuitNets} from './topology.js?v=2.12.1-beta.3';
+import {CircuitSimulation} from './simulation.js?v=2.12.1-beta.3';
 import {bindLibraryDrag} from './library-drag.js?v=2.10.0-beta.4';
-import {renderBoardLayer} from './wire-renderer.js?v=2.12.1-beta.2';
+import {renderBoardLayer} from './wire-renderer.js?v=2.12.1-beta.3';
 import {physicalWireCurve,physicalWirePolyline,straightWire} from './cable-curve.js?v=wire-display-3';
-import {bindModalBackdropDrag,bindWindowGestures} from './window-gestures.js?v=2.12.1-beta.2';
+import {bindModalBackdropDrag,bindWindowGestures} from './window-gestures.js?v=2.12.1-beta.3';
 import {displayReadings} from './readings.js';
 import {uiScale,normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
-import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketConnections,socketFields,socketPins} from './terminals.js?v=2.12.1-beta.2';
-import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.12.1-beta.2';
+import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketConnections,socketFields,socketPins} from './terminals.js?v=2.12.1-beta.3';
+import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.12.1-beta.3';
 
 if(location.protocol==='circuit:'||globalThis.Capacitor?.getPlatform?.()==='android'){
   document.querySelector('.settings-backup p').textContent='实验保存在当前设备。导出备份可保留全部实验与归档内容。';
@@ -488,7 +489,43 @@ function duplicateSelectedSymbol(){
   if(!next){toast('符号图形已达数量上限');return;}
   pushHistory();state.components.push(next);selected=next.id;update({route:false});
 }
+let wiringTargets=null,previewLead=null;
+function wireSnap(point){
+  if(!wiringTargets){
+    const {plugged}=socketConnections(state.components);
+    const terminals=state.components.filter(c=>!plugged.has(c.id))
+      .flatMap(c=>visibleTerminals(c,state.wires,state.viewMode).map(i=>`${c.id}:${i}`));
+    const nets=circuitNets(state,{aliasMeterPosts:false});
+    const networks=new Map(state.wires.map(w=>[w.id,nets.find(w.a)]));
+    wiringTargets={keys:[...terminals,...state.junctions.map(n=>`${n.id}:0`)],network:id=>networks.get(id)};
+  }
+  const scale=viewportGeometry(camera,zoom,$('boardWrap').getBoundingClientRect()).scale;
+  const {keys,network}=wiringTargets;
+  return nearestConnection(state.wires,keys,point,terminalPoint,state.viewMode,10/scale,displayedWirePoints,{network,ambiguity:2/scale,terminalTolerance:Math.max(14,11/scale)});
+}
+
+function wiringPreview(source,snap,point){
+  const target=snap?.terminal;
+  const endpoint=snap?.wire?snap.point:schematicPoint(point);
+  const key=target??`${snap?.wire??''}/${endpoint.x}/${endpoint.y}`;
+  if(previewLead?.source===source&&previewLead.key===key)return previewLead.points;
+  const tap=getWire(snap?.wire);
+  const tapAxis=tap?(Math.abs(snap.points[snap.segment].y-snap.points[snap.segment+1].y)<.001?'x':'y'):null;
+  const points=planSchematicLead(state,source,target,{point:endpoint,tap,tapAxis});
+  previewLead={source,key,points};
+  return points;
+}
+
+function crossingMask(wire,points,gaps){
+  if(!gaps)return '';
+  const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+  const x=Math.min(...xs)-8,y=Math.min(...ys)-8,width=Math.max(...xs)-x+8,height=Math.max(...ys)-y+8;
+  const bounds=`x="${x}" y="${y}" width="${width}" height="${height}"`;
+  return `<mask id="crossing-${wire.id}" maskUnits="userSpaceOnUse" ${bounds}><rect ${bounds} fill="white"/>${[...gaps.values()].map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="black"/>`).join('')}</mask>`;
+}
+
 function renderBoard(){
+  wiringTargets=null;previewLead=null;
   const physical=state.viewMode==='physical';
   const plugs=socketConnections(state.components),surfaceControls=!editingMeter&&tool==='select';
   if(physical)prepareCableDisplay();
@@ -496,7 +533,14 @@ function renderBoard(){
   const defs='<defs><radialGradient id="lampGlow"><stop offset="0" stop-color="#ffd477" stop-opacity=".9"/><stop offset=".55" stop-color="#ffde9b" stop-opacity=".3"/><stop offset="1" stop-color="#ffe69b" stop-opacity="0"/></radialGradient></defs>';
   const parts=!physical?state.components.map(schematicPose):editingMeter&&meterEditor.layer==='face'?[...state.components].sort((a,b)=>Number(b.surfaceItem.kind==='case')-Number(a.surfaceItem.kind==='case')):state.components;
   const components=parts.map(c=>{const reading=solution.components[c.id],meter=isMeter(c.type),input=meter?meterConnection(c,state.wires):null,box=physical?physicalHitBounds(c):componentHitBounds(c),l=physical?physicalLabelOffset(c):labelOffset(c),detail=componentDetail(c,reading,input),appearance={plugged:plugs.plugged.has(c.id),ports:visibleTerminals(c,state.wires,state.viewMode,{includeUnused:tool!=='select'}),power:Math.abs(componentPower(c,reading)),current:reading?.current??0,voltage:reading?.voltage??0,meterReading:c.meterDesign?meterValue(c,reading,input):null,meterType:input?.type,uncalibrated:input?.uncalibrated,coils:reading?.coils,internal:reading?.internal,wiredPosts:input?.wiredPosts,renderRotor:(id,reading)=>fan({id,x:0,y:0},reading),alternating:!c.meterDesign&&reading?.alternating,motion:store.data.settings.motion,time:performance.now()/1000,range:input?.range,detachControls:surfaceControls,interactiveControls:false,symbolPreview:c.symbolItem?meterEditor.artworkPreview(c):undefined,surfacePreview:c.surfaceItem?meterEditor.artworkPreview(c):undefined};return `<g class="component-group ${c.symbolItem?'symbol-art-edit ':''}${selected===c.id?'selected':''}"${c.symbolItem?` data-symbol-kind="${c.symbolItem.kind}"${symbolTextEdit?.id===c.id?' data-inline-edit="true"':''}`:''} data-component="${c.id}" role="button" tabindex="0" aria-label="${esc(componentName(c))} ${esc(label(c))}，${esc(detail)}"><rect class="component-hit" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="transparent"/>${c.meterDesign?`<title>${esc(componentName(c))}</title>`:''}<rect class="component-outline" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="8"/><g class="${physical?'physical-symbol':'component-symbol'}" transform="translate(${c.x} ${c.y}) rotate(${c.angle})${physical&&c.physicalFlip?' scale(-1 1)':''}">${physical?physicalSymbol(c,appearance):symbol(c,appearance)+(appearance.plugged?'':schematicTerminalLeads(c,appearance.ports))}</g>${c.type==='motor'?fan(c,reading)+(physical?'':`<text class="motor-letter" x="${c.x}" y="${c.y+8}">M</text>`):''}${!physical&&meter&&!c.meterDesign?.symbol?`<text class="meter-letter" x="${c.x}" y="${c.y+8}">${input.uncalibrated?'G':meterUnit(input.type)}</text>`:''}${boardComponentLabels(c,physical,l,detail)}</g>`;}).join('');
-  const wires=state.wires.map((w,index)=>{const points=wirePoints(w,terminalPoint,state.viewMode),path=physical?displayedCable(w,points).path:straightWire(points),current=solution.wires[w.id]??0,hits=physical?'':points.slice(1).map((p,i)=>{const a=points[i];return `<rect class="wire-segment-hit" width="${Math.hypot(p.x-a.x,p.y-a.y)}" height="14" y="-7" transform="translate(${a.x} ${a.y}) rotate(${Math.atan2(p.y-a.y,p.x-a.x)*180/Math.PI})"/>`;}).join(''),color=['#ce6b59','#597da9','#659185','#b68b51'][index%4];return `<g data-wire="${w.id}" role="button" tabindex="0" aria-label="导线 ${w.id}" style="--wire-color:${color}">${hits}${physical?`<path class="physical-wire-shadow" d="${path}"/>`:''}<path class="wire-base ${selected===w.id?'selected':''}" d="${path}"/>${physical?`<path class="physical-wire-highlight" d="${path}"/>`:''}<path class="wire-hit" d="${path}"/>${state.showCurrent&&Math.abs(current)>1e-8?`<path class="wire-flow ${current<0?'reverse':''}" d="${path}"/>`:''}</g>`;}).join('');
+  const gaps=physical?null:schematicCrossingGaps(state,terminalPoint);
+  const wires=state.wires.map((w,index)=>{
+    const points=wirePoints(w,terminalPoint,state.viewMode),path=physical?displayedCable(w,points).path:straightWire(points),current=solution.wires[w.id]??0;
+    const hits=physical?'':points.slice(1).map((p,i)=>{const a=points[i];return `<rect class="wire-segment-hit" width="${Math.hypot(p.x-a.x,p.y-a.y)}" height="14" y="-7" transform="translate(${a.x} ${a.y}) rotate(${Math.atan2(p.y-a.y,p.x-a.x)*180/Math.PI})"/>`;}).join('');
+    const mask=crossingMask(w,points,gaps?.get(w.id)),masked=mask?` mask="url(#crossing-${w.id})"`:'';
+    const color=['#ce6b59','#597da9','#659185','#b68b51'][index%4];
+    return `<g data-wire="${w.id}" role="button" tabindex="0" aria-label="导线 ${w.id}" style="--wire-color:${color}">${mask}${hits}${physical?`<path class="physical-wire-shadow" d="${path}"/>`:''}<path class="wire-base ${selected===w.id?'selected':''}" d="${path}"${masked}/>${physical?`<path class="physical-wire-highlight" d="${path}"/>`:''}<path class="wire-hit" d="${path}"/>${state.showCurrent&&Math.abs(current)>1e-8?`<path class="wire-flow ${current<0?'reverse':''}" d="${path}"${masked}/>`:''}</g>`;
+  }).join('');
   const connectedPorts=new Set(state.wires.flatMap(w=>[w.a,w.b]));
   const terminals=state.components.filter(c=>!plugs.plugged.has(c.id)).map(c=>
     visibleTerminals(c,state.wires,state.viewMode,{includeUnused:tool!=='select'}).map(i=>boardTerminalMarkup(c,i,connectedPorts,physical)).join('')).join('');
@@ -504,7 +548,7 @@ function renderBoard(){
   const nodes=state.junctions.map(n=>`<g class="junction-group ${selected===n.id?'selected':''}" data-junction="${n.id}" data-terminal="${n.id}:0" role="button" tabindex="0" aria-label="接线节点 ${n.id.toUpperCase()}"><circle class="junction-hit" cx="${n.x}" cy="${n.y}" r="14"/><circle class="junction-ring" cx="${n.x}" cy="${n.y}" r="11"/><circle class="${physical?'junction-dot':'junction-anchor'} ${pendingTerminal===`${n.id}:0`?'pending':''}" cx="${n.x}" cy="${n.y}" r="5"/></g>`).join('');
   const empty=!state.components.length&&!state.junctions.length?`<g class="empty-board"><text class="canvas-empty" x="${camera.x}" y="${camera.y-15}">一个想法，一次新的实验。</text><text class="canvas-empty" x="${camera.x}" y="${camera.y+15}" style="font-size:11px">${editingSymbol()?'添加图形、接线柱或用画笔绘制':'添加元件开始搭建 · 拖动空白处自由探索'}</text></g>`:'';
   const board=$('board');
-  if(!board.querySelector('[data-layer="wires"]'))board.innerHTML=defs+'<g data-layer="components"/><g data-layer="cords"/><g data-layer="wires"/><g data-layer="meter-controls"/><g data-layer="terminals"/><path id="wirePreview" class="wire-preview"/><g data-layer="symbol-preview"/><g data-layer="symbol-selection"/><g data-layer="empty"/>';
+  if(!board.querySelector('[data-layer="wires"]'))board.innerHTML=defs+'<g data-layer="components"/><g data-layer="cords"/><g data-layer="wires"/><g data-layer="meter-controls"/><g data-layer="terminals"/><path id="wirePreview" class="wire-preview"/><circle id="wireSnapHint" r="8" aria-hidden="true" visibility="hidden"/><g data-layer="symbol-preview"/><g data-layer="symbol-selection"/><g data-layer="empty"/>';
   const cords=applianceCords(plugs.connections).map(({id,pins,points})=>`<path class="appliance-cord" data-plug="${id}" data-plug-pins="${pins}" d="${straightWire(points)}"/>`).join('');
   renderBoardLayer(board.querySelector('[data-layer="cords"]'),cords);
   renderBoardLayer(board.querySelector('[data-layer="components"]'),components);
@@ -528,7 +572,15 @@ function renderPreview(){const el=$('wirePreview');if(!el)return;
   preview.innerHTML=drawing?`<g class="component-symbol symbol-draft" transform="translate(${drawing.x} ${drawing.y}) rotate(${drawing.angle})">${symbolItemArt(drawing)}</g>`:'';
   el.classList.toggle('symbol-stroke-preview',gesture?.kind==='symbolStroke');
   if(gesture?.kind==='symbolStroke'){el.setAttribute('d',straightWire(gesture.points));return;}
-if(pendingTerminal&&lastPointer){const p=terminalPoint(pendingTerminal);el.setAttribute('d',state.viewMode==='physical'?straightWire([p,...pendingTrace,lastPointer]):`M${p.x} ${p.y}H${lastPointer.x}V${lastPointer.y}`);}else el.setAttribute('d','');}
+  const snap=pendingTerminal&&lastPointer?wireSnap(lastPointer):null;
+  const hint=$('wireSnapHint'),marked=snap&&!snap.ambiguous&&snap.terminal!==pendingTerminal;
+  hint.setAttribute('visibility',marked?'visible':'hidden');
+  if(marked){hint.setAttribute('cx',snap.point.x);hint.setAttribute('cy',snap.point.y);}
+  el.dataset.snap=snap?.ambiguous?'ambiguous':marked?(snap.terminal?'terminal':'wire'):'';
+  if(!pendingTerminal||!lastPointer||snap?.ambiguous){el.setAttribute('d','');return;}
+  const points=state.viewMode==='physical'?[terminalPoint(pendingTerminal),...pendingTrace,snap?.point??lastPointer]:wiringPreview(pendingTerminal,snap,lastPointer);
+  el.setAttribute('d',straightWire(points));
+}
 function renderReadings(){
   renderPhysics();
   const reading=solution.components[selected],alternating=reading?.alternating||isAlternatingSource(getComponent(selected)?.type);
@@ -903,33 +955,46 @@ function addComponent(key,point,shape){if(!activeId)return;
   const template=meterLibrary().find(meter=>meter.key===key)?.template,type=template?.type??key;if(!Object.hasOwn(definitions,type))return;if(state.components.length>=200){toast('元件较多，请先保存当前实验后继续其他实验。');return;}pushHistory();const num=state.components.filter(c=>c.type===type).reduce((m,c)=>Math.max(m,Number(c.id.slice(1))),0)+1,prefix=definitions[type].idPrefix??({battery:'e',lamp:'l',resistor:'r',switch:'s',ammeter:'a',voltmeter:'v'}[type]??type[0]);const p=point??{x:camera.x+((state.nextId%3)-1)*110,y:camera.y+((Math.floor(state.nextId/3)%2)?45:-45)};const c=component(`${prefix}${num}`,type,Math.round(p.x/10)*10,Math.round(p.y/10)*10,undefined,0);if(template)c.meterDesign=clone(template);else Object.assign(c,store.data.settings.componentPresets[type]);if(state.viewMode==='schematic')Object.assign(c,schematicSnap(state,c,p));state.components.push(c);state.nextId++;state.preset='free';selected=c.id;cancelWire();update();}
 function deleteSelected(id=selected){if(!id)return;pushHistory();if(getWire(id))state.wires=state.wires.filter(w=>w.id!==id);else{state.components=state.components.filter(c=>c.id!==id);for(const layout of Object.values(state.meterLayouts??{}))delete layout[id];for(const c of state.components)if(c.type==='socket')for(const pins of socketPins)if(c[socketFields[pins]]===id)c[socketFields[pins]]=null;state.junctions=state.junctions.filter(n=>n.id!==id);state.wires=state.wires.filter(w=>!w.a.startsWith(id+':')&&!w.b.startsWith(id+':'));}selected=null;pendingTerminal=null;state.preset='free';update();}
 function nextWire(){return `w${Date.now()}${state.nextId++}`;}
-function makeWire(source,target){const wire={id:nextWire(),a:source,b:target};if(state.viewMode==='physical'){const scale=viewportGeometry(camera,zoom,$('boardWrap').getBoundingClientRect()).scale;wire.physicalVia=tracedRoute(pendingTrace,terminalPoint(source),terminalPoint(target),.75/scale);}return wire;}
-function connectTerminal(key){if(!pendingTerminal){beginWire(key);return;}if(pendingTerminal===key){cancelWire();renderBoard();return;}if(state.wires.some(w=>(w.a===pendingTerminal&&w.b===key)||(w.b===pendingTerminal&&w.a===key))){cancelWire();renderBoard();toast('这两个接线端已经连接');return;}if(state.wires.length>=(editingMeter?meterDesignLimits.wires:1000)){toast('已达到导线数量上限。');return;}pushHistory();alignNewSchematicConnection(pendingTerminal,key);state.wires.push(makeWire(pendingTerminal,key));cancelWire();state.preset='free';update();}
-function alignNewSchematicConnection(source,target){
-  if(state.viewMode!=='schematic')return;
-  const used=new Set(state.wires.flatMap(w=>[w.a.split(':')[0],w.b.split(':')[0]]));
-  for(const [from,to] of [[target,source],[source,target]]){
-    const [id,index]=from.split(':'),item=getComponent(id);
-    if(!item||used.has(id)||to.startsWith(id+':'))continue;
-    const pose=schematicSnap(state,item,item,{connection:[Number(index),to]});
-    if(item.x!==pose.x||item.y!==pose.y){Object.assign(item,pose);return;}
+function makeWire(source,target,preview){
+  const wire={id:nextWire(),a:source,b:target};
+  if(state.viewMode==='physical'){
+    const scale=viewportGeometry(camera,zoom,$('boardWrap').getBoundingClientRect()).scale;
+    wire.physicalVia=tracedRoute(pendingTrace,terminalPoint(source),terminalPoint(target),.75/scale);
+  }else{
+    const points=preview??wiringPreview(source,{terminal:target},terminalPoint(target));
+    wire.via=points.slice(1,-1);
   }
+  return wire;
 }
-function placeJunction(point,wireId=null){
-  const scale=viewportGeometry(camera,zoom,$('boardWrap').getBoundingClientRect()).scale;
-  if(!wireId){const {plugged}=socketConnections(state.components),keys=[...state.components.filter(c=>!plugged.has(c.id)).flatMap(c=>visibleTerminals(c,state.wires,state.viewMode).map(i=>`${c.id}:${i}`)),...state.junctions.map(n=>`${n.id}:0`)],snap=nearestConnection(state.wires,keys,point,terminalPoint,state.viewMode,9/scale,displayedWirePoints);if(snap?.terminal){connectTerminal(snap.terminal);return;}if(snap?.wire)wireId=snap.wire;}
+function connectTerminal(key){if(!pendingTerminal){beginWire(key);return;}if(pendingTerminal===key){cancelWire();renderBoard();return;}if(state.wires.some(w=>(w.a===pendingTerminal&&w.b===key)||(w.b===pendingTerminal&&w.a===key))){cancelWire();renderBoard();toast('这两个接线端已经连接');return;}if(state.wires.length>=(editingMeter?meterDesignLimits.wires:1000)){toast('已达到导线数量上限。');return;}pushHistory();state.wires.push(makeWire(pendingTerminal,key));cancelWire();state.preset='free';update();}
+function placeJunction(point){
+  const snap=wireSnap(point);
+  if(snap?.ambiguous){toast('这里有两根未相连的导线，请点其中一根的旁边。');return;}
+  if(snap?.terminal){connectTerminal(snap.terminal);return;}
+  const source=pendingTerminal,target=getWire(snap?.wire);
+  const p=snap?.point??(state.viewMode==='physical'?point:schematicPoint(point));
   if(editingMeter){
     const parts=state.components.filter(c=>c.meterPart).length+state.junctions.length;
-    const added=wireId?(pendingTerminal?2:1):pendingTerminal?1:0;
+    const added=Number(Boolean(target))+Number(Boolean(source));
     if(parts>=meterDesignLimits.parts||state.wires.length+added>meterDesignLimits.wires){toast('内部元件或导线已达到数量上限');return;}
   }
-  const source=pendingTerminal,target=getWire(wireId),hit=target&&projectOnWire(target,point,terminalPoint,state.viewMode,displayedWirePoints);if(target&&!hit)return;const p=hit?.point??(state.viewMode==='physical'?{x:point.x,y:point.y}:schematicPoint(point));
-  if(target){const key=[target.a,target.b].find(k=>{const t=terminalPoint(k);return Math.hypot(t.x-p.x,t.y-p.y)<1;});if(key){connectTerminal(key);return;}}
-  const existing=state.junctions.find(n=>Math.hypot(n.x-p.x,n.y-p.y)<(target?.1:6)),crossing=target?state.wires.filter(w=>{const h=projectOnWire(w,p,terminalPoint,state.viewMode,displayedWirePoints);return h&&h.distance<.1&&splitWire(w,p,terminalPoint,'candidate:0','candidate',state.viewMode,displayedWirePoints);}):[];
-  if((!existing&&state.junctions.length>=500)||state.wires.length+crossing.length+(source?1:0)>1000){toast('节点或导线较多，请先保存当前实验。');return;}
-  if(existing&&!source&&!target){select(existing.id);return;}
-  pushHistory();const n=existing??{id:`n${state.nextId++}`,x:p.x,y:p.y};if(!existing)state.junctions.push(n);const terminal=`${n.id}:0`,ids=new Set(crossing.map(w=>w.id));state.wires=state.wires.flatMap(w=>{if(!ids.has(w.id))return [w];const split=splitWire(w,p,terminalPoint,terminal,nextWire(),state.viewMode,displayedWirePoints);if(!split)return [w];for(const part of split.wires)delete part[state.viewMode==='physical'?'via':'physicalVia'];return split.wires;});
-  if(source&&source!==terminal&&!state.wires.some(w=>(w.a===source&&w.b===terminal)||(w.b===source&&w.a===terminal)))state.wires.push(makeWire(source,terminal));
+  if(state.junctions.length>=500||state.wires.length+Number(Boolean(target))+Number(Boolean(source))>1000){toast('节点或导线较多，请先保存当前实验。');return;}
+  if(target){
+    const end=[target.a,target.b].find(k=>{const t=terminalPoint(k);return Math.hypot(t.x-p.x,t.y-p.y)<1e-6;});
+    if(end){connectTerminal(end);return;}
+  }
+  const preview=source&&state.viewMode==='schematic'?wiringPreview(source,snap,p):null;
+  pushHistory();
+  const n={id:`n${state.nextId++}`,x:p.x,y:p.y},terminal=`${n.id}:0`;
+  state.junctions.push(n);
+  if(target){
+    const split=splitWire(target,p,terminalPoint,terminal,nextWire(),state.viewMode,displayedWirePoints);
+    if(split){
+      for(const part of split.wires)delete part[state.viewMode==='physical'?'via':'physicalVia'];
+      state.wires.splice(state.wires.indexOf(target),1,...split.wires);
+    }
+  }
+  if(source)state.wires.push(makeWire(source,terminal,preview));
   selected=n.id;cancelWire();state.preset='free';update();
 }
 
@@ -957,7 +1022,7 @@ function startBoardGesture(event){
   if((!(picked||comp))||!doubleClickItem(getComponent(id)))lastSwitchClick=null;
   if(tool==='erase'&&id){deleteSelected(id);return;}
   if(tool==='junction'&&terminal){if(state.viewMode==='physical'&&!pendingTerminal){beginWire(terminal.dataset.terminal);gesture={kind:'wire',startX:event.clientX,startY:event.clientY,moved:false};$('board').setPointerCapture(event.pointerId);event.preventDefault();}else connectTerminal(terminal.dataset.terminal);return;}
-  if(tool==='junction'&&wire){placeJunction(pointFromEvent(event),wire.dataset.wire);return;}
+  if(tool==='junction'&&wire){placeJunction(pointFromEvent(event));return;}
   if(id){
     cancelWire();selected=id;renderProperties();renderBoard();
     if(picked||comp||node){
@@ -1190,7 +1255,7 @@ function finishGesture(event,cancelled=false){
     if(!current.moved)return;
     if(!pendingTerminal)return;
     lastPointer=pointFromEvent(event);sampleWire(event);const target=document.elementFromPoint(event.clientX,event.clientY),terminal=target?.closest('[data-terminal]'),wire=target?.closest('[data-wire]');
-    if(terminal)connectTerminal(terminal.dataset.terminal);else if(wire)placeJunction(lastPointer,wire.dataset.wire);else if(target?.closest('#board')&&!target.closest('[data-component]'))placeJunction(lastPointer);else{cancelWire();renderBoard();}return;
+    if(terminal)connectTerminal(terminal.dataset.terminal);else if(wire||(target?.closest('#board')&&!target.closest('[data-component]')))placeJunction(lastPointer);else{cancelWire();renderBoard();}return;
   }
   if(current.kind==='item'&&current.moved){pushHistory(current.before);update({route:false});}else if(current.moved){saveSoon();}else if(!cancelled&&current.kind==='item')finishItemClick(current.id,event);else if(!cancelled&&current.kind==='blank'){if(tool==='junction')placeJunction(pointFromEvent(event));else if(tool==='select'){select(null);}}
 }

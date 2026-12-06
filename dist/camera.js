@@ -1,4 +1,4 @@
-import {viewportGeometry} from './visuals.js?v=2.12.1-beta.2';
+import {viewportGeometry} from './visuals.js?v=2.12.1-beta.3';
 
 export const clampZoom=value=>Math.max(.05,Math.min(5,value));
 

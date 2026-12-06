@@ -10,6 +10,9 @@ import {normalizeState} from '../dist/data.js';
 import {directTerminalCircuit} from './fixtures/direct-terminal-circuit.mjs';
 import {seriesReturnCircuit} from './fixtures/series-return-circuit.mjs';
 import {countWireCrossings} from '../dist/layout.js';
+import {component,createPreset} from '../dist/models.js';
+import {componentTerminalIndices} from '../dist/terminals.js';
+import {insulatedCrossing,nonPlanarCircuit} from './fixtures/conversion-circuits.mjs';
 
 const electrical=state=>solveCircuit(state.components,state.wires,state.junctions);
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
@@ -32,7 +35,7 @@ test('the three-lamp screenshot converts into nine post-to-post wires without he
 
 test('legacy physical layouts are upgraded once and corrupt inactive wiring is rejected',()=>{
   const state=screenshotCircuit();state.layouts={physical:{version:2,poses:Object.fromEntries(state.components.map(c=>[c.id,{x:c.x,y:c.y,angle:c.angle}]))}};
-  assert.equal(convertView(state,'physical').newLayout,true);assert.equal(state.layouts.physical.version,5);assert.equal(state.junctions.length,0);assert.ok(state.components.every(c=>c.angle===0));
+  assert.equal(convertView(state,'physical').newLayout,true);assert.equal(state.layouts.physical.version,6);assert.equal(state.junctions.length,0);assert.ok(state.components.every(c=>c.angle===0));
   convertView(state,'schematic');assert.equal(convertView(state,'physical').newLayout,false);
   state.layouts.schematic.wires[0].a='missing:0';assert.equal(normalizeState(state),null);
 });
@@ -65,18 +68,110 @@ test('restoring a hand-wired physical view preserves its intentional junctions a
 test('a crossed automatic or legacy physical cache is replanned rather than restored',()=>{
   for(const legacy of [false,true]){
     const state=seriesReturnCircuit(),signature=electricalSignature(state);convertView(state,'physical');const physical=structuredClone(state);convertView(state,'schematic');
-    const cache=state.layouts.physical;if(legacy)delete cache.automatic;cache.wires.forEach(w=>w.physicalVia=[{x:1000,y:1000}]);
+    const cache=state.layouts.physical;cache.version=5;if(legacy)delete cache.automatic;cache.wires.forEach(w=>w.physicalVia=[{x:1000,y:1000}]);
     assert.ok(countWireCrossings({...physical,wires:cache.wires},'physical')>0);
     assert.equal(convertView(state,'physical').newLayout,true);assert.equal(electricalSignature(state),signature);assert.equal(countWireCrossings(state,'physical',{sharedRadius:8}),0);assert.equal(state.layouts.physical.automatic,true);
   }
 });
 
-test('failed crossing-free conversion leaves the original circuit and both cached views intact',()=>{
-  const state=directTerminalCircuit();state.components=state.components.filter(c=>c.type==='battery');state.wires=[];state.junctions=Array.from({length:6},(_,i)=>({id:`n${i+1}`,x:(i%3)*200,y:Math.floor(i/3)*300}));
-  let resistor=0,wire=0;const add=(a,b)=>state.wires.push({id:`w${++wire}`,a,b});
-  for(let a=1;a<=3;a++)for(let b=4;b<=6;b++){const id=`r${++resistor}`;state.components.push({...state.components[0],id,type:'resistor',value:20});add(`${id}:0`,`n${a}:0`);add(`${id}:1`,`n${b}:0`);}
-  add('e1:1','n1:0');add('e1:0','n4:0');const original=structuredClone(state);
-  assert.throws(()=>convertView(state,'physical'),error=>error.name==='CircuitLayoutError');assert.deepEqual(state,original);
+// Inspect explicit wire connectivity independently of the router and the solver.
+function terminalNetworks(state){
+  const adjacent=new Map();
+  for(const {a,b} of state.wires){
+    for(const [from,to] of [[a,b],[b,a]]){
+      if(!adjacent.has(from))adjacent.set(from,[]);
+      adjacent.get(from).push(to);
+    }
+  }
+  const terminals=state.components.flatMap(c=>componentTerminalIndices(c).map(i=>`${c.id}:${i}`)).sort();
+  const remaining=new Set(terminals),groups=[];
+  for(const start of terminals){
+    if(!remaining.has(start))continue;
+    const seen=new Set([start]);
+    for(const key of seen)for(const other of adjacent.get(key)??[])seen.add(other);
+    const group=terminals.filter(key=>seen.has(key));
+    for(const key of group)remaining.delete(key);
+    groups.push(group);
+  }
+  return groups;
+}
+
+function assertEquivalent(actual,expected){
+  assert.deepEqual(terminalNetworks(actual),terminalNetworks(expected));
+  const parts=state=>state.components.map(({x,y,angle,physicalFlip,...c})=>c).sort((a,b)=>a.id.localeCompare(b.id));
+  assert.deepEqual(parts(actual),parts(expected));
+  const a=electrical(actual),b=electrical(expected);
+  assert.equal(a.status,b.status);close(a.current,b.current);
+  for(const id of Object.keys(b.components))for(const field of ['voltage','current','power'])close(a.components[id][field],b.components[id][field]);
+}
+
+test('a non-planar multi-branch circuit converts with insulated crossings and survives a saved round trip',()=>{
+  const state=nonPlanarCircuit(),original=structuredClone(state);
+  convertView(state,'physical');
+  assert.ok(countWireCrossings(state,'physical',{sharedRadius:8})>0);
+  assertEquivalent(state,original);
+  const restored=parseExperiment(serializeExperiment(state,'复杂多支路')).state;
+  delete restored.layouts.schematic;
+  convertView(restored,'schematic');assertEquivalent(restored,original);
+  convertView(restored,'physical');assertEquivalent(restored,original);
+  assert.deepEqual(restored.wires,state.wires);
+});
+
+test('rerouting from either view preserves terminal groups, polarity and simulation for teaching circuits',()=>{
+  for(const make of [()=>createPreset('series'),()=>createPreset('parallel'),directTerminalCircuit,voltmeterAndSwitch]){
+    const original=make();
+    for(const source of ['schematic','physical']){
+      const state=structuredClone(original);state.viewMode=source;delete state.layouts;
+      for(const mode of source==='schematic'?['physical','schematic','physical']:['schematic','physical','schematic']){
+        if(state.layouts)delete state.layouts[mode];
+        convertView(state,mode);assertEquivalent(state,original);
+        for(const wire of state.wires)assert.ok(routeIsClear(wirePoints(wire,k=>pointIn(state,k),mode),state,wire,mode),`${source} → ${mode} ${wire.id}`);
+      }
+    }
+  }
+});
+
+function voltmeterAndSwitch(){
+  const state=seriesReturnCircuit();
+  state.components.push(component('v1','voltmeter',500,200));
+  state.components.find(c=>c.id==='s1').closed=false;
+  state.wires.push({id:'w90',a:'v1:2',b:'e1:0'},{id:'w91',a:'v1:1',b:'e1:1'});
+  return state;
+}
+
+test('extra physical cable segments do not create helper elbows in a generated schematic',()=>{
+  const state=directTerminalCircuit(),original=structuredClone(state);state.viewMode='physical';
+  const first=state.wires[0],end=first.b;
+  state.junctions.push({id:'n88',x:75,y:-500},{id:'n89',x:90,y:700});
+  first.b='n88:0';
+  state.wires.push({id:'w88',a:'n88:0',b:'n89:0'},{id:'w89',a:'n89:0',b:end});
+  convertView(state,'schematic');assertEquivalent(state,original);
+  assert.equal(state.junctions.length,0);
+  assert.equal(state.wires.length,original.wires.length);
+  assert.equal(countWireCrossings(state),0);
+});
+
+test('a generated schematic gives independent loose conductors separate rows',()=>{
+  const state=insulatedCrossing(),signature=electricalSignature(state);
+  convertView(state,'physical');
+  delete state.layouts.schematic;
+  convertView(state,'schematic');
+  assert.equal(electricalSignature(state),signature);
+  assert.equal(countWireCrossings(state),0);
+  const lineY=state.wires.map(w=>wirePoints(w,key=>pointIn(state,key)));
+  assert.ok(lineY.every(points=>points.length===2&&points[0].y===points[1].y));
+  assert.equal(new Set(lineY.map(points=>points[0].y)).size,2);
+});
+
+test('converting a meter with both ranges wired does not join the separate posts or discard a local lead',()=>{
+  const state=directTerminalCircuit();
+  state.junctions.push({id:'n88',x:600,y:100},{id:'n89',x:600,y:180});
+  state.wires.push({id:'w88',a:'a1:2',b:'n88:0'},{id:'w89',a:'n88:0',b:'n89:0'},{id:'w90',a:'n89:0',b:'a1:2'});
+  const original=structuredClone(state);
+  assert.equal(electrical(original).status,'invalid');
+  convertView(state,'physical');assertEquivalent(state,original);
+  delete state.layouts.schematic;
+  convertView(state,'schematic');assertEquivalent(state,original);
 });
 
 test('schematic dots mark connected T branches, but omit elbows and insulated crossings',()=>{

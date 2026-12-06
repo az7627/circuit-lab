@@ -1,12 +1,12 @@
-import {isVoltageSource} from './models.js?v=2.12.1-beta.2';
-import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,customMeterOffset,labelOffset,schematicPoint,schematicPose,socketCordPorts} from './visuals.js?v=2.12.1-beta.2';
-import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.1-beta.2';
-import {wirePoints,simplifyTrace} from './wiring.js?v=2.6';
-import {circuitNets,layoutSchematic} from './topology.js?v=2.12.1-beta.2';
-import {arrangeBench} from './bench.js?v=2.12.1-beta.2';
-import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.1-beta.2';
-import {pruneLayoutCaches} from './data.js?v=2.12.1-beta.2';
-import {visibleTerminals} from './meters.js?v=2.12.1-beta.2';
+import {isVoltageSource} from './models.js?v=2.12.1-beta.3';
+import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,customMeterOffset,labelOffset,schematicPoint,schematicPose,socketCordPorts} from './visuals.js?v=2.12.1-beta.3';
+import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.1-beta.3';
+import {wirePoints,simplifyTrace} from './wiring.js?v=2.12.1-beta.3';
+import {circuitNets,layoutSchematic} from './topology.js?v=2.12.1-beta.3';
+import {arrangeBench} from './bench.js?v=2.12.1-beta.3';
+import {electricalSignature,directPhysicalConnections,simplifySchematicConnections} from './connections.js?v=2.12.1-beta.3';
+import {pruneLayoutCaches} from './data.js?v=2.12.1-beta.3';
+import {visibleTerminals} from './meters.js?v=2.12.1-beta.3';
 
 const eps=1e-6,copy=p=>({x:p.x,y:p.y}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inflate=(b,p)=>({x:b.x-p,y:b.y-p,width:b.width+p*2,height:b.height+p*2});
@@ -138,7 +138,7 @@ function peers(wire,routes,nets,mode,sharedRadius=40) {
   return routes.filter(r=>r.wire.id!==wire.id&&(mode==='physical'||nets.find(r.wire.a)!==net)).map(r=>({points:r.points,sharedRadius,shared:own.filter(k=>r.wire.a===k||r.wire.b===k).map(k=>r.points[r.wire.a===k?0:r.points.length-1])}));
 }
 export function countWireCrossings(state,mode=state.viewMode,{sharedRadius=40}={}) {
-  const nets=circuitNets(state),routes=state.wires.map(wire=>({wire,points:wirePoints(wire,k=>pointIn(state,k,mode),mode)}));let total=0;
+  const nets=circuitNets(state,{aliasMeterPosts:false}),routes=state.wires.map(wire=>({wire,points:wirePoints(wire,k=>pointIn(state,k,mode),mode)}));let total=0;
   for(let i=0;i<routes.length;i++)for(const track of peers(routes[i].wire,routes.slice(i+1),nets,mode,sharedRadius))total+=crossingsBetween(routes[i].points,track);
   return total;
 }
@@ -232,7 +232,7 @@ function teachingLabels(state){return state.components.map(c=>{const label=physi
  * terminals were clicked. A terminal only gets a local hook when it faces
  * away from its bus or a component blocks its exit. */
 function netRailPlans(state,mode,selected=null){
-  const nets=circuitNets(state),boxes=[...boxesFor(state,mode),...(mode==='physical'?teachingLabels(state):[])],groups=new Map();
+  const nets=circuitNets(state,{aliasMeterPosts:false}),boxes=[...boxesFor(state,mode),...(mode==='physical'?teachingLabels(state):schematicLabels(state))],groups=new Map();
   const bendCost=mode==='schematic'?220:36;
   const fixed=[];
   for(const wire of [...state.wires].sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}))){const net=nets.find(wire.a);if(selected&&!selected.has(net)){fixed.push({wire,points:wirePoints(wire,k=>pointIn(state,k,mode),mode)});continue;}if(!groups.has(net))groups.set(net,[]);groups.get(net).push(wire);}
@@ -301,25 +301,40 @@ function sharedLength(points,tracks){
   return total;
 }
 
-function routeSchematicLead(state,wire){
-  const a=pointIn(state,wire.a,'schematic'),b=pointIn(state,wire.b,'schematic'),nets=circuitNets(state),net=nets.find(wire.a),boxes=[...boxesFor(state,'schematic',32),...schematicLabels(state)];
+function schematicLeadPoints(state,wire,{localMargin=null,tapAxis=null}={}){
+  const a=pointIn(state,wire.a,'schematic'),b=pointIn(state,wire.b,'schematic'),nets=circuitNets(state,{aliasMeterPosts:false}),net=nets.find(wire.a),boxes=[...boxesFor(state,'schematic',32),...schematicLabels(state)];
+  const bodies=boxesFor(state,'schematic');
   const others=state.wires.filter(w=>w.id!==wire.id&&w.via!==undefined).map(w=>({wire:w,points:wirePoints(w,k=>pointIn(state,k,'schematic'))})),tracks=peers(wire,others,nets,'schematic'),shared=others.filter(r=>nets.find(r.wire.a)===net);
   const da=direction(state,wire.a,'schematic'),db=direction(state,wire.b,'schematic'),start=da?{x:a.x+da.x*24,y:a.y+da.y*24}:a,end=db?{x:b.x+db.x*24,y:b.y+db.y*24}:b;
-  let best=null,quality=null;
+  let best=null,quality=null,bestCrossings=0;
   const accept=path=>{
-    const points=simplifyTrace(path,.001);if(points.length<2||!routeIsClear(points,state,wire,'schematic'))return;
-    const score=[bodyCost(points,boxes,wire),tracks.reduce((sum,t)=>sum+crossingsBetween(points,t),0),lengthOf(points)-sharedLength(points,shared)*.85+Math.max(0,points.length-2)*60];
-    if(!quality||compare(score,quality)<0){best=points;quality=score;}
+    const points=simplifyTrace(path,.001);
+    if(points.length<2||points.some((p,i)=>i&&Math.abs(p.x-points[i-1].x)>eps&&Math.abs(p.y-points[i-1].y)>eps))return;
+    const crossings=tracks.reduce((sum,t)=>sum+crossingsBetween(points,t),0);
+    const parallelTap=tapAxis&&Math.abs(b[tapAxis]-points.at(-2)[tapAxis])>eps;
+    const reuse=tapAxis?0:sharedLength(points,shared)*.85;
+    const score=[bodyCost(points,bodies,wire),bodyCost(points,boxes,wire),lengthOf(points)-reuse+Math.max(0,points.length-2)*60+crossings*180+(parallelTap?120:0)];
+    if(!quality||compare(score,quality)<0){best=points;quality=score;bestCrossings=crossings;}
   };
   const low={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},high={x:Math.max(a.x,b.x),y:Math.max(a.y,b.y)},nearby=boxes.filter(box=>overlap(box,inflate({x:low.x,y:low.y,width:high.x-low.x,height:high.y-low.y},80)));
   const xs=uniqueCoordinates([a.x,b.x,start.x,end.x,low.x-80,high.x+80,...nearby.flatMap(box=>[box.x-2,box.x+box.width+2])]),ys=uniqueCoordinates([a.y,b.y,start.y,end.y,low.y-80,high.y+80,...nearby.flatMap(box=>[box.y-2,box.y+box.height+2])]);
   accept([a,b]);accept([a,{x:a.x,y:b.y},b]);accept([a,{x:b.x,y:a.y},b]);
   for(const y of ys){accept([a,{x:a.x,y},{x:b.x,y},b]);accept([a,start,{x:start.x,y},{x:end.x,y},end,b]);}
   for(const x of xs){accept([a,{x,y:a.y},{x,y:b.y},b]);accept([a,start,{x,y:start.y},{x,y:end.y},end,b]);}
-  if(!quality||quality[0]>eps||quality[1]>eps){
-    const ports=[{owner:wire.a.split(':')[0],origin:a,d:da},{owner:wire.b.split(':')[0],origin:b,d:db}],path=routeOrthogonal(a,b,boxes,tracks,{ports,bendCost:60});if(path)accept(path);
+  if(!quality||quality[0]>eps||bestCrossings>eps){
+    const ports=[{owner:wire.a.split(':')[0],origin:a,d:da},{owner:wire.b.split(':')[0],origin:b,d:db}];
+    const path=routeOrthogonal(a,b,quality?.[0]>eps?bodies:boxes,tracks,{ports,bendCost:60,localMargin});
+    if(path)accept(path);
   }
-  if(best)wire.via=best.slice(1,-1);
+  return best??[a,b];
+}
+
+export function planSchematicLead(state,source,target,{point,tap,tapAxis}={}){
+  const wire={id:'preview',a:source,b:target??'preview:0'};
+  const draft={...state,wires:[...state.wires,wire]};
+  if(!target)draft.junctions=[...state.junctions,{id:'preview',...point}];
+  if(tap)draft.wires.push({id:'tap',a:tap.a,b:wire.b});
+  return schematicLeadPoints(draft,wire,{localMargin:120,tapAxis});
 }
 
 function rememberSchematic(state,signature,automatic){
@@ -333,7 +348,7 @@ function editSchematic(state,options,memo,signature){
   const dirty=state.wires.filter(w=>options.ids?options.ids.has(w.id):w.via===undefined||!memo&&!routeIsClear(wirePoints(w,k=>pointIn(state,k,'schematic')),state,w,'schematic'));
   const selected=new Set(),locked=new Set();
   if(previous){
-    const before=circuitNets(previous),after=circuitNets(state),wired=new Set(previous.wires.flatMap(w=>[before.find(w.a),before.find(w.b)])),parts=new Map(state.components.map(c=>[c.id,c]));
+    const before=circuitNets(previous,{aliasMeterPosts:false}),after=circuitNets(state,{aliasMeterPosts:false}),wired=new Set(previous.wires.flatMap(w=>[before.find(w.a),before.find(w.b)])),parts=new Map(state.components.map(c=>[c.id,c]));
     for(const wire of dirty){
       const a=before.find(wire.a),b=before.find(wire.b),prior=previous.wires.filter(w=>[a,b].includes(before.find(w.a))),endpoints=[wire.a,wire.b].map(key=>parts.get(key.split(':')[0]));
       const anchored=old.has(wire.id)||endpoints.some(c=>!c),measurement=endpoints.some(c=>['ammeter','voltmeter'].includes(c?.type))&&(wired.has(a)||wired.has(b));
@@ -347,7 +362,11 @@ function editSchematic(state,options,memo,signature){
   // established nodes, a measurement probe or a manual node keeps all old paths.
   const replanned=new Set();
   if(selected.size)for(const {wire,points} of netRailPlans(state,'schematic',selected)){if(routeIsClear(points,state,wire,'schematic')){wire.via=points.slice(1,-1);automatic.add(wire.id);replanned.add(wire.id);}}
-  for(const wire of dirty){if(replanned.has(wire.id)&&!options.ids)continue;routeSchematicLead(state,wire);automatic.add(wire.id);}
+  for(const wire of dirty){
+    if(replanned.has(wire.id)&&!options.ids)continue;
+    wire.via=schematicLeadPoints(state,wire).slice(1,-1);
+    automatic.add(wire.id);
+  }
   for(const id of locked)automatic.delete(id);
   rememberSchematic(state,signature,automatic);
 }
@@ -367,7 +386,7 @@ export function routeCircuit(state,mode=state.viewMode,options={}){
 
 /** Every route sees every peer, followed by bounded rip-up / reroute passes. */
 function routeIndividualCircuit(state,mode=state.viewMode,{force=false,ids=null,preservePhysical=false,optimize=false}={}) {
-  const boxes=boxesFor(state,mode),key=mode==='physical'?'physicalVia':'via',nets=circuitNets(state),routes=state.wires.map(wire=>({wire,points:wirePoints(wire,k=>pointIn(state,k,mode),mode)})).sort((a,b)=>a.wire.id.localeCompare(b.wire.id,undefined,{numeric:true})),active=new Set();
+  const boxes=boxesFor(state,mode),key=mode==='physical'?'physicalVia':'via',nets=circuitNets(state,{aliasMeterPosts:false}),routes=state.wires.map(wire=>({wire,points:wirePoints(wire,k=>pointIn(state,k,mode),mode)})).sort((a,b)=>a.wire.id.localeCompare(b.wire.id,undefined,{numeric:true})),active=new Set();
   let initializing=false;const generated=new Set(),references=new Map(routes.map(r=>[r.wire.id,r.points]));
   for(const route of routes){const {wire}=route;if(ids&&!ids.has(wire.id))continue;if(mode==='physical'&&preservePhysical&&wire[key]!==undefined)continue;
     const valid=routeIsClear(route.points,state,wire,mode);if(force||wire[key]===undefined){initializing=true;if(mode==='physical')generated.add(wire.id);const path=plannedRoute(state,wire,mode,boxes,[],force?[]:route.points);if(path)route.points=path;active.add(wire.id);}
@@ -398,7 +417,8 @@ function routeIndividualCircuit(state,mode=state.viewMode,{force=false,ids=null,
     route.wire[key]=route.points.slice(1,-1);
   }
 }
-function saveLayout(state,view,automatic=state.layouts?.[state.viewMode]?.automatic??false){const poses={};for(const item of [...state.components,...state.junctions])poses[item.id]={x:item.x,y:item.y,...('angle' in item?{angle:item.angle}:{}),...(item.physicalFlip!==undefined?{physicalFlip:item.physicalFlip}:{})};return {version:5,automatic,signature:electricalSignature(state),poses,wires:structuredClone(state.wires),junctions:structuredClone(state.junctions),...(view?{view:{...view}}:{})};}
+const layoutVersion=6;
+function saveLayout(state,view,automatic=state.layouts?.[state.viewMode]?.automatic??false){const poses={};for(const item of [...state.components,...state.junctions])poses[item.id]={x:item.x,y:item.y,...('angle' in item?{angle:item.angle}:{}),...(item.physicalFlip!==undefined?{physicalFlip:item.physicalFlip}:{})};return {version:layoutVersion,automatic,signature:electricalSignature(state),poses,wires:structuredClone(state.wires),junctions:structuredClone(state.junctions),...(view?{view:{...view}}:{})};}
 
 // A small set of cable lanes gives predictable work per connection. Crossing
 // penalties are finite: avoiding a crossing must not produce a canvas-size loop.
@@ -541,12 +561,16 @@ function routeTeachingPhysical(state){
 }
 function connectBench(state){
   const original={wires:structuredClone(state.wires),junctions:structuredClone(state.junctions),nextId:state.nextId};
+  const tried=new Set();
   let best=null,quality=null;
   // The same split/join can use any post on its electrical node. Try at most
   // three equivalent hubs and a short post chain; never change a component's
   // terminals or meter range. Crossings are a separate, higher priority cost.
   for(const preference of [{},{preferLoad:true},{preferSupply:true},{preferChain:true}]){
-    Object.assign(state,structuredClone(original));directPhysicalConnections(state,preference);routeTeachingPhysical(state);
+    Object.assign(state,structuredClone(original));directPhysicalConnections(state,preference);
+    const links=state.wires.map(w=>[w.a,w.b].sort().join('/')).sort().join(',');
+    if(tried.has(links))continue;
+    tried.add(links);routeTeachingPhysical(state);
     let detour=0,blocked=0,length=0;
     for(const wire of state.wires){const points=wirePoints(wire,key=>pointIn(state,key,'physical'),'physical'),total=lengthOf(points);length+=total;detour+=Math.max(0,total-distance(points[0],points.at(-1))*1.6-80);blocked+=Number(!routeIsClear(points,state,wire,'physical'));}
     const score=[blocked,countWireCrossings(state,'physical',{sharedRadius:8}),detour,length];
@@ -554,7 +578,7 @@ function connectBench(state){
     if(score[0]===0&&score[1]<eps&&score[2]<eps)break;
   }
   Object.assign(state,best);
-  return quality[0]===0&&quality[1]<eps;
+  return quality;
 }
 function arrangePhysical(state,newIds) {
   const accepted=[];
@@ -565,37 +589,45 @@ function arrangePhysical(state,newIds) {
   for(const n of state.junctions){if(!newIds.has(n.id))continue;for(let attempt=0;attempt<30;attempt++){const box=accepted.find(b=>inside(n,b));if(!box)break;const candidates=[{x:box.x-16,y:n.y},{x:box.x+box.width+16,y:n.y},{x:n.x,y:box.y-16},{x:n.x,y:box.y+box.height+16}];candidates.sort((a,b)=>distance(a,n)-distance(b,n));Object.assign(n,candidates.find(p=>!accepted.some(b=>inside(p,b)))??candidates[0]);}}
 }
 /** Cached hand layouts survive round trips; changed topology is redrawn from its nodes. */
-export function convertView(state,mode,view=null) {
-  const recovery=mode==='physical'?structuredClone(state):null;
+export function convertView(target,mode,view=null) {
+  if(mode===target.viewMode)return {newLayout:false,view:null};
+  const state=structuredClone(target);
   pruneLayoutCaches(state);
-  const rejectCrossings=()=>{for(const key of Object.keys(state))if(!Object.hasOwn(recovery,key))delete state[key];Object.assign(state,recovery);throw Object.assign(new Error('暂时无法生成无交叉的实物布局，原电路已保留。'),{name:'CircuitLayoutError'});};
   // v3 schematic poses remain useful: replace their private wire lanes with
   // shared buses. v3 physical caches came from grid placement and must be
   // regenerated from the circuit structure rather than certified as current.
-  state.layouts??={};const activeMode=state.viewMode??'schematic',oldVersion=state.layouts[activeMode]?.version,legacy=state.layouts[activeMode]&&![3,4,5].includes(oldVersion);
+  state.layouts??={};const activeMode=state.viewMode??'schematic',oldVersion=state.layouts[activeMode]?.version,legacy=state.layouts[activeMode]&&![3,4,5,layoutVersion].includes(oldVersion);
   if(activeMode==='schematic'&&oldVersion===3)routeCircuit(state,'schematic',{force:true});
   state.layouts[activeMode]=saveLayout(state,view);if(legacy)state.layouts[activeMode].version=1;else if(activeMode==='physical'&&[3,4].includes(oldVersion))state.layouts[activeMode].version=oldVersion;const cached=state.layouts[mode],newIds=new Set(),signature=electricalSignature(state);
-  const sameConnections=cached?.signature===signature&&(!cached.wires||!cached.junctions||electricalSignature({...state,wires:cached.wires,junctions:cached.junctions})===signature);
-  const rebuild=mode==='schematic'&&(!cached||![3,4,5].includes(cached.version)||!sameConnections);
+  const actual=cached?.wires&&cached?.junctions&&electricalSignature({...state,wires:cached.wires,junctions:cached.junctions});
+  const sameConnections=(cached?.signature===signature||(cached?.version===5&&state.components.every(c=>cached.poses[c.id])&&actual===signature))&&(!actual||actual===signature);
+  const rebuild=mode==='schematic'&&(!cached||![3,4,5,layoutVersion].includes(cached.version)||!sameConnections);
   const cachedPhysical=mode==='physical'&&sameConnections&&cached?.automatic!==false&&cached?.wires&&cached?.junctions?{...state,viewMode:'physical',wires:cached.wires,junctions:cached.junctions,components:state.components.map(c=>{const p=cached.poses[c.id],copy={...c,...p};if(p&&p.physicalFlip===undefined)delete copy.physicalFlip;return copy;})}:null;
-  const physicalRebuild=mode==='physical'&&(!cached||cached.version!==5||(cachedPhysical&&countWireCrossings(cachedPhysical,'physical')>eps));
-  const restore=(cached?.version===5||(mode==='schematic'&&[3,4].includes(cached?.version)))&&sameConnections&&!rebuild&&!physicalRebuild;
+  const physicalRebuild=mode==='physical'&&(!cached||![5,layoutVersion].includes(cached.version)||(cached.version===5&&cachedPhysical&&countWireCrossings(cachedPhysical,'physical')>eps));
+  const restore=Boolean(cached&&sameConnections&&!rebuild&&!physicalRebuild&&cached.wires&&cached.junctions);
   if(restore&&cached.wires&&cached.junctions){state.wires=structuredClone(cached.wires);state.junctions=structuredClone(cached.junctions);}
   for(const item of [...state.components,...state.junctions]){const pose=cached?.poses?.[item.id];if(pose&&!rebuild){Object.assign(item,pose);if(pose.physicalFlip===undefined)delete item.physicalFlip;}else newIds.add(item.id);}
   state.viewMode=mode;
-  if(rebuild){layoutSchematic(state);for(const wire of state.wires)delete wire.via;}
+  if(rebuild){simplifySchematicConnections(state);layoutSchematic(state);for(const wire of state.wires){delete wire.via;delete wire.physicalVia;}}
   else if(mode==='physical'&&!restore){
     if(physicalRebuild){
-      const connections={wires:structuredClone(state.wires),junctions:structuredClone(state.junctions),nextId:state.nextId};let planned=false;
-      for(const variant of [{},{reverseBranches:true},{spacing:1.35}]){Object.assign(state,structuredClone(connections));arrangeBench(state,variant);if(connectBench(state)){planned=true;break;}}
-      if(!planned)rejectCrossings();
+      const input={components:state.components,wires:state.wires,junctions:state.junctions,nextId:state.nextId};
+      let best=null,quality=null;
+      for(const variant of [{},{reverseBranches:true},{spacing:1.35}]){
+        Object.assign(state,structuredClone(input));arrangeBench(state,variant);
+        const score=connectBench(state);
+        if(!quality||compare(score,quality)<0){quality=score;best={components:state.components,wires:state.wires,junctions:state.junctions,nextId:state.nextId};}
+        if(score[0]===0&&score[1]<eps)break;
+      }
+      Object.assign(state,best);
     }
-    else{arrangePhysical(state,newIds);directPhysicalConnections(state);}
+    else{arrangePhysical(state,newIds);connectBench(state);}
   }
-  if(!restore&&!physicalRebuild)routeCircuit(state,mode,{force:rebuild,preservePhysical:mode==='physical'&&Boolean(cached)});
-  if(mode==='physical'&&!restore&&!physicalRebuild&&countWireCrossings(state,'physical',{sharedRadius:8})>eps&&!connectBench(state))rejectCrossings();
-  if(restore&&mode==='schematic')routeCircuit(state,mode,{force:cached.version===3,preserveSchematic:true});
+  if(mode==='schematic')routeCircuit(state,mode,{force:rebuild||cached?.version===3,preserveSchematic:!rebuild});
+  if(electricalSignature(state)!==signature)throw Object.assign(new Error('视图转换未能保留原电路的接线关系。'),{name:'CircuitLayoutError'});
   state.layouts[mode]=saveLayout(state,cached?.view,mode==='physical'&&physicalRebuild?true:cached?.automatic??false);
+  Object.assign(target,state);
+  if(mode==='schematic')schematicPlans.set(target,schematicPlans.get(state));
   return {newLayout:!cached||rebuild||physicalRebuild,view:rebuild||physicalRebuild?null:cached?.view??null};
 }
 
@@ -674,25 +706,38 @@ function movementCircuit(state,id,before,session) {
   session.circuit={state,before,id,mode:state.viewMode,scope};return scope;
 }
 /** Relax only the moving item's circuit; unrelated circuits retain their traces. */
-export function moveItem(state,id,pose,before,{preview=false,finalize=false,session={}}={}) {
+export function moveItem(state,id,pose,before,{finalize=false,session={}}={}) {
   // Pointer release commits the last rendered preview, including its exact trace.
   if(finalize)return;
   const item=state.components.find(c=>c.id===id)??state.junctions.find(n=>n.id===id);if(!item)return;
-  Object.assign(item,pose);state=movementCircuit(state,id,before,session);if(!state)return;
-  const attached=new Set(),physical=state.viewMode==='physical',boxes=boxesFor(state,state.viewMode),originalItem=before.components.find(c=>c.id===id)??before.junctions.find(n=>n.id===id),strength=originalItem?Math.min(1,(distance(item,originalItem)+(item.angle!==originalItem.angle?80:0))/24):1;session.faces??=new Map();
-  for(const wire of state.wires){const incident=wire.a.split(':')[0]===id||wire.b.split(':')[0]===id,old=before.wires.find(w=>w.id===wire.id);if(!old)continue;
-    if(!physical){if(incident){attached.add(wire.id);delete wire.via;}continue;}
-    let points=wirePoints(wire,k=>pointIn(state,k,'physical'),'physical');
-    const original=wirePoints(old,k=>pointIn(before,k,'physical'),'physical');points=incident?deformCable(original,pointIn(state,wire.a,'physical'),pointIn(state,wire.b,'physical')):original;
-    if(incident){attached.add(wire.id);if(!routeIsClear(points,state,wire,'physical'))points=terminalTangents(points,state,wire,strength);}
-    wire.physicalVia=points.slice(1,-1);
-  }
-  if(physical){
-    const solids=boxesFor(state,'physical',2),nets=circuitNets(state),routes=state.wires.map(wire=>({wire,points:wirePoints(wire,k=>pointIn(state,k,'physical'),'physical')}));
-    for(const route of routes)if(bodyCost(route.points,solids,route.wire)>eps){route.points=repairPhysicalSpan(state,route,routes,nets,boxes,solids);if(bodyCost(route.points,solids,route.wire)>eps)route.points=projectCable(route.points,boxes,route.wire,session.faces);route.wire.physicalVia=route.points.slice(1,-1);}
-    repairPhysicalCrossings(state,routes,nets,boxes,solids);for(const route of routes)route.wire.physicalVia=route.points.slice(1,-1);
+  Object.assign(item,pose);
+  if(state.viewMode==='schematic'){
+    const attached=new Set(),original=new Map(before.wires.map(w=>[w.id,w]));
+    const obstacles=item.type?[...boxesFor({components:[item]},'schematic'),...schematicLabels({components:[item]})]:[];
+    const prefix=id+':',point=key=>pointIn(state,key,'schematic');
+    const oldItem=before.components.find(c=>c.id===id)??before.junctions.find(n=>n.id===id);
+    const moved=item.x!==oldItem?.x||item.y!==oldItem?.y||item.angle!==oldItem?.angle;
+    for(const wire of state.wires){
+      const old=original.get(wire.id);
+      if(!old)continue;
+      if(old.via===undefined)delete wire.via;else wire.via=old.via;
+      if(moved&&(wire.a.startsWith(prefix)||wire.b.startsWith(prefix)||bodyCost(wirePoints(wire,point),obstacles,wire)>eps))attached.add(wire.id);
+    }
+    if(attached.size){
+      for(const wire of state.wires)if(attached.has(wire.id))delete wire.via;
+      routeCircuit(state,'schematic',{ids:attached});
+    }
     return;
   }
-  if(preview)return;
-  routeCircuit(state,state.viewMode,{ids:attached});
+  state=movementCircuit(state,id,before,session);if(!state)return;
+  const boxes=boxesFor(state,'physical'),originalItem=before.components.find(c=>c.id===id)??before.junctions.find(n=>n.id===id),strength=originalItem?Math.min(1,(distance(item,originalItem)+(item.angle!==originalItem.angle?80:0))/24):1;session.faces??=new Map();
+  for(const wire of state.wires){const incident=wire.a.split(':')[0]===id||wire.b.split(':')[0]===id,old=before.wires.find(w=>w.id===wire.id);if(!old)continue;
+    const original=wirePoints(old,k=>pointIn(before,k,'physical'),'physical');
+    let points=incident?deformCable(original,pointIn(state,wire.a,'physical'),pointIn(state,wire.b,'physical')):original;
+    if(incident&&!routeIsClear(points,state,wire,'physical'))points=terminalTangents(points,state,wire,strength);
+    wire.physicalVia=points.slice(1,-1);
+  }
+  const solids=boxesFor(state,'physical',2),nets=circuitNets(state),routes=state.wires.map(wire=>({wire,points:wirePoints(wire,k=>pointIn(state,k,'physical'),'physical')}));
+  for(const route of routes)if(bodyCost(route.points,solids,route.wire)>eps){route.points=repairPhysicalSpan(state,route,routes,nets,boxes,solids);if(bodyCost(route.points,solids,route.wire)>eps)route.points=projectCable(route.points,boxes,route.wire,session.faces);route.wire.physicalVia=route.points.slice(1,-1);}
+  repairPhysicalCrossings(state,routes,nets,boxes,solids);for(const route of routes)route.wire.physicalVia=route.points.slice(1,-1);
 }

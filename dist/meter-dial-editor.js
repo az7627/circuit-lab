@@ -1,8 +1,8 @@
-import {dialProfile,dialProfileLimit,normalizeMeterFace,scaleRuleOperators,surfaceItemArt} from './meter-face.js?v=2.12.1-beta.2';
-import {meterPartLabel,meterPartTypes} from './meter-design.js?v=2.12.1-beta.2';
-import {meterScaleParameters} from './meter-controls.js?v=2.12.1-beta.2';
-import {compileScale,defaultScale,validScaleVariable} from './meter-scale.js?v=2.12.1-beta.2';
-import {meterDialState} from './meters.js?v=2.12.1-beta.2';
+import {dialProfile,dialProfileLimit,normalizeMeterFace,scaleRuleOperators,surfaceItemArt} from './meter-face.js?v=2.12.1-beta.3';
+import {meterPartLabel,meterPartTypes} from './meter-design.js?v=2.12.1-beta.3';
+import {meterScaleParameters} from './meter-controls.js?v=2.12.1-beta.3';
+import {compileScale,defaultScale,validScaleVariable} from './meter-scale.js?v=2.12.1-beta.3';
+import {meterDialState} from './meters.js?v=2.12.1-beta.3';
 
 const $=id=>document.getElementById(id);
 const unbound=['','请选择'];

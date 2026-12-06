@@ -1,4 +1,4 @@
-import {KETTLE_MODEL} from './thermal.js?v=2.12.1-beta.2';
+import {KETTLE_MODEL} from './thermal.js?v=2.12.1-beta.3';
 
 export const definitions = {
   battery: { name: '电源', english: 'DC power', prefix: 'E', note:'电动势与内阻可调 · 支持串联或并联', value: 6, unit: 'V', min: 0, max: 24, step: .5 },

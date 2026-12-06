@@ -137,7 +137,7 @@ test('independent circuits remain separate even when their original positions co
 test('the previous grid cache upgrades without moving the hand-placed schematic',()=>{
   for(const version of [3,4]){
     const state=directTerminalCircuit(),poses=structuredClone(state.components);state.layouts={schematic:{version:3,signature:electricalSignature(state),poses:Object.fromEntries(state.components.map(c=>[c.id,{x:c.x,y:c.y,angle:c.angle}]))},physical:{version,poses:{}}};
-    convertView(state,'physical');assert.equal(state.layouts.physical.version,5);assert.equal(countWireCrossings(state),0);convertView(state,'schematic');assert.deepEqual(state.components,poses);
+    convertView(state,'physical');assert.equal(state.layouts.physical.version,6);assert.equal(countWireCrossings(state),0);convertView(state,'schematic');assert.deepEqual(state.components,poses);
     assert.equal(countWireCrossings(state),0);assert.ok(state.wires.every(w=>wirePoints(w,k=>pointIn(state,k)).length<=4));
   }
 });

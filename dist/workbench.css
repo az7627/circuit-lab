@@ -178,6 +178,7 @@ dialog[open]::backdrop{background:#29223455}
 .heater-coil{fill:none}
 .bell-body{transition:fill .25s}
 .connection-dot{fill:var(--diagram-stroke,#8c78ac);stroke:none;pointer-events:none}
+#wireSnapHint{fill:none;stroke:var(--purple);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
 #board[data-view-mode="schematic"]:not([data-tool="junction"]) .terminal-group.connected:not(.owner-selected):not(:hover):not(:focus-visible) .terminal{opacity:0}
 .junction-anchor{fill:transparent;stroke:transparent;stroke-width:1.5}
 #board[data-tool="junction"] .junction-anchor,.junction-group:hover .junction-anchor,.junction-group.selected .junction-anchor{fill:var(--diagram-fill,#fdfcff);stroke:var(--diagram-stroke,#8c78ac)}

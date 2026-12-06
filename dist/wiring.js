@@ -17,11 +17,23 @@ export function projectOnWire(wire, point, terminalPoint, mode='schematic', rout
   return best;
 }
 /** Snap only an intentional wire endpoint; a passing crossing stays insulated. */
-export function nearestConnection(wires,keys,point,terminalPoint,mode='schematic',tolerance=10,route=wirePoints){
+export function nearestConnection(wires,keys,point,terminalPoint,mode='schematic',tolerance=10,route=wirePoints,{network,ambiguity=1.5,terminalTolerance=tolerance}={}){
   let terminal=null;
-  for(const key of keys){const p=terminalPoint(key),distance=Math.hypot(point.x-p.x,point.y-p.y);if(distance<=tolerance&&(!terminal||distance<terminal.distance))terminal={terminal:key,point:p,distance};}
+  for(const key of keys){const p=terminalPoint(key),distance=Math.hypot(point.x-p.x,point.y-p.y);if(distance<=terminalTolerance&&(!terminal||distance<terminal.distance))terminal={terminal:key,point:p,distance};}
   if(terminal)return terminal;
-  let best=null;for(const wire of wires){const hit=projectOnWire(wire,point,terminalPoint,mode,route);if(hit&&hit.distance<=tolerance&&(!best||hit.distance<best.distance))best={wire:wire.id,...hit};}
+  let best=null;
+  const candidates=[];
+  for(const wire of wires){
+    const hit=projectOnWire(wire,point,terminalPoint,mode,route);
+    if(!hit||hit.distance>tolerance)continue;
+    const candidate={wire:wire.id,...hit};
+    if(network)candidates.push(candidate);
+    if(!best||hit.distance<best.distance)best=candidate;
+  }
+  if(best&&network&&candidates.some(candidate=>network(candidate.wire)!==network(best.wire)&&
+    candidate.distance-best.distance<=ambiguity&&Math.hypot(candidate.point.x-best.point.x,candidate.point.y-best.point.y)<=ambiguity*2)){
+    return {ambiguous:true,point};
+  }
   return best;
 }
 export function splitWire(wire, point, terminalPoint, junctionTerminal, secondId, mode='schematic', displayRoute=wirePoints) {

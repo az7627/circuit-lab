@@ -1,15 +1,15 @@
-import {component,createPreset,definitions,rangeSwitchThrows} from './models.js?v=2.12.1-beta.2';
-import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartLabel,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.1-beta.2';
-import {defaultMeterFace,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.1-beta.2';
-import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.1-beta.2';
-import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.1-beta.2';
-import {dialIssue,openDialEditor} from './meter-dial-editor.js?v=2.12.1-beta.2';
-import {meterDialState} from './meters.js?v=2.12.1-beta.2';
-import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketFields} from './terminals.js?v=2.12.1-beta.2';
-import {routeCircuit} from './layout.js?v=2.12.1-beta.2';
-import {layoutSchematic} from './topology.js?v=2.12.1-beta.2';
-import {symbol,thumbnail} from './symbols.js?v=2.12.1-beta.2';
-import {defaultMeterSymbol,editableMeterSymbol,meterSymbolSides,newSymbolItem,symbolItemArt,symbolItemExtents,symbolItemKinds,symbolItemLimit} from './meter-symbol.js?v=2.12.1-beta.2';
+import {component,createPreset,definitions,rangeSwitchThrows} from './models.js?v=2.12.1-beta.3';
+import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartLabel,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.1-beta.3';
+import {defaultMeterFace,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.1-beta.3';
+import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.1-beta.3';
+import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.1-beta.3';
+import {dialIssue,openDialEditor} from './meter-dial-editor.js?v=2.12.1-beta.3';
+import {meterDialState} from './meters.js?v=2.12.1-beta.3';
+import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketFields} from './terminals.js?v=2.12.1-beta.3';
+import {routeCircuit} from './layout.js?v=2.12.1-beta.3';
+import {layoutSchematic} from './topology.js?v=2.12.1-beta.3';
+import {symbol,thumbnail} from './symbols.js?v=2.12.1-beta.3';
+import {defaultMeterSymbol,editableMeterSymbol,meterSymbolSides,newSymbolItem,symbolItemArt,symbolItemExtents,symbolItemKinds,symbolItemLimit} from './meter-symbol.js?v=2.12.1-beta.3';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');

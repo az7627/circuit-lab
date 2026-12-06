@@ -1,5 +1,5 @@
-import {acFrequency,definitions,isAlternatingSource,isSelectorSwitch,isVoltageSource,switchThrowCount,validSwitchPosition,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.1-beta.2';
-import {KETTLE_MODEL,refillKettle,validWaterVolume} from './thermal.js?v=2.12.1-beta.2';
+import {acFrequency,definitions,isAlternatingSource,isSelectorSwitch,isVoltageSource,switchThrowCount,validSwitchPosition,validAcFrequency,validComponentValue,validInternalResistance} from './models.js?v=2.12.1-beta.3';
+import {KETTLE_MODEL,refillKettle,validWaterVolume} from './thermal.js?v=2.12.1-beta.3';
 
 const number=(key,label,min,max,valid=value=>Number.isFinite(value)&&value>=min&&value<=max)=>({key,label,kind:'slider',min,max,valid});
 const toggle=(key,label)=>({key,label,kind:'toggle',valid:value=>typeof value==='boolean'});

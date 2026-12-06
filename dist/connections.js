@@ -1,8 +1,8 @@
-import {isVoltageSource} from './models.js?v=2.12.1-beta.2';
-import {circuitNets} from './topology.js?v=2.12.1-beta.2';
-import {componentTerminal,terminalOffset} from './visuals.js?v=2.12.1-beta.2';
-import {wirePoints} from './wiring.js?v=2.6';
-import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.1-beta.2';
+import {isVoltageSource} from './models.js?v=2.12.1-beta.3';
+import {circuitNets} from './topology.js?v=2.12.1-beta.3';
+import {componentTerminal,terminalOffset} from './visuals.js?v=2.12.1-beta.3';
+import {wirePoints,simplifyTrace} from './wiring.js?v=2.12.1-beta.3';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.1-beta.3';
 
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
 const degreeOf=state=>{const degree=new Map();for(const w of state.wires)for(const key of [w.a,w.b])degree.set(key,(degree.get(key)??0)+1);return degree;};
@@ -10,7 +10,7 @@ const degreeOf=state=>{const degree=new Map();for(const w of state.wires)for(con
 // A bend or a branch on a cable is not a new electrical connection. This
 // signature survives replacing drawing nodes with real binding posts.
 export function electricalSignature(state) {
-  const nets=circuitNets(state),parts=new Set(state.components.map(c=>c.id)),degree=degreeOf(state);
+  const nets=circuitNets(state,{aliasMeterPosts:false}),parts=new Set(state.components.map(c=>c.id)),degree=degreeOf(state);
   const attachments=new Map();
   for(const {socket,appliance} of socketConnections(state.components)?.connections??[]){
     const ids=attachments.get(socket.id)??[];
@@ -18,15 +18,14 @@ export function electricalSignature(state) {
     attachments.set(socket.id,ids);
   }
   const groups=[...nets.groups.values()].map(keys=>{const floating=!keys.some(k=>parts.has(k.split(':')[0]));return keys.filter(key=>floating||parts.has(key.split(':')[0])||(degree.get(key)??0)<2).sort(ordered);}).filter(keys=>keys.length).sort((a,b)=>ordered(a.join(','),b.join(',')));
-  // Positive range posts are electrically aliased, but they are distinct
-  // physical connections. A range change must invalidate the other view too.
-  const components=state.components.map(c=>[c.id,c.type,...(['ammeter','voltmeter'].includes(c.type)?[[0,2].filter(i=>degree.has(`${c.id}:${i}`))]:[]),...(c.type==='socket'?(attachments.get(c.id)??[null]):[])]).sort((a,b)=>ordered(a[0],b[0]));
+  // Record which meter range is actually wired, including a loose test lead.
+  const components=state.components.map(c=>[c.id,c.type,...(['ammeter','voltmeter'].includes(c.type)?[componentTerminalIndices(c).filter(i=>degree.has(`${c.id}:${i}`))]:[]),...(c.type==='socket'?(attachments.get(c.id)??[null]):[])]).sort((a,b)=>ordered(a[0],b[0]));
   return JSON.stringify([components,groups]);
 }
 
 /** Replace schematic helper nodes with short, direct post-to-post connections. */
 export function directPhysicalConnections(state,{preferSupply=false,preferLoad=false,preferChain=false}={}) {
-  const nets=circuitNets(state),degree=degreeOf(state),parts=new Map(state.components.map(c=>[c.id,c]));
+  const nets=circuitNets(state,{aliasMeterPosts:false}),degree=degreeOf(state),parts=new Map(state.components.map(c=>[c.id,c]));
   const retained=new Set(state.junctions.filter(n=>(degree.get(`${n.id}:0`)??0)<2).map(n=>n.id));
   for(const keys of nets.groups.values())if(!keys.some(key=>parts.has(key.split(':')[0])))for(const key of keys)retained.add(key.split(':')[0]);
   const point=key=>{const [id,index]=key.split(':');return parts.has(id)?componentTerminal(parts.get(id),Number(index),'physical'):state.junctions.find(n=>n.id===id);};
@@ -35,6 +34,13 @@ export function directPhysicalConnections(state,{preferSupply=false,preferLoad=f
   for(const keys of nets.groups.values()){
     // Unused range posts must never become a second positive meter connection.
     const allPorts=keys.filter(key=>degree.has(key)&&(parts.has(key.split(':')[0])||retained.has(key.split(':')[0]))).sort(ordered);
+    if(allPorts.length===1){
+      // A closed local lead still occupies its binding post, including a range input.
+      const members=new Set(keys);
+      for(const wire of state.wires)if(members.has(wire.a))wires.push({...wire});
+      for(const key of keys)if(!parts.has(key.split(':')[0]))retained.add(key.split(':')[0]);
+      continue;
+    }
     const probes=allPorts.filter(key=>parts.get(key.split(':')[0])?.type==='voltmeter');
     const ports=allPorts.filter(key=>!probes.includes(key));
     if(!ports.length)ports.push(...probes.splice(0));
@@ -70,18 +76,43 @@ export function directPhysicalConnections(state,{preferSupply=false,preferLoad=f
   state.wires=wires;state.junctions=state.junctions.filter(n=>retained.has(n.id));
 }
 
+/** Remove cable segmentation when rebuilding a diagram, retaining branch and loose nodes. */
+export function simplifySchematicConnections(state){
+  const nets=circuitNets(state,{aliasMeterPosts:false}),adjacent=new Map();
+  for(const wire of state.wires)for(const key of [wire.a,wire.b]){
+    if(!adjacent.has(key))adjacent.set(key,[]);
+    adjacent.get(key).push(wire);
+  }
+  const wiredNets=new Set(state.components.flatMap(c=>componentTerminalIndices(c).map(i=>nets.find(`${c.id}:${i}`))));
+  const removable=new Set(state.junctions.map(n=>`${n.id}:0`).filter(key=>adjacent.get(key)?.length===2&&wiredNets.has(nets.find(key))));
+  const visited=new Set(),wires=[];
+  for(const wire of state.wires){
+    if(visited.has(wire.id))continue;
+    const a=removable.has(wire.a)?wire.b:wire.a;
+    if(removable.has(a))continue;
+    const branch=[wire];
+    let b=wire.a===a?wire.b:wire.a;
+    visited.add(wire.id);
+    while(removable.has(b)){
+      const next=adjacent.get(b).find(link=>!visited.has(link.id));
+      if(!next)break;
+      visited.add(next.id);
+      branch.push(next);
+      b=next.a===b?next.b:next.a;
+    }
+    if(a===b){
+      for(const segment of branch){wires.push(segment);removable.delete(segment.a);removable.delete(segment.b);}
+    }else wires.push({id:wire.id,a,b});
+  }
+  state.wires=wires;
+  state.junctions=state.junctions.filter(n=>!removable.has(`${n.id}:0`));
+}
+
 /** Filled dots denote actual three-way connections; elbows stay unmarked. */
 export function schematicJunctionDots(state,point) {
-  const nets=circuitNets(state),segments=[],candidates=new Map(),epsilon=.01;
+  const nets=circuitNets(state,{aliasMeterPosts:false}),segments=[],candidates=new Map(),epsilon=.01;
   const add=(p,net)=>candidates.set(`${net}:${Math.round(p.x*100)}:${Math.round(p.y*100)}`,{x:p.x,y:p.y,net});
-  for(const wire of state.wires){const points=wirePoints(wire,point,'schematic'),net=nets.find(wire.a);for(const p of points)add(p,net);for(let i=1;i<points.length;i++)segments.push({a:points[i-1],b:points[i],net});}
-  for(let i=0;i<segments.length;i++)for(const t of segments.slice(i+1)){
-    const s=segments[i];if(s.net!==t.net)continue;
-    const horizontal=Math.abs(s.a.y-s.b.y)<epsilon,otherHorizontal=Math.abs(t.a.y-t.b.y)<epsilon;
-    if(horizontal===otherHorizontal)continue;
-    const h=horizontal?s:t,v=horizontal?t:s,p={x:v.a.x,y:h.a.y};
-    if(p.x>=Math.min(h.a.x,h.b.x)-epsilon&&p.x<=Math.max(h.a.x,h.b.x)+epsilon&&p.y>=Math.min(v.a.y,v.b.y)-epsilon&&p.y<=Math.max(v.a.y,v.b.y)+epsilon)add(p,s.net);
-  }
+  for(const wire of state.wires){const points=simplifyTrace(wirePoints(wire,point,'schematic'),epsilon),net=nets.find(wire.a);for(const p of points)add(p,net);for(let i=1;i<points.length;i++)segments.push({a:points[i-1],b:points[i],net});}
   return [...candidates.values()].filter(p=>{
     const rays=new Set();
     for(const {a,b,net} of segments){if(net!==p.net)continue;const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);if(length<epsilon||Math.abs((p.x-a.x)*dy-(p.y-a.y)*dx)>epsilon*length||(p.x-a.x)*(p.x-b.x)+(p.y-a.y)*(p.y-b.y)>epsilon)continue;
@@ -96,4 +127,23 @@ export function schematicJunctionDots(state,point) {
     }
     return rays.size>=3;
   }).map(({x,y})=>({x,y}));
+}
+
+/** Leave a break in the horizontal conductor at an insulated intersection. */
+export function schematicCrossingGaps(state,point){
+  const nets=circuitNets(state,{aliasMeterPosts:false}),horizontal=[],vertical=[],gaps=new Map(),epsilon=.001;
+  for(const wire of state.wires){
+    const points=simplifyTrace(wirePoints(wire,point),epsilon),net=nets.find(wire.a);
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      if(Math.abs(a.y-b.y)<epsilon)horizontal.push({wire,net,y:a.y,start:Math.min(a.x,b.x),end:Math.max(a.x,b.x)});
+      else if(Math.abs(a.x-b.x)<epsilon)vertical.push({net,x:a.x,start:Math.min(a.y,b.y),end:Math.max(a.y,b.y)});
+    }
+  }
+  for(const h of horizontal)for(const v of vertical){
+    if(h.net===v.net||v.x<=h.start+epsilon||v.x>=h.end-epsilon||h.y<v.start-epsilon||h.y>v.end+epsilon)continue;
+    if(!gaps.has(h.wire.id))gaps.set(h.wire.id,new Map());
+    gaps.get(h.wire.id).set(`${v.x}:${h.y}`,{x:v.x,y:h.y,r:Math.min(7,(v.x-h.start)*.7,(h.end-v.x)*.7)});
+  }
+  return gaps;
 }

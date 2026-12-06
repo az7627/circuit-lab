@@ -1,4 +1,4 @@
-import {definitions} from './models.js?v=2.12.1-beta.2';
+import {definitions} from './models.js?v=2.12.1-beta.3';
 
 export const libraryPresets={
   all:{name:'全部元件'},
