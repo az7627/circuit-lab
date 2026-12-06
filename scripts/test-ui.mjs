@@ -48,7 +48,12 @@ async function checkMergedToolbar(){
   }
 }
 async function clickHeaderAction(id){if(await page.locator('#'+id).evaluate(el=>!!el.closest('#headerActionsMenu')?.hidden))await page.locator('#headerMoreButton').click();await page.locator('#'+id).click();}
-async function setTheme(value){await clickHeaderAction('settingsButton');await page.locator('#themeSetting').selectOption(value);await settle();}
+async function setTheme(value){
+  await clickHeaderAction('settingsButton');
+  const theme=page.locator('#themeSetting');
+  if(!await theme.isVisible())await page.locator('[data-settings-tab="preferences"]').click();
+  await theme.selectOption(value);await settle();
+}
 async function closeSettings(){await page.locator('[data-close="settingsDialog"]').click();await settle();}
 async function checkHeaderMenu(){
   const more=page.locator('#headerMoreButton'),menu=page.locator('#headerActionsMenu');
@@ -64,7 +69,7 @@ async function checkHeaderMenu(){
   await page.keyboard.press('ArrowUp');assert.equal(await page.evaluate(()=>document.activeElement.id),'settingsButton');
   await page.keyboard.press('Escape');assert.equal(await menu.getAttribute('hidden'),'');assert.equal(await page.evaluate(()=>document.activeElement.id),'headerMoreButton');
   await clickHeaderAction('clearButton');assert.equal(await page.locator('#confirmDialog').isVisible(),true);await page.locator('[data-close="confirmDialog"]').last().click();await settle();
-  assert.equal(await page.locator('#helpButton').count(),0);
+  assert.equal(await page.locator('#helpButton,#experimentExamplesButton,#guideDialog').count(),0);
   await more.click();await page.mouse.move(300,500);await settle();await page.screenshot({path:path.join(artifacts,'mobile-header-menu.png')});
   await page.mouse.click(300,700);assert.equal(await more.getAttribute('aria-expanded'),'false');
   await setTheme('dark');await closeSettings();await more.click();await page.mouse.move(300,500);await settle();await page.screenshot({path:path.join(artifacts,'mobile-header-menu-dark.png')});

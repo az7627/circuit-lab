@@ -6,6 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright-core';
+import { createPreset } from '../dist/models.js';
+import { serializeExperiment } from '../dist/files.js';
+import { convertView } from '../dist/layout.js';
 
 const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const artifacts = path.join(root, 'artifacts/desktop', `${process.platform}-${process.arch}`);
@@ -97,12 +100,11 @@ try {
   console.log(`检查${packaged ? '打包后的' : '开发版'}应用：${binary}`);
   await launch();
   assert.equal(await page.locator('#workspace').isVisible(), false);
-  await page.locator('#emptyCreateButton').click();
-  await page.locator('#experimentNameInput').fill('持续集成保存验证');
-  await page.locator('#nameForm').evaluate(form => form.requestSubmit());
-  await page.locator('#experimentExamplesButton').click();
-  await page.locator('[data-guide="series"]').click();
-  await page.locator('#startGuideExperiment').click();
+  const series = createPreset('series');
+  convertView(series, 'physical');
+  await page.locator('#experimentFile').setInputFiles({
+    name: 'series.json', mimeType: 'application/json', buffer: Buffer.from(serializeExperiment(series, '持续集成保存验证'))
+  });
   await page.waitForFunction(() => document.getElementById('activeExperimentName').textContent === '持续集成保存验证');
   await page.locator('[data-component="a1"]').focus();await page.keyboard.press('Enter');
   assert.ok(await page.evaluate(() => parseFloat(document.getElementById('selectedCurrent').textContent) > 0));

@@ -1,11 +1,11 @@
-import {customMeterOffset,lampAppearance,heaterAppearance,meterSymbolLayout,rangeSwitchHalfHeight,rangeSwitchTerminal,schematicTerminalOffset,terminalDrawingOffset} from './visuals.js?v=2.12.1-beta.1';
-import {rangeSwitchThrows} from './models.js?v=2.12.1-beta.1';
-import {componentTerminalIndices} from './terminals.js?v=2.12.1-beta.1';
+import {customMeterOffset,lampAppearance,heaterAppearance,meterSymbolLayout,rangeSwitchHalfHeight,rangeSwitchTerminal,schematicTerminalOffset,terminalDrawingOffset} from './visuals.js?v=2.12.1-beta.2';
+import {rangeSwitchThrows} from './models.js?v=2.12.1-beta.2';
+import {componentTerminalIndices} from './terminals.js?v=2.12.1-beta.2';
 import {ledLevel} from './led.js';
 import {bellResponse} from './audio.js?v=2.6';
-import {meterControlPart,meterPosts} from './meter-design.js?v=2.12.1-beta.1';
-import {meterSymbolArt,symbolItemArt} from './meter-symbol.js?v=2.12.1-beta.1';
-import {kettleAppearance} from './thermal.js?v=2.12.1-beta.1';
+import {meterControlPart,meterPosts} from './meter-design.js?v=2.12.1-beta.2';
+import {meterSymbolArt,symbolItemArt} from './meter-symbol.js?v=2.12.1-beta.2';
+import {kettleAppearance} from './thermal.js?v=2.12.1-beta.2';
 const customArtwork=(c,layer,markers=false)=>meterSymbolArt(c.meterDesign.symbol,meterSymbolLayout(c),meterPosts(c.meterDesign),c.angle??0,{
   control:item=>meterControlPart(c,item.target,item.field),layer,markers
 });

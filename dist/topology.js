@@ -1,7 +1,7 @@
-import {isSelectorSwitch,isVoltageSource} from './models.js?v=2.12.1-beta.1';
-import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.1-beta.1';
-import {componentTerminal,componentHitBounds,schematicPoint} from './visuals.js?v=2.12.1-beta.1';
-import {meterConnection} from './meters.js?v=2.12.1-beta.1';
+import {isSelectorSwitch,isVoltageSource} from './models.js?v=2.12.1-beta.2';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.1-beta.2';
+import {componentTerminal,componentHitBounds,schematicPoint} from './visuals.js?v=2.12.1-beta.2';
+import {meterConnection} from './meters.js?v=2.12.1-beta.2';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});

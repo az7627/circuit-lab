@@ -1,4 +1,4 @@
-import {feedbackLevel} from './visuals.js?v=2.12.1-beta.1';
+import {feedbackLevel} from './visuals.js?v=2.12.1-beta.2';
 export function bellLevel(power){return feedbackLevel(power,2);}
 export function bellResponse(power){const level=bellLevel(power);return {level,period:1/(2+6*level),amplitude:.5+3*level};}
 export class BellAudio{

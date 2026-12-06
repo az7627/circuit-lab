@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
-import {bindWindowGestures,draggedBounds,resizeDirections} from '../dist/window-gestures.js';
+import {bindModalBackdropDrag,bindWindowGestures,draggedBounds,resizeDirections} from '../dist/window-gestures.js';
 
 const { APP_URL, isAppUrl, resolveAssetPath } = createRequire(import.meta.url)('../desktop/paths.cjs');
 const root = path.resolve('dist');
@@ -17,6 +17,35 @@ test('window grips resize from each edge and keep the opposite sides fixed at mi
     assert.equal(result.height,/[ns]/.test(direction)?750:900,direction);
     assert.equal(result.x,direction.includes('w')?550:100,direction);
     assert.equal(result.y,direction.includes('n')?230:80,direction);
+  }
+});
+
+test('a modal backdrop preserves native dragging over the app caption only',async()=>{
+  const previous=globalThis.document;
+  let listener,enabled=true;
+  globalThis.document={addEventListener(type,callback){assert.equal(type,'mousedown');listener=callback;}};
+  const caption={hasAttribute:()=>enabled,getBoundingClientRect:()=>({left:0,top:0,right:900,bottom:60})};
+  const dialog={matches:selector=>selector==='dialog[open]',getBoundingClientRect:()=>({left:150,top:100,right:750,bottom:650})};
+  const calls=[];
+  const press=(target,clientX,clientY,button=0)=>{
+    let prevented=false;
+    listener({target,button,detail:1,clientX,clientY,preventDefault(){prevented=true;}});
+    return prevented;
+  };
+  try{
+    bindModalBackdropDrag(caption,async command=>calls.push(command));
+    assert.equal(press(dialog,400,30),true);
+    assert.equal(press(dialog,400,110),false);
+    assert.equal(press(dialog,400,30,2),false);
+    assert.equal(press({matches:()=>false},400,30),false);
+    const fullWindow={...dialog,getBoundingClientRect:()=>({left:0,top:0,right:900,bottom:700})};
+    assert.equal(press(fullWindow,400,30),false);
+    enabled=false;
+    assert.equal(press(dialog,400,30),false);
+    assert.deepEqual(calls,['plugin:window|start_dragging']);
+  }finally{
+    if(previous===undefined)delete globalThis.document;
+    else globalThis.document=previous;
   }
 });
 

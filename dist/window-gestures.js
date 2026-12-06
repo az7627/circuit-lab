@@ -15,7 +15,22 @@ export function draggedBounds(bounds, direction, dx, dy) {
   };
 }
 
-export function bindWindowGestures(caption, handles, invoke) {
+function hitsCaptionBackdrop(event,caption){
+  const dialog=event.target;
+  if(!caption.hasAttribute('data-tauri-drag-region')||!dialog.matches?.('dialog[open]'))return false;
+  const contains=({left,top,right,bottom})=>event.clientX>=left&&event.clientX<right&&event.clientY>=top&&event.clientY<bottom;
+  return contains(caption.getBoundingClientRect())&&!contains(dialog.getBoundingClientRect());
+}
+
+export function bindModalBackdropDrag(caption,invoke){
+  document.addEventListener('mousedown',event=>{
+    if(event.button!==0||event.detail!==1||!hitsCaptionBackdrop(event,caption))return;
+    event.preventDefault();
+    void invoke('plugin:window|start_dragging').catch(()=>{});
+  });
+}
+
+export function bindWindowGestures(caption, handles, invoke, {modalCaptions=[],dialogs=[]}={}) {
   let drag;
 
   function queueUpdate(current) {
@@ -71,7 +86,7 @@ export function bindWindowGestures(caption, handles, invoke) {
 
   function move(event) {
     const current=drag;
-    if (!current || current.finished || event.pointerId!==current.id) return;
+    if (!current || current.finished || event.pointerId!==current.id || event.currentTarget!==current.target) return;
     const dpi=window.devicePixelRatio;
     // WebView2 can change its CSS screen coordinates when a window crosses a
     // monitor boundary. Start a new offset at that point instead of jumping.
@@ -88,22 +103,21 @@ export function bindWindowGestures(caption, handles, invoke) {
   }
 
   function finish(event) {
-    if (!drag || drag.finished || event.pointerId!==drag.id) return;
+    if (!drag || drag.finished || event.pointerId!==drag.id || event.currentTarget!==drag.target) return;
     // A release can be reported relative to the window's new origin. Only
     // pointermove samples contribute to the drag distance.
     if (event.type!=='pointerup') drag.cancelled=true;
     drag.finished=true;
   }
 
-  function bind(target,direction) {
+  function bind(target,direction,canMove=event=>target.hasAttribute('data-tauri-drag-region')&&!event.target.closest(controls)) {
     target.addEventListener('pointerdown',event=>{
       if (!event.isPrimary || event.button!==0 || (drag&&!drag.finished)) return;
-      if (direction==='move' && (event.pointerType==='mouse' ||
-        !target.hasAttribute('data-tauri-drag-region') || event.target.closest(controls))) return;
+      if (direction==='move' && (event.pointerType==='mouse' || !canMove(event))) return;
       target.setPointerCapture(event.pointerId);
       event.preventDefault();
       drag={
-        id:event.pointerId,direction,dx:0,dy:0,dpi:window.devicePixelRatio,
+        id:event.pointerId,target,direction,dx:0,dy:0,dpi:window.devicePixelRatio,
         screenX:event.screenX,screenY:event.screenY,appliedX:0,appliedY:0,
         anchor:event.clientX/window.innerWidth
       };
@@ -113,6 +127,8 @@ export function bindWindowGestures(caption, handles, invoke) {
   }
 
   bind(caption,'move');
+  for(const header of modalCaptions)bind(header,'move');
+  for(const dialog of dialogs)bind(dialog,'move',event=>hitsCaptionBackdrop(event,caption));
   for (const direction of resizeDirections) {
     const handle=document.createElement('div');
     handle.dataset.windowResize=direction;

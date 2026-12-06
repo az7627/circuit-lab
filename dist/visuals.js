@@ -1,9 +1,9 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource,rangeSwitchThrows} from './models.js?v=2.12.1-beta.1';
-import {componentTerminalIndices} from './terminals.js?v=2.12.1-beta.1';
-import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.1-beta.1';
-import {faceGeometry} from './meter-face.js?v=2.12.1-beta.1';
-import {meterSymbolGeometry,symbolItemExtents} from './meter-symbol.js?v=2.12.1-beta.1';
+import {isVoltageSource,rangeSwitchThrows} from './models.js?v=2.12.1-beta.2';
+import {componentTerminalIndices} from './terminals.js?v=2.12.1-beta.2';
+import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.1-beta.2';
+import {faceGeometry} from './meter-face.js?v=2.12.1-beta.2';
+import {meterSymbolGeometry,symbolItemExtents} from './meter-symbol.js?v=2.12.1-beta.2';
 export const schematicGrid=10;
 const gridCoordinate=value=>Math.round(value/schematicGrid)*schematicGrid||0;
 export const schematicPoint=({x,y})=>({x:gridCoordinate(x),y:gridCoordinate(y)});

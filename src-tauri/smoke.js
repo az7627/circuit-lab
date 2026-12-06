@@ -15,7 +15,18 @@
       document.getElementById('uiScaleSetting').value='125';document.getElementById('uiScaleSetting').dispatchEvent(new Event('change'));
       const titleBar=document.getElementById('titleBarSetting');titleBar.checked=true;titleBar.dispatchEvent(new Event('change'));
       await until(()=>document.body.classList.contains('desktop-frameless'),'隐藏标题栏未应用');
-      document.getElementById('settingsDialog').close();await wait(250);
+      const settings=document.getElementById('settingsDialog'),content=document.getElementById('settingsContent');
+      const settingsHeader=settings.querySelector('.settings-header'),feature=document.getElementById('experimentalMeterEditorSetting');
+      await until(()=>getComputedStyle(settings).transform==='none','设置窗口未完成展开');
+      content.scrollTop=content.scrollHeight;
+      const headerTop=settingsHeader.getBoundingClientRect().top,scrollTop=content.scrollTop;
+      check(scrollTop>0,'未能滚动到电表改装开关');
+      for(const enabled of [true,false]){
+        feature.focus();feature.click();await wait(50);
+        check(feature.checked===enabled&&settings.scrollTop===0&&Math.abs(content.scrollTop-scrollTop)<1&&
+          Math.abs(settingsHeader.getBoundingClientRect().top-headerTop)<1,'切换电表改装时设置标题或滚动位置改变');
+      }
+      settings.close();await wait(250);
       check(document.documentElement.dataset.theme==='dark','深色主题未应用');
       sessionStorage.setItem('system-smoke-reload','1');location.reload();return;
     }
@@ -33,6 +44,9 @@
     }
     if(chrome.macos)check(chrome.left.join(',')==='close,minimize,maximize'&&!chrome.right.length,'macOS 红绿灯未放在左侧');
     const caption=document.querySelector('.header-panel-content');
+    const modalCaptions=[...document.querySelectorAll('dialog :is(.dialog-header,.settings-header)')];
+    const modalDragRegions=()=>modalCaptions.every(header=>header.getAttribute('data-tauri-drag-region')==='deep');
+    check(modalCaptions.length===document.querySelectorAll('dialog').length&&modalDragRegions(),'对话框标题栏缺少拖动区域');
     const brand=caption.querySelector('.brand');
     check(brand.tagName==='DIV'&&!brand.hasAttribute('tabindex'),'应用标题仍可点击或聚焦');
     check(caption.getAttribute('data-tauri-drag-region')==='deep'&&caption.contains(document.getElementById('layoutControls')),'完整顶栏拖动区域未启用');
@@ -52,6 +66,13 @@
       const moved=await invoke('desktop_window_drag_start',{moving:false});
       check(moved.x===start.x&&moved.y===start.y&&moved.width===resized.width&&
         moved.height===resized.height,'移动窗口改变了窗口尺寸');
+      await invoke('desktop_window_drag_apply',{moving:false,x:moved.x,y:moved.y,width:moved.minWidth,height:moved.height});
+      document.getElementById('settingsButton').click();
+      const settings=document.getElementById('settingsDialog');
+      await until(()=>settings.open&&settings.classList.contains('settings-compact'),'窄窗口未打开全尺寸设置页');
+      check(settings.querySelector('.settings-header').getAttribute('data-tauri-drag-region')==='deep','全尺寸设置页无法从顶部拖动');
+      settings.close();
+      await invoke('desktop_window_drag_apply',{moving:false,x:moved.x,y:moved.y,width:moved.width,height:moved.height});
     }
     const headerToggle=document.getElementById('headerToggle');
     headerToggle.click();
@@ -69,12 +90,14 @@
     await until(()=>fullscreen.getAttribute('aria-pressed')==='true','未进入全屏');
     check(grips.hidden,'全屏中仍有窗口缩放触区');
     check(!caption.hasAttribute('data-tauri-drag-region'),'全屏中仍可拖动窗口');
+    check(modalCaptions.every(header=>!header.hasAttribute('data-tauri-drag-region')),'系统全屏时对话框仍尝试拖动窗口');
     headerToggle.click();
     check(!headerToggle.disabled&&document.body.classList.contains('header-collapsed'),'全屏时不能收起顶栏');
     fullscreen.click();
     await until(()=>fullscreen.getAttribute('aria-pressed')==='false','未退出全屏');
     check(headerToggle.disabled&&!document.body.classList.contains('header-collapsed'),'退出全屏后没有恢复顶栏');
     check(caption.getAttribute('data-tauri-drag-region')==='deep','退出全屏后没有恢复拖动区域');
+    check(modalDragRegions(),'退出全屏后未恢复对话框拖动区域');
     const titleBar=document.getElementById('titleBarSetting');titleBar.checked=false;titleBar.dispatchEvent(new Event('change'));
     await until(async()=>(await invoke('desktop_window_state')).decorated,'原生标题栏未恢复');
     await until(()=>!caption.hasAttribute('data-tauri-drag-region'),'原生标题栏恢复后仍可拖动应用顶栏');

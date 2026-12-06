@@ -1,7 +1,7 @@
-import {solveCircuit,solvePrimitiveCircuit,motorBackEmf} from './solver.js?v=2.12.1-beta.1';
-import {expandMeterNetwork,foldMeterNetwork,saveMeterDynamics} from './meter-network.js?v=2.12.1-beta.1';
-import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.12.1-beta.1';
-import {advanceKettle} from './thermal.js?v=2.12.1-beta.1';
+import {solveCircuit,solvePrimitiveCircuit,motorBackEmf} from './solver.js?v=2.12.1-beta.2';
+import {expandMeterNetwork,foldMeterNetwork,saveMeterDynamics} from './meter-network.js?v=2.12.1-beta.2';
+import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.12.1-beta.2';
+import {advanceKettle} from './thermal.js?v=2.12.1-beta.2';
 
 const isClosedBreaker = component => component.type==='breaker'&&component.closed&&!component.tripped;
 

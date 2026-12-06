@@ -118,14 +118,18 @@ public class NativeAppTest {
             evaluate(scenario, "document.getElementById(document.getElementById('workspace').hidden?'emptyCreateButton':'newExperimentButton').click();" +
                 "document.getElementById('experimentNameInput').value='Android 保存验证';" +
                 "document.getElementById('nameForm').requestSubmit();" +
-                "document.getElementById('experimentExamplesButton').click();" +
-                "document.querySelector('[data-guide=series]').click();" +
-                "document.getElementById('startGuideExperiment').click();");
+                "document.querySelector('[data-add=battery]').click();" +
+                "document.querySelector('[data-add=resistor]').click();" +
+                "document.querySelector('[data-tool=junction]').click();" +
+                "for(const key of ['e1:0','r1:0','r1:1','e1:1']){" +
+                    "document.querySelector('[data-terminal=\"'+key+'\"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));" +
+                "}document.querySelector('[data-tool=select]').click();");
+            awaitValue(scenario, "JSON.parse(localStorage.getItem('circuit-lab-experiments-v2')).experiments.some(e=>e.name==='Android 保存验证'&&e.state.wires.length===2)", "true");
             scenario.recreate();
             awaitValue(scenario, "document.getElementById('activeExperimentName')?.textContent", "\"Android 保存验证\"");
             assertEquals("true", evaluate(scenario, "document.getElementById('inspector').hidden"));
-            evaluate(scenario, "document.querySelector('[data-component=a1]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
-            assertEquals("true", evaluate(scenario, "parseFloat(document.getElementById('selectedCurrent').textContent)>0"));
+            evaluate(scenario, "document.querySelector('[data-component=r1]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
+            assertEquals("true", evaluate(scenario, "Math.abs(parseFloat(document.getElementById('selectedCurrent').textContent))>0"));
             evaluate(scenario, "document.getElementById('fullscreenButton').click()");
             awaitValue(scenario, "document.getElementById('fullscreenButton').getAttribute('aria-pressed')", "\"true\"");
             awaitSystemBars(scenario, false);

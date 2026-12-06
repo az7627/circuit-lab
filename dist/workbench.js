@@ -1,35 +1,35 @@
-import {convertView,routeCircuit,moveItem,schematicSnap,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.12.1-beta.1';
-import {isMeter,meterConnection,meterFaceReadouts,meterScale,meterValue,visibleTerminals,terminalLabel} from './meters.js?v=2.12.1-beta.1';
-import {commonMeterPost,dualRangeMeterDesign,meterRuntimeFields,meterPartComponent,partSettings,formatMeterNumber,meterControlPart,meterDesignLimits,meterPosts,meterUnit,normalizeMeterRuntime} from './meter-design.js?v=2.12.1-beta.1';
-import {applyMeterControl,meterControlValue,physicalPartType} from './meter-controls.js?v=2.12.1-beta.1';
-import {rangeDetentLabel} from './meter-face.js?v=2.12.1-beta.1';
-import {newSymbolItem,symbolItemArt,symbolStrokeLimit} from './meter-symbol.js?v=2.12.1-beta.1';
-import {canvasPoint,drawnSymbolShape,hitSymbolItem,symbolHandles,symbolHints,symbolPlaceTools,symbolShapeTools,symbolShortcuts,symbolTools,transformSymbol,worldPoint} from './symbol-canvas.js?v=2.12.1-beta.1';
-import {bindMeterEditor,designPartDetail,designPartLabel,designPartName,switchMeterWiringView} from './meter-editor.js?v=2.12.1-beta.1';
-import {acFrequency,DEFAULT_VIEW_MODE,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isSelectorSwitch,isVoltageSource,rangeSwitchThrows,switchThrowCount,validAcFrequency,validComponentValue,validInternalResistance,validSwitchPosition,validSwitchThrows} from './models.js?v=2.12.1-beta.1';
-import {symbol,schematicMeterControls,schematicTerminalLeads,thumbnail} from './symbols.js?v=2.12.1-beta.1';
-import {physicalSymbol,physicalMeterControls,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.12.1-beta.1';
+import {convertView,routeCircuit,moveItem,schematicSnap,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.12.1-beta.2';
+import {isMeter,meterConnection,meterFaceReadouts,meterScale,meterValue,visibleTerminals,terminalLabel} from './meters.js?v=2.12.1-beta.2';
+import {commonMeterPost,dualRangeMeterDesign,meterRuntimeFields,meterPartComponent,partSettings,formatMeterNumber,meterControlPart,meterDesignLimits,meterPosts,meterUnit,normalizeMeterRuntime} from './meter-design.js?v=2.12.1-beta.2';
+import {applyMeterControl,meterControlValue,physicalPartType} from './meter-controls.js?v=2.12.1-beta.2';
+import {rangeDetentLabel} from './meter-face.js?v=2.12.1-beta.2';
+import {newSymbolItem,symbolItemArt,symbolStrokeLimit} from './meter-symbol.js?v=2.12.1-beta.2';
+import {canvasPoint,drawnSymbolShape,hitSymbolItem,symbolHandles,symbolHints,symbolPlaceTools,symbolShapeTools,symbolShortcuts,symbolTools,transformSymbol,worldPoint} from './symbol-canvas.js?v=2.12.1-beta.2';
+import {bindMeterEditor,designPartDetail,designPartLabel,designPartName,switchMeterWiringView} from './meter-editor.js?v=2.12.1-beta.2';
+import {acFrequency,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isSelectorSwitch,isVoltageSource,rangeSwitchThrows,switchThrowCount,validAcFrequency,validComponentValue,validInternalResistance,validSwitchPosition,validSwitchThrows} from './models.js?v=2.12.1-beta.2';
+import {symbol,schematicMeterControls,schematicTerminalLeads,thumbnail} from './symbols.js?v=2.12.1-beta.2';
+import {physicalSymbol,physicalMeterControls,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.12.1-beta.2';
 import {icons,icon} from './icons.js?v=2.10.0-beta.5';
-import {componentTerminal,componentBounds,componentHitBounds,customMeterOffset,labelOffset,fitCamera,viewportGeometry,panCamera,schematicGrid,schematicPoint,schematicPose} from './visuals.js?v=2.12.1-beta.1';
+import {componentTerminal,componentBounds,componentHitBounds,customMeterOffset,labelOffset,fitCamera,viewportGeometry,panCamera,schematicGrid,schematicPoint,schematicPose} from './visuals.js?v=2.12.1-beta.2';
 import {wirePoints,projectOnWire,splitWire,simplifyTrace,tracedRoute,nearestConnection} from './wiring.js?v=wire-curve-1';
-import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.12.1-beta.1';
-import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.12.1-beta.1';
-import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.12.1-beta.1';
+import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.12.1-beta.2';
+import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.12.1-beta.2';
+import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.12.1-beta.2';
 import {BellAudio} from './audio.js?v=2.6';
 import {RotorMotion} from './motion.js?v=2.6';
-import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.12.1-beta.1';
+import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.12.1-beta.2';
 import {saveFile,androidSystemBars,systemDesktop} from './platform.js?v=2.9.1';
 import {zoomView,startPinch,movePinch} from './camera.js';
-import {schematicJunctionDots} from './connections.js?v=2.12.1-beta.1';
-import {CircuitSimulation} from './simulation.js?v=2.12.1-beta.1';
+import {schematicJunctionDots} from './connections.js?v=2.12.1-beta.2';
+import {CircuitSimulation} from './simulation.js?v=2.12.1-beta.2';
 import {bindLibraryDrag} from './library-drag.js?v=2.10.0-beta.4';
-import {renderBoardLayer} from './wire-renderer.js?v=2.12.1-beta.1';
+import {renderBoardLayer} from './wire-renderer.js?v=2.12.1-beta.2';
 import {physicalWireCurve,physicalWirePolyline,straightWire} from './cable-curve.js?v=wire-display-3';
-import {bindWindowGestures} from './window-gestures.js?v=2.10.0';
+import {bindModalBackdropDrag,bindWindowGestures} from './window-gestures.js?v=2.12.1-beta.2';
 import {displayReadings} from './readings.js';
 import {uiScale,normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
-import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketConnections,socketFields,socketPins} from './terminals.js?v=2.12.1-beta.1';
-import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.12.1-beta.1';
+import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketConnections,socketFields,socketPins} from './terminals.js?v=2.12.1-beta.2';
+import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.12.1-beta.2';
 
 if(location.protocol==='circuit:'||globalThis.Capacitor?.getPlatform?.()==='android'){
   document.querySelector('.settings-backup p').textContent='实验保存在当前设备。导出备份可保留全部实验与归档内容。';
@@ -51,7 +51,7 @@ let editingMeter=false,circuitContext=null;
 let state=clone(store.data.experiments.find(e=>e.id===activeId)?.state??store.data.draft??legacy??createPreset('free'));
 state=normalizeState(state);prepareRoutes();let camera={x:state.view.x,y:state.view.y},zoom=state.view.zoom;
 let selected=null,tool='select',pendingTerminal=null,pendingTrace=[],lastPointer=null,solution,history=[],redo=[],gesture=null;
-let saveTimer,toastTimer,confirmCallback,nameCallback,menuId=null,fullscreenFocus=null,activeGuide='help';
+let saveTimer,toastTimer,confirmCallback,nameCallback,menuId=null,fullscreenFocus=null;
 let lastSaveError=null,audioStatus='closed';
 let cameraAnimation=null,pinch=null,pendingTouch=null;
 let nativeFullscreen=false,fullscreenBusy=false;
@@ -133,14 +133,45 @@ function deleteExperiment(id){const e=store.data.experiments.find(e=>e.id===id);
 function resetGestures(){libraryDrag.cancel();gesture=null;surfaceGesture=null;pinch=null;pendingTouch=null;touchPoints.clear();$('boardWrap').classList.remove('is-panning');}
 function restoreState(value){leaveMeterEditor(false);simulation.reset();stopCameraAnimation();resetGestures();state=normalizeState(value)??normalizeState(createPreset('free'));prepareRoutes();camera={x:state.view.x,y:state.view.y};zoom=state.view.zoom;history=[];redo=[];selected=null;pendingTerminal=null;setTool('select');update();renderLibrary();renderSidebar();renderTitle();animateSurface($('workspace'));saveSoon();}
 function renderArchives(){const items=store.data.experiments.filter(e=>e.archived);$('archiveCount').textContent=items.length;$('archivedList').innerHTML=items.length?items.map(e=>`<div class="archived-experiment"><div>${icon('archive')}<strong>${esc(e.name)}</strong></div><button class="button secondary" data-restore-experiment="${e.id}">${icon('restore')}恢复</button><button class="tool-button danger-action" data-delete-experiment="${e.id}" aria-label="删除归档实验 ${esc(e.name)}">${icon('trash')}</button></div>`).join(''):'<div class="archive-empty">还没有归档实验。归档后的实验会保留电路和数据，随时可以恢复。</div>';}
-function setSettingsTab(tab){
-  const panels={preferences:'preferencesPanel',componentLibrary:'componentLibraryPanel',componentPresets:'componentPresetsPanel',archived:'archivedPanel'};
-  document.querySelectorAll('[data-settings-tab]').forEach(el=>el.classList.toggle('active',el.dataset.settingsTab===tab));
-  for(const [name,id] of Object.entries(panels))$(id).hidden=name!==tab;
+const settingsButtons=[...$('settingsCategories').querySelectorAll('[data-settings-tab]')];
+const mobileSettings=matchMedia('(max-width: 720px), (pointer: coarse) and (max-height: 540px)');
+let settingsDetailOpen=false;
+function syncSettingsLayout(){
+  const dialog=$('settingsDialog'),compact=mobileSettings.matches||innerWidth/uiScale()<600;
+  if(dialog.open&&compact&&!dialog.classList.contains('settings-compact'))settingsDetailOpen=true;
+  const showDetail=!compact||settingsDetailOpen;
+  const focused=document.activeElement,nav=$('settingsCategories'),detail=$('settingsDetail'),back=$('settingsBack');
+  dialog.classList.toggle('settings-compact',compact);
+  nav.hidden=compact&&showDetail;
+  detail.hidden=!showDetail;
+  back.hidden=!compact||!showDetail;
+  $('settingsTitle').textContent=compact&&showDetail?$('settingsSectionTitle').textContent:'设置';
+  $('settingsContent').setAttribute('aria-labelledby',compact?'settingsTitle':'settingsSectionTitle');
+  if(dialog.open&&((nav.hidden&&nav.contains(focused))||(!showDetail&&detail.contains(focused))||(back.hidden&&focused===back))){
+    if(nav.hidden)$('settingsTitle').focus({preventScroll:true});
+    else nav.querySelector('[aria-current]').focus({preventScroll:true});
+  }
+}
+function setSettingsTab(tab,{openDetail=true}={}){
+  settingsDetailOpen=openDetail;
+  for(const button of settingsButtons){
+    const active=button.dataset.settingsTab===tab;
+    if(active){button.setAttribute('aria-current','true');$('settingsSectionTitle').textContent=button.querySelector('.settings-category-label').textContent;}
+    else button.removeAttribute('aria-current');
+    $(button.getAttribute('aria-controls')).hidden=!active;
+  }
   if(tab==='archived')renderArchives();
   if(tab==='componentLibrary')renderLibrarySettings();
   if(tab==='componentPresets')renderComponentPresets();
-  animateSurface($(panels[tab]));
+  syncSettingsLayout();
+  $('settingsContent').scrollTop=0;
+}
+function backToSettingsCategories(){
+  if(!settingsDetailOpen||!$('settingsDialog').classList.contains('settings-compact'))return false;
+  settingsDetailOpen=false;
+  syncSettingsLayout();
+  $('settingsCategories').querySelector('[aria-current]').focus({preventScroll:true});
+  return true;
 }
 function renderComponentPresets(){
   const fields=$('componentPresetFields');
@@ -1262,18 +1293,23 @@ function renderFullscreen(){
 }
 let desktopState={left:[],right:[],macos:false,windows:false,maximized:false};
 let windowGesturesBound=false;
+const windowCaption=$('headerPanel').firstElementChild;
+const modalCaptions=[...document.querySelectorAll('dialog :is(.dialog-header,.settings-header)')];
+if(desktop)bindModalBackdropDrag(windowCaption,(command,args)=>desktop.invoke(command,args));
 function renderDesktopChrome(){
   const merged=desktopTitleBarHidden&&!isFullscreen();
   document.body.classList.toggle('desktop-frameless',desktopTitleBarHidden);
-  const caption=$('headerPanel').firstElementChild,handles=$('windowResizeHandles');
+  const handles=$('windowResizeHandles');
   document.body.classList.toggle('windows-frameless',merged&&desktopState.windows);
   handles.hidden=!merged||!desktopState.windows||desktopState.maximized;
   if(merged&&desktopState.windows&&!windowGesturesBound){
-    bindWindowGestures(caption,handles,(command,args)=>desktop.invoke(command,args));
+    bindWindowGestures(windowCaption,handles,(command,args)=>desktop.invoke(command,args),{modalCaptions,dialogs:document.querySelectorAll('dialog')});
     windowGesturesBound=true;
   }
-  if(merged)caption.setAttribute('data-tauri-drag-region','deep');
-  else caption.removeAttribute('data-tauri-drag-region');
+  for(const caption of [windowCaption,...modalCaptions]){
+    if(merged)caption.setAttribute('data-tauri-drag-region','deep');
+    else caption.removeAttribute('data-tauri-drag-region');
+  }
   for(const [id,side] of [['windowControlsLeft','left'],['windowControlsRight','right']]){
     const group=$(id),actions=desktopState[side];
     group.hidden=!merged||!actions.length;
@@ -1430,8 +1466,9 @@ function applyUiScale(value=normalizeUiScale(store.data.settings.uiScale)){
   updateScaleLayout();
   requestAnimationFrame(()=>{updateDock();fitHeader();updateViewport();updatePropertiesTitle();});
 }
-function updateScaleLayout(){document.documentElement.classList.toggle('ui-compact-settings',innerWidth/uiScale()<360);}
+function updateScaleLayout(){document.documentElement.classList.toggle('ui-compact-settings',innerWidth/uiScale()<360);syncSettingsLayout();}
 window.addEventListener('resize',updateScaleLayout);
+mobileSettings.addEventListener('change',syncSettingsLayout);
 systemTheme.addEventListener('change',()=>applyTheme());
 const nativeAppearance=globalThis.Capacitor?.getPlatform?.()==='android'?globalThis.Capacitor.Plugins?.CircuitAppearance:null;
 if(nativeAppearance){nativeAppearance.addListener('themeChanged',appearance=>{nativeSystemDark=!!appearance.dark;applyTheme();});nativeAppearance.getSystemTheme().then(appearance=>{nativeSystemDark=!!appearance.dark;applyTheme();}).catch(()=>{});}
@@ -1441,9 +1478,6 @@ new ResizeObserver(fitHeader).observe(document.querySelector('.site-header'));
 document.fonts?.ready.then(fitHeader);
 new ResizeObserver(()=>updateViewport()).observe($('boardWrap'));
 document.addEventListener('keydown',event=>{const key=event.key.toLowerCase(),mod=event.ctrlKey||event.metaKey;if(event.key==='Escape'&&!$('headerActionsMenu').hidden){event.preventDefault();closeHeaderMenu({restoreFocus:true});return;}if(mod&&key==='s'){event.preventDefault();if(!document.querySelector('dialog[open]')){if(editingMeter){finishSymbolText();meterEditor.save();}else persist();}return;}if(event.key==='Escape'&&!document.querySelector('dialog[open]')){if(pendingTerminal){cancelWire();gesture=null;renderBoard();return;}if(isFullscreen()){event.preventDefault();toggleFullscreen();return;}closeMenu();closeSidebarOnNarrowScreens();}const typing=['TEXTAREA','SELECT'].includes(event.target.tagName)||(event.target.tagName==='INPUT'&&!['range','checkbox'].includes(event.target.type));if(typing||document.querySelector('dialog[open]'))return;if(!activeId){if(key==='f'&&!mod&&!event.repeat){event.preventDefault();toggleFullscreen();}return;}if(mod&&key==='z'){event.preventDefault();event.shiftKey?redoAction():undoAction();return;}if(mod&&key==='y'){event.preventDefault();redoAction();return;}if(!mod){if(key==='v')setTool('select');if(key==='j'||key==='w')setTool('junction');if(key==='e')setTool('erase');if(key==='f'){event.preventDefault();if(!event.repeat)toggleFullscreen();}if(key==='0')fitAll();if(['Delete','Backspace'].includes(event.key)&&selected){event.preventDefault();deleteSelected();}}});
-
-const guideText={household:{title:'自己搭建家庭电路',reference:true,intro:'从空白画布开始。家庭元件包括交流电源、电能表、空气开关、五孔插座、保护接地、照明灯、电热水壶和电暖器。',steps:['辨认电能表的 L、N 进线和出线端。在仿真中接通电源与负载，观察累计净电能随用电时间变化。','选中五孔插座，在两孔组插接照明灯或电暖器，在三孔组插接电热水壶。两组插孔可同时使用，保护地线经三脚插头接到水壶外壳。','在电热水壶属性中切换「模拟火线碰外壳」，比较插座 PE 接地前后的外壳对地电压与空气开关状态。','给水壶供电并点「开始加热」。用相同功率加热不同水量，比较水温、输入电能与水储热。'],formula:'电能 = 有功功率对时间的累积 · 1 kWh = 3 600 000 J',model:'家庭电路使用教学模型。电源侧零线连接公共参考地；外壳故障模拟火线直接接触金属外壳，空气开关按过流动作。'},help:{reference:true,title:'你的电路实验工具箱',intro:'从一个元件开始，也可以载入指南中的示例。创建或导入实验后，修改会自动保存。',steps:['新建实验从实物图开始，使用顶栏的「电路图 / 实物图」可切换显示，同一电路的连接、参数和读数保持一致。实物图中，选择导线工具后，点击接线端、移动鼠标、再点击终点，导线会沿鼠标轨迹绘制；也可以按住接线端拖到终点，落在空白处会自动新建节点。按 Esc 取消接线。模式之间会分别保存元件布局，电路图自动避开元件布线，拖动实物时导线会平滑跟随。','在工具栏选择、接线或删除；下方可撤销和重做。工具栏与元件库会根据画布空间自动放在左侧或上方，并一起滚动。选择模式可选择和移动元件、节点与导线；删除模式只删除目标。拖动空白处平移画布，滚轮平滑缩放；触屏可用双指缩放和平移。左上角三个按钮可分别展开或收起实验侧边栏、工具栏与顶栏。窄屏顶栏会依次精简品牌文字、按钮文字、视图名称与标志，再隐藏实验名称和重命名按钮、改用视图图标；仍放不下时，放大、缩小、比例和适应画布保留在一起，其他操作收进三点菜单。','接线节点模式：点击空白处放节点，点击节点或元件接线端开始连线，再点击另一个接线端完成。连接途中点击空白处创建终点节点并完成本次连线，继续接线时重新点击起点。点击导线可插入分支节点。导线工具下拖动元件主体，与选择工具一样可以移动元件。','选中元件后，可在悬浮属性面板中调整参数；面板不会改变画布大小。电流表串联，电压表并联；双击开关快速通断，双击双掷开关切换支路 1 / 2，也可以在属性里切换。实物电表左侧接线柱为公共负端，中间和右侧为小、大量程正端；更换正接线柱即可切换 0.6 / 3 A 或 3 / 15 V 量程。电铃、风扇与电热丝会按通电功率反馈。可以添加多节电池，串联时电压相加，反接时相减；同电压电池可并联。','电流方向显示可在「设置」中切换。点击左上角菜单按钮展开或收起实验侧边栏。创建或导入实验后，每次修改都会自动保存；可以新建、重命名、归档与删除。「导出实验」保存当前实验文件，「加载实验」打开实验文件。归档内容在设置中恢复，删除需要再次确认。'],formula:''},series:{title:'探索串联电路',intro:'电流沿一条路径依次流过元件。',steps:['载入示例后，比较灯泡、电阻的电流与电压。','改变电阻值，观察灯泡亮度与总电流。','选中开关，在右侧断开，再观察读数。'],formula:'I = I₁ = I₂ · U = U₁ + U₂ · R = R₁ + R₂'},parallel:{title:'探索并联电路',intro:'电流在分支节点处分配。',steps:['比较两盏灯泡的端电压和支路电流。','将一个灯泡的电阻改为 50 Ω，比较明暗差异。','在节点处增加一条支路，观察干路电流变化。'],formula:'U = U₁ = U₂ · I = I₁ + I₂'},ohm:{title:'探究欧姆定律',intro:'保持电阻不变，电流随电压成比例变化。',steps:['保持电阻 20 Ω，依次调整电压到 2 V、4 V、6 V。','比较不同电压下的电流读数，观察两者的比例。','保持电压不变，改变电阻，观察电流变化。'],formula:'I = U / R'}};
-function showGuide(name='help'){activeGuide=name;const g=guideText[name];document.querySelectorAll('[data-guide]').forEach(el=>el.classList.toggle('active',el.dataset.guide===name));$('guideContent').innerHTML=`<div class="guide-content"><h3>${g.title}</h3><p>${g.intro}</p><ol>${g.steps.map(s=>`<li>${s}</li>`).join('')}</ol>${g.formula?`<div class="guide-formula">${g.formula}</div>`:'<div class="guide-shortcuts"><span><kbd>V / J / W / E</kbd>选择、接线、删除</span><span><kbd>Ctrl+Z</kbd>撤销</span><span><kbd>Ctrl+Shift+Z</kbd>重做</span><span><kbd>双指 / 滚轮</kbd>缩放画布</span><span><kbd>F / Esc</kbd>全屏、退出全屏</span><span><kbd>0</kbd>适应画布</span></div>'}<div class="guide-model">${g.model??'电动机包含线圈电阻与反电动势，电功率分为发热和机械功率；可观察启动与堵转。电容模拟充放电、储能，可慢放观察。LED 正向导通、反向截止，需串联限流电阻。交流电源可调有效值和频率。慢放时可观察电流换向，交流电表显示带方向的瞬时读数。线圈在交流中产生感抗，稳态直流时视为理想短路。电铃敲击频率和响度随供电变化。普通导线交叉不会接通，实心节点处的支路互相接通。'}</div></div>`;$('startGuideExperiment').innerHTML=(g.reference?'回到实验室':'载入示例')+icon('arrow-right');openDialog('guideDialog');animateSurface($('guideContent'));}
 
 function closeMenu(){$('experimentMenu').hidden=true;menuId=null;}
 $('experimentList').addEventListener('click',event=>{const open=event.target.closest('[data-open-experiment]'),more=event.target.closest('[data-doc-menu]');if(open)openExperiment(open.dataset.openExperiment);if(more){menuId=more.dataset.docMenu;const r=more.getBoundingClientRect(),s=uiScale();$('experimentMenu').style.left=`${Math.max(8,Math.min(window.innerWidth-180*s,r.left)/s)}px`;$('experimentMenu').style.top=`${Math.max(8,Math.min(window.innerHeight-130*s,r.bottom+5*s)/s)}px`;$('experimentMenu').hidden=false;}});
@@ -1528,7 +1562,7 @@ $('clearButton').onclick=()=>{
 };
 $('headerToggle').onclick=()=>setHeaderExpanded(document.body.classList.contains('header-collapsed'));$('toolbarToggle').onclick=()=>setToolbarExpanded(document.body.classList.contains('toolbar-collapsed'));
 $('sidebarToggle').onclick=()=>setSidebarExpanded(!document.body.classList.contains('sidebar-open'));$('sidebarScrim').onclick=()=>setSidebarExpanded(false);
-$('settingsButton').onclick=()=>{setSettingsTab('preferences');applyTheme();$('experimentalMeterEditorSetting').checked=store.data.settings.experimentalMeterEditor;$('fitPhysicalWiresSetting').checked=store.data.settings.fitPhysicalWires;$('soundSetting').checked=store.data.settings.sound;$('motionSetting').checked=store.data.settings.motion;$('volumeSetting').value=Math.round(store.data.settings.volume*100);$('volumeValue').textContent=$('volumeSetting').value+'%';$('recoverDraftButton').hidden=!(store.data.draft??legacy);openDialog('settingsDialog');};
+$('settingsButton').onclick=()=>{setSettingsTab('preferences',{openDetail:false});applyTheme();$('experimentalMeterEditorSetting').checked=store.data.settings.experimentalMeterEditor;$('fitPhysicalWiresSetting').checked=store.data.settings.fitPhysicalWires;$('soundSetting').checked=store.data.settings.sound;$('motionSetting').checked=store.data.settings.motion;$('volumeSetting').value=Math.round(store.data.settings.volume*100);$('volumeValue').textContent=$('volumeSetting').value+'%';$('recoverDraftButton').hidden=!(store.data.draft??legacy);openDialog('settingsDialog');};
 $('experimentalMeterEditorSetting').onchange=event=>{
   tryStore(()=>store.settings({experimentalMeterEditor:event.target.checked}));
   syncExperimentalMeterEditor();
@@ -1575,14 +1609,15 @@ $('fitPhysicalWiresSetting').onchange=()=>{
   control.checked=store.data.settings.fitPhysicalWires;
   renderBoard();
 };
-document.querySelectorAll('[data-settings-tab]').forEach(el=>el.onclick=()=>setSettingsTab(el.dataset.settingsTab));
+for(const button of settingsButtons)button.onclick=()=>setSettingsTab(button.dataset.settingsTab);
+$('settingsBack').onclick=backToSettingsCategories;
+$('settingsDialog').addEventListener('cancel',event=>{if(backToSettingsCategories())event.preventDefault();});
 for(const id of ['soundSetting','motionSetting','volumeSetting'])$(id).oninput=()=>{const next={sound:$('soundSetting').checked,motion:$('motionSetting').checked,volume:Number($('volumeSetting').value)/100};try{store.settings(next);}catch{Object.assign(store.data.settings,next);toast('设置暂未保存');}$('volumeValue').textContent=$('volumeSetting').value+'%';renderAudioState();renderBoard();syncAudio();};
 $('archivedList').onclick=event=>{const restore=event.target.closest('[data-restore-experiment]'),del=event.target.closest('[data-delete-experiment]');if(restore){if(tryStore(()=>store.restore(restore.dataset.restoreExperiment)))toast('实验已恢复到列表');}if(del)deleteExperiment(del.dataset.deleteExperiment);};
 $('backupExportButton').onclick=async()=>{try{persist();const backup=clone(store.data);const current=backup.experiments.find(e=>e.id===activeId);if(current)current.state=snapshot();else if(!backup.draft&&legacy){backup.draft=legacy;backup.draftName=draftName;}if(await saveFile(JSON.stringify(backup,null,2),`电路实验备份-${new Date().toLocaleDateString('sv-SE')}.json`))toast('实验备份已导出');}catch(error){toast(error.message||'备份导出失败');}};
 $('backupImportButton').onclick=()=>$('backupFile').click();$('backupFile').onchange=async()=>{const file=$('backupFile').files[0];if(!file)return;try{if(file.size>20*1024*1024)throw new Error('备份文件过大');const backup=JSON.parse(await file.text());if(!normalizeCollection(backup))throw new Error('备份格式不正确');if(tryStore(()=>store.import(backup))){activeId=store.data.activeId;restoreState(store.data.experiments.find(e=>e.id===activeId)?.state??store.data.draft??createPreset('free'));renderLibrary();renderLibrarySettings();toast('实验备份已导入');}}catch(error){toast(error.message);}$('backupFile').value='';};
-$('experimentExamplesButton').onclick=()=>showGuide('series');document.querySelectorAll('[data-guide]').forEach(el=>el.onclick=()=>showGuide(el.dataset.guide));$('startGuideExperiment').onclick=()=>{$('guideDialog').close();if(guideText[activeGuide].reference)return;leaveMeterEditor();const preset=createPreset(activeGuide,state.records),mode=activeId?state.viewMode:DEFAULT_VIEW_MODE;if(mode!==preset.viewMode)convertView(preset,mode);if(!activeId){askName('从示例创建实验',guideText[activeGuide].title,name=>{if(!tryStore(()=>{activeId=store.save(preset,name,null,{preserveDraft:true});}))return;restoreState(preset);fitAll();closeSidebarOnNarrowScreens();},'创建');return;}stopCameraAnimation();resetGestures();pushHistory();simulation.reset();state=preset;selected=null;cancelWire();camera={x:420,y:255};zoom=1;update();fitAll();};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();audio.silence();stopFanFrames();}else{syncAudio();startFanFrames();if(nativeFullscreen)androidSystemBars()?.hide().catch(()=>{});}});
-window.addEventListener('circuitlab:back',event=>{const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);if(dialog){dialog.close();event.preventDefault();return;}if(pendingTerminal){cancelWire();gesture=null;renderBoard();event.preventDefault();return;}if(isFullscreen()){toggleFullscreen();event.preventDefault();return;}if(document.body.classList.contains('sidebar-open')){setSidebarExpanded(false);event.preventDefault();return;}persist();});
+window.addEventListener('circuitlab:back',event=>{const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);if(dialog){if(dialog!==$('settingsDialog')||!backToSettingsCategories())dialog.close();event.preventDefault();return;}if(pendingTerminal){cancelWire();gesture=null;renderBoard();event.preventDefault();return;}if(isFullscreen()){toggleFullscreen();event.preventDefault();return;}if(document.body.classList.contains('sidebar-open')){setSidebarExpanded(false);event.preventDefault();return;}persist();});
 window.addEventListener('pagehide',()=>{persist();audio.dispose();stopFanFrames();});
 window.addEventListener('pageshow',()=>{syncAudio();startFanFrames();});
 window.addEventListener('storage',event=>{

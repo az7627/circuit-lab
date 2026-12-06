@@ -54,11 +54,6 @@ async function buildHouseholdCircuit(){
   workbench.on('pageerror',error=>errors.push(error.stack));
   try{
     await workbench.goto(`http://127.0.0.1:${port}`);
-    await workbench.locator('#experimentExamplesButton').click();
-    await workbench.locator('[data-guide="household"]').click();
-    assert.match(await workbench.locator('#guideContent').textContent(),/从空白画布开始/);
-    assert.match(await workbench.locator('#startGuideExperiment').textContent(),/回到实验室/);
-    await workbench.locator('#startGuideExperiment').click();
     await workbench.locator('#emptyCreateButton').click();
     await workbench.locator('#experimentNameInput').fill('手动搭建家庭电路');
     await workbench.locator('#nameSubmit').click();

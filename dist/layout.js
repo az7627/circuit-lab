@@ -1,12 +1,12 @@
-import {isVoltageSource} from './models.js?v=2.12.1-beta.1';
-import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,customMeterOffset,labelOffset,schematicPoint,schematicPose,socketCordPorts} from './visuals.js?v=2.12.1-beta.1';
-import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.1-beta.1';
+import {isVoltageSource} from './models.js?v=2.12.1-beta.2';
+import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,customMeterOffset,labelOffset,schematicPoint,schematicPose,socketCordPorts} from './visuals.js?v=2.12.1-beta.2';
+import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.1-beta.2';
 import {wirePoints,simplifyTrace} from './wiring.js?v=2.6';
-import {circuitNets,layoutSchematic} from './topology.js?v=2.12.1-beta.1';
-import {arrangeBench} from './bench.js?v=2.12.1-beta.1';
-import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.1-beta.1';
-import {pruneLayoutCaches} from './data.js?v=2.12.1-beta.1';
-import {visibleTerminals} from './meters.js?v=2.12.1-beta.1';
+import {circuitNets,layoutSchematic} from './topology.js?v=2.12.1-beta.2';
+import {arrangeBench} from './bench.js?v=2.12.1-beta.2';
+import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.1-beta.2';
+import {pruneLayoutCaches} from './data.js?v=2.12.1-beta.2';
+import {visibleTerminals} from './meters.js?v=2.12.1-beta.2';
 
 const eps=1e-6,copy=p=>({x:p.x,y:p.y}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inflate=(b,p)=>({x:b.x-p,y:b.y-p,width:b.width+p*2,height:b.height+p*2});

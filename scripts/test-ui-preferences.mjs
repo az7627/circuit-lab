@@ -19,7 +19,96 @@ async function setScale(percent){
     input.dispatchEvent(new Event('change'));
   },percent);
 }
-async function settings(){if(await page.locator('#settingsButton').evaluate(el=>!!el.closest('#headerActionsMenu')?.hidden))await page.locator('#headerMoreButton').click();await page.locator('#settingsButton').click();}
+async function settings(tab='preferences'){
+  if(await page.locator('#settingsButton').evaluate(el=>!!el.closest('#headerActionsMenu')?.hidden))await page.locator('#headerMoreButton').click();
+  await page.locator('#settingsButton').click();
+  if(tab)await chooseSettingsTab(tab);
+}
+async function chooseSettingsTab(tab){
+  const button=page.locator(`[data-settings-tab="${tab}"]`);
+  if(!await button.isVisible())await page.locator('#settingsBack').click();
+  await button.click();
+}
+async function checkMeterToggleKeepsSettingsInPlace(){
+  const pane=page.locator('#settingsContent'),control=page.locator('#experimentalMeterEditorSetting');
+  const toggle=pane.locator('label').filter({has:control});
+  await pane.evaluate(element=>{element.scrollTop=element.scrollHeight;});
+  const geometry=()=>page.evaluate(()=>{
+    const dialog=document.getElementById('settingsDialog'),content=document.getElementById('settingsContent');
+    const header=dialog.querySelector('.settings-header'),close=header.querySelector('[data-close]');
+    return {
+      frameTop:dialog.getBoundingClientRect().top,
+      titleTop:header.getBoundingClientRect().top,
+      closeTop:close.getBoundingClientRect().top,
+      outerScroll:dialog.scrollTop,
+      paneScroll:content.scrollTop,
+      paneRange:content.scrollHeight-content.clientHeight
+    };
+  });
+  assert.equal(await control.evaluate(input=>input.offsetParent===input.parentElement),true);
+  const before=await geometry();
+  assert.equal(before.outerScroll,0);
+  assert.ok(Math.abs(before.paneScroll-before.paneRange)<1&&before.titleTop>=before.frameTop,JSON.stringify(before));
+  for(const enabled of [true,false]){
+    await toggle.click();
+    assert.equal(await control.isChecked(),enabled);
+    assert.deepEqual(await geometry(),before);
+  }
+}
+async function checkSettingsLayout(viewport,mobile=viewport.width<=720){
+  const dialog=page.locator('#settingsDialog'),title=page.locator('#settingsTitle'),nav=page.locator('#settingsCategories');
+  const body=page.locator('#settingsContent'),detailTitle=page.locator('#settingsSectionTitle'),back=page.locator('#settingsBack');
+  if(mobile)await page.evaluate(()=>window.circuitLabSetSafeArea([28,14,24,8]));
+  await settings(null);await settle();
+  assert.equal(await title.textContent(),'设置');
+  assert.equal(await nav.isVisible(),true);
+  assert.equal(await body.isVisible(),!mobile);
+  assert.equal(await dialog.getByText('YOUR LAB, YOUR WAY').count(),0);
+  const dimensions=await dialog.boundingBox();
+  if(mobile){
+    assert.deepEqual(dimensions,{x:0,y:0,...viewport});
+    assert.ok((await title.boundingBox()).y>=28);
+    if(viewport.width===420)await page.screenshot({path:'artifacts/ui-preferences/settings-mobile-categories.png'});
+  }else{
+    assert.ok(dimensions.width>dimensions.height&&dimensions.width<=990&&dimensions.height<=680);
+    if(viewport.width===1600)assert.deepEqual({width:dimensions.width,height:dimensions.height},{width:990,height:680});
+    assert.ok(dimensions.x>=12&&dimensions.y>=10&&dimensions.x+dimensions.width<=viewport.width&&dimensions.y+dimensions.height<=viewport.height);
+    assert.ok((await nav.boundingBox()).x<(await body.boundingBox()).x);
+  }
+  await chooseSettingsTab('preferences');
+  assert.equal(await body.evaluate(node=>node.scrollWidth<=node.clientWidth+1),true);
+  const flow=await page.locator('#preferencesPanel .select-setting-row').evaluate(row=>getComputedStyle(row).flexDirection);
+  assert.equal(flow,viewport.width<=420?'column':'row');
+  await checkMeterToggleKeepsSettingsInPlace();
+  await chooseSettingsTab('componentPresets');
+  assert.equal(await title.textContent(),mobile?'元件参数预设值':'设置');
+  assert.equal(await nav.isVisible(),!mobile);
+  assert.equal(await back.isVisible(),mobile);
+  const fixed=()=>Promise.all([dialog,title,nav,detailTitle].map(part=>part.isVisible().then(visible=>visible?part.boundingBox():null)));
+  const before=await fixed();
+  assert.equal(await body.evaluate(node=>node.scrollWidth<=node.clientWidth+1),true);
+  const scroll=await body.boundingBox();await page.mouse.move(scroll.x+scroll.width/2,scroll.y+scroll.height/2);await page.mouse.wheel(0,480);
+  await page.waitForFunction(()=>document.getElementById('settingsContent').scrollTop>0);
+  assert.deepEqual(await fixed(),before);
+  assert.equal(await nav.evaluate(node=>node.scrollTop),0);
+  assert.equal(await dialog.evaluate(node=>node.scrollTop),0);
+  await chooseSettingsTab('archived');
+  assert.equal(await page.locator('#archivedPanel').isVisible(),true);
+  assert.equal(await body.evaluate(node=>node.scrollTop),0);
+  assert.deepEqual(await dialog.boundingBox(),dimensions);
+  await page.screenshot({path:`artifacts/ui-preferences/settings-layout-${viewport.width}.png`});
+  if(mobile){
+    await page.evaluate(()=>window.dispatchEvent(new Event('circuitlab:back',{cancelable:true})));
+    assert.equal(await nav.isVisible(),true);
+    assert.equal(await body.isVisible(),false);
+    assert.equal(await title.textContent(),'设置');
+    await page.locator('[data-settings-tab="preferences"]').click();
+    await back.click();
+    assert.equal(await nav.isVisible(),true);
+  }
+  await page.locator('[data-close="settingsDialog"]').click();
+  if(mobile)await page.evaluate(()=>window.circuitLabSetSafeArea([0,0,0,0]));
+}
 async function load(state,name){await page.locator('#experimentFile').setInputFiles({name:'preferences.json',mimeType:'application/json',buffer:Buffer.from(serializeExperiment(state,name))});await page.waitForFunction(name=>document.getElementById('activeExperimentName').textContent===name,name);await settle();}
 const select=async id=>{await page.locator(`[data-component="${id}"]`).focus();await page.keyboard.press('Enter');};
 async function checkRheostatAndExperimentalMeter(){
@@ -60,10 +149,18 @@ async function checkRheostatAndExperimentalMeter(){
 }
 try{
   await mkdir('artifacts/ui-preferences',{recursive:true});
+  for(const [viewport,touch] of [[{width:760,height:550},false],[{width:1024,height:420},false],[{width:844,height:390},true]]){
+    const context=await browser.newContext({viewport,hasTouch:touch,isMobile:touch});
+    page=await context.newPage();page.on('pageerror',error=>errors.push(error.stack));
+    await page.goto(`http://127.0.0.1:${port}`);await page.waitForSelector('[data-add]',{state:'attached'});
+    await checkSettingsLayout(viewport,touch);
+    await context.close();
+  }
   for(const viewport of [{width:1600,height:1000},{width:420,height:900}]){
     const deviceScaleFactor=viewport.width>900?1.25:1.5;
     const context=await browser.newContext({viewport,deviceScaleFactor,colorScheme:'dark',hasTouch:true});page=await context.newPage();page.on('pageerror',error=>errors.push(error.stack));
     await page.goto(`http://127.0.0.1:${port}`);await page.waitForSelector('[data-add]',{state:'attached'});
+    await checkSettingsLayout(viewport);
     const tiny=createPreset('free');tiny.components=[component('e1','battery',180,350,3),component('r1','resistor',180,150,100),{...component('c1','capacitor',450,150,100000),chargeVoltage:2.99997},component('a1','ammeter',450,350),component('v1','voltmeter',315,230)];
     tiny.wires=[['e1:0','r1:0'],['r1:1','c1:0'],['c1:1','a1:0'],['a1:1','e1:1'],['r1:0','v1:0'],['r1:1','v1:1']].map(([a,b],i)=>({id:`w${i}`,a,b}));
     const raw=new CircuitSimulation().read(tiny.components,tiny.wires);assert.ok(Math.abs(raw.components.a1.current)>1e-9&&Math.abs(raw.components.a1.current)<1e-6);
@@ -93,12 +190,12 @@ try{
       if(scale===2)await page.screenshot({path:`artifacts/ui-preferences/settings-${viewport.width}-200.png`});
     }
     await setScale(125);await settle();
-    await page.locator('[data-settings-tab="componentPresets"]').click();
+    await chooseSettingsTab('componentPresets');
     const preset=page.locator('[data-preset-type="resistor"][data-preset-property="value"]');
     await preset.fill('330.1234');await preset.press('Tab');
     await page.reload();await page.waitForSelector('[data-component="e1"]');
     assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).zoom),'1.25');await settings();assert.equal(await page.locator('#uiScaleSetting').inputValue(),'125');
-    await page.locator('[data-settings-tab="componentPresets"]').click();
+    await chooseSettingsTab('componentPresets');
     assert.equal(await preset.inputValue(),'330.1234');await page.locator('[data-close="settingsDialog"]').click();await settle();
     const card=page.locator('[data-add="resistor"]');await card.scrollIntoViewIfNeeded();const from=await card.boundingBox(),board=await page.locator('#board').boundingBox(),to={x:board.x+board.width*.2,y:board.y+board.height*.3};
     const expected=await page.locator('#board').evaluate((el,point)=>{const p=el.createSVGPoint();p.x=point.x;p.y=point.y;const q=p.matrixTransform(el.getScreenCTM().inverse());return {x:Math.round(q.x/10)*10,y:Math.round(q.y/10)*10};},to);
@@ -129,7 +226,7 @@ try{
     const twoColumns=await toolbox.boundingBox(),cardWidth=(await battery.boundingBox()).width;
     const sideDock=await page.locator('#workspace').evaluate(el=>!el.classList.contains('tools-above'));
     await settings();
-    await page.locator('[data-settings-tab="componentLibrary"]').click();
+    await chooseSettingsTab('componentLibrary');
     const columns=page.locator('#libraryColumnSetting'),presetChoice=page.locator('#libraryPresetSetting');
     assert.equal(await columns.locator('input:checked').inputValue(),'2');
     assert.equal(await presetChoice.inputValue(),'all');
@@ -151,7 +248,7 @@ try{
     assert.equal(await page.locator('[data-add="socket"]').count(),1);
     await presetChoice.selectOption('custom');
     await page.reload();await page.waitForSelector('[data-component="e1"]');await settings();
-    await page.locator('[data-settings-tab="componentLibrary"]').click();
+    await chooseSettingsTab('componentLibrary');
     assert.equal(await columns.locator('input:checked').inputValue(),'3');
     assert.equal(await presetChoice.inputValue(),'custom');
     assert.equal(await socketVisibility.isChecked(),false);

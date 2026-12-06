@@ -1,10 +1,10 @@
-import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.1-beta.1';
-import {normalizeMeterFace} from './meter-face.js?v=2.12.1-beta.1';
-import {component,definitions,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.1-beta.1';
-import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.1-beta.1';
-import {KETTLE_MODEL} from './thermal.js?v=2.12.1-beta.1';
-import {dynamicMeterFields,meterControlOption,meterControlOptions,meterScaleParameterValue,physicalPartType} from './meter-controls.js?v=2.12.1-beta.1';
-import {normalizeMeterSymbol} from './meter-symbol.js?v=2.12.1-beta.1';
+import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.1-beta.2';
+import {normalizeMeterFace} from './meter-face.js?v=2.12.1-beta.2';
+import {component,definitions,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.1-beta.2';
+import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.1-beta.2';
+import {KETTLE_MODEL} from './thermal.js?v=2.12.1-beta.2';
+import {dynamicMeterFields,meterControlOption,meterControlOptions,meterScaleParameterValue,physicalPartType} from './meter-controls.js?v=2.12.1-beta.2';
+import {normalizeMeterSymbol} from './meter-symbol.js?v=2.12.1-beta.2';
 
 export const meterKinds = {ammeter:'电流表',voltmeter:'电压表'};
 export const isMeter = type => Object.hasOwn(meterKinds,type);

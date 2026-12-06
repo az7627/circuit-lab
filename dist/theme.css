@@ -64,7 +64,6 @@ select:disabled{opacity:.65;cursor:default}
 .meter-choice-field{display:grid;gap:5px;min-width:0;color:var(--text-secondary);font-size:12px}
 .preset-choice-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;color:var(--text-secondary)}
 .component-controls .segmented-options{display:flex}
-.experiment-examples{align-self:flex-start;margin:10px 0 0;padding:6px 9px;color:var(--text-secondary)}
 .workspace-mode-switch[hidden]{display:none}
 .rheostat-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
 .rheostat-values>label{display:grid;gap:5px;color:var(--text-secondary);font-size:11px;min-width:0}
@@ -137,19 +136,14 @@ input[type="range"]{accent-color:var(--purple)}
 .danger-action{color:var(--danger)!important}
 dialog{background:var(--panel-bg);color:var(--text-main);border-color:var(--line);box-shadow:var(--dialog-shadow)}
 :root[data-theme="dark"] dialog[open]::backdrop{background:#07090fc2}
-.dialog-header h2,.guide-content h3,.settings-row strong,.settings-backup h3,.archived-experiment strong{color:var(--text-main)}
-.eyebrow,.confirm-dialog p,.name-input-label,.guide-content,.guide-model,.dialog-footer>span,.archive-empty{color:var(--text-secondary)}
+.dialog-header h2,.settings-row strong,.settings-backup h3,.archived-experiment strong{color:var(--text-main)}
+.eyebrow,.confirm-dialog p,.name-input-label,.archive-empty{color:var(--text-secondary)}
 .name-input-label input{background:var(--raised-bg);border-color:var(--line);color:var(--text-main)}
-.settings-tabs,.settings-row,.dialog-footer,.guide-tabs,.archived-experiment{border-color:var(--line)}
-.settings-tabs button,.guide-tabs button{color:var(--text-secondary)}
-.settings-tabs button.active,.guide-tabs button.active{background:var(--purple-soft);color:var(--purple)}
-.settings-tabs span{background:var(--soft-bg);color:var(--text-secondary)}
+.settings-row,.archived-experiment{border-color:var(--line)}
 .settings-row p,.settings-backup p,.volume-row label,.volume-row>span{color:var(--text-secondary)}
 #themeSetting,#uiScaleSetting{flex:none;min-width:0;width:112px;max-width:45%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;color:var(--text-main);background:var(--raised-bg);font-size:12px}
 .settings-row>div{min-width:0}
 .settings-backup>div{flex-wrap:wrap}
 .toggle{background:var(--line)}
 .toggle:after{background:var(--raised-bg)}
-.guide-formula,.guide-shortcuts kbd{background:var(--purple-soft);color:var(--purple)}
-.guide-shortcuts span{border-color:var(--line)}
 .toast{background:var(--raised-bg);color:var(--text-main);border:1px solid var(--line);box-shadow:var(--card-shadow)}
