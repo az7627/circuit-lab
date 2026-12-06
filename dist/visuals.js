@@ -1,6 +1,9 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource} from './models.js?v=2.11.0';
-import {terminalIndices} from './terminals.js?v=2.11.0';
+import {isVoltageSource,rangeSwitchThrows} from './models.js?v=2.12.0';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0';
+import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.0';
+import {faceGeometry} from './meter-face.js?v=2.12.0';
+import {meterSymbolGeometry,symbolItemExtents} from './meter-symbol.js?v=2.12.0';
 export function terminalOffset(type,index,mode='schematic') {
   if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
   if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};
@@ -9,12 +12,46 @@ export function terminalOffset(type,index,mode='schematic') {
   if(isVoltageSource(type))return {x:index===0?54:-54,y:0};
   if(type==='ammeter'||type==='voltmeter')return mode==='physical'?{x:index===1?-32:index===2?0:32,y:34}:{x:index===1?-54:54,y:0};
   if(type==='spdt')return index===0?{x:-54,y:0}:{x:54,y:index===1?-24:24};
+  if(type==='rangeSwitch')return rangeSwitchTerminal(rangeSwitchThrows.default,index);
   if(type==='rheostat') return index===1?{x:0,y:-54}:{x:index===0?-54:54,y:18};
   if(type==='bell') return {x:index===0?-14:14,y:54};
   return {x:index===0?-54:54,y:0};
 }
 export function componentTerminal(c,index,mode='schematic') {
-  return componentPoint(c,terminalOffset(c.type,index,mode),mode);
+  return componentPoint(c,c.meterPost&&mode==='schematic'?{x:0,y:0}:c.meterDesign?customMeterOffset(c,index,mode):c.type==='rangeSwitch'?rangeSwitchTerminal(c.throws,index):terminalOffset(c.type,index,mode),mode);
+}
+export const rangeSwitchTerminal=(count,index)=>index===0?{x:-54,y:0}:{x:54,y:(index-(count+1)/2)*22};
+export const rangeSwitchHalfHeight=count=>rangeSwitchTerminal(count,count).y+14;
+export function meterSymbolLayout(c){
+  return meterSymbolGeometry(c.meterDesign.symbol,meterPosts(c.meterDesign),componentTerminalIndices(c,'schematic'),commonMeterPost(c.meterDesign));
+}
+function additionalMeterPost(c,index,mode,[,top,right,bottom]){
+  const mapped=componentTerminalIndices(c,mode);
+  const extra=componentTerminalIndices(c).filter(i=>!mapped.includes(i));
+  const slot=extra.indexOf(index);
+  return {x:right+20,y:(top+bottom)/2+(slot-(extra.length-1)/2)*18,dx:1,dy:0};
+}
+export function customMeterOffset(c,index,mode){
+  const posts=meterPosts(c.meterDesign),count=posts.length,common=commonMeterPost(c.meterDesign);
+  if(!posts[index])return {x:0,y:0};
+  if(mode==='physical'){
+    if(c.meterDesign.face){
+      const geometry=faceGeometry(c.meterDesign.face);
+      return geometry.posts.get(posts[index].id)??additionalMeterPost(c,index,mode,geometry.extents);
+    }
+    const order=[...(common>=0?[common]:[]),...posts.map((_,i)=>i).filter(i=>i!==common&&i!==0),...(common===0?[]:[0])];
+    const half=count>=5?37:32,slot=order.indexOf(index);
+    return {x:count>1?-half+2*half*slot/(count-1):0,y:34};
+  }
+  if(c.meterDesign.symbol){
+    const geometry=meterSymbolLayout(c);
+    return geometry.pins.get(index)??additionalMeterPost(c,index,mode,geometry.extents);
+  }
+  const available=componentTerminalIndices(c,'schematic');
+  if(!available.includes(index))return {x:0,y:0};
+  if(index===common)return {x:-54,y:0};
+  const inputs=available.filter(i=>i!==common),slot=inputs.indexOf(index);
+  return {x:54,y:(slot-(inputs.length-1)/2)*Math.min(18,72/Math.max(1,inputs.length-1))};
 }
 export function componentPoint(c,{x,y},mode='schematic') {
   const r=c.angle*Math.PI/180;
@@ -35,21 +72,26 @@ export const applianceCordPorts={
   }
 };
 export function labelOffset(c) {
+  if(c.meterDesign?.symbol){const box=componentHitBounds(c);return {x:0,y:box.y+box.height-c.y+17};}
+  if(c.meterPost)return {x:0,y:25};
   if(c.type==='spdt')return c.angle%180===90?{x:-72,y:4}:{x:0,y:61};
+  if(c.type==='rangeSwitch')return c.angle%180===90?{x:-72,y:4}:{x:0,y:rangeSwitchHalfHeight(c.throws)+17};
   if(c.type==='bell') return c.angle%180===0?{x:65,y:4}:{x:0,y:48};
-  if(c.type==='rheostat'&&c.angle===180)return {x:0,y:84};
+  if(c.type==='rheostat'&&c.angle===0)return {x:0,y:52};
+  if(c.type==='rheostat'&&c.angle===180)return {x:0,y:76};
   if(c.type==='rheostat'&&c.angle===270)return {x:-98,y:4};
   if(['energyMeter','socket','householdKettle'].includes(c.type))return c.angle%180===90?{x:-76,y:4}:{x:0,y:53};
   return c.angle%180===90?{x:-64,y:4}:{x:0,y:47};
 }
 /** Pointer target follows the symbol, with a small margin and no name/value labels. */
 export function componentHitBounds(c) {
-  const extents={
+  const half=c.type==='rangeSwitch'?rangeSwitchHalfHeight(c.throws):0;
+  const extents=c.symbolItem?symbolItemExtents(c.symbolItem):c.meterPost?[-10,-10,10,10]:c.meterDesign?.symbol?meterSymbolLayout(c).extents:half?[-54,-half,54,half]:{
     battery:[-54,-24,54,24],acSource:[-54,-26,54,26],resistor:[-54,-13,54,13],
     breaker:[-54,-27,54,4],householdKettle:[-54,-50,54,20],
     energyMeter:[-54,-37,54,37],socket:[-54,-54,54,38],ground:[-24,-38,24,20],
     switch:[-54,c.closed?-3:-27,54,3],spdt:[-54,-27,54,27],
-    rheostat:[-54,-54,54,18],bell:[-25,-25,25,54],led:[-54,-32,54,16],
+    rheostat:[-54,-54,54,30],bell:[-25,-25,25,54],led:[-54,-32,54,16],
     heater:[-54,-35,54,15],householdHeater:[-54,-35,54,15],capacitor:[-54,-23,54,23],
     inductor:[-54,-19,54,0],fuse:[-54,-12,54,12]
   }[c.type]??[-54,-26,54,26];
@@ -60,10 +102,13 @@ export function componentHitBounds(c) {
 }
 /** Complete display bounds for camera fitting, including the name and value. */
 export function componentBounds(c) {
+  if(c.symbolItem)return componentHitBounds(c);
   const corners=c.type==='bell'?[[-28,-28],[28,0]]:c.type==='spdt'?[[-55,-44],[55,44]]:[[-55,-31],[55,31]];
   const r=c.angle*Math.PI/180,points=[];
   for(const x of [corners[0][0],corners[1][0]]) for(const y of [corners[0][1],corners[1][1]])points.push({x:c.x+x*Math.cos(r)-y*Math.sin(r),y:c.y+x*Math.sin(r)+y*Math.cos(r)});
-  for(const index of terminalIndices(c.type))points.push(componentTerminal(c,index));
+  const hit=componentHitBounds(c);
+  points.push({x:hit.x,y:hit.y},{x:hit.x+hit.width,y:hit.y+hit.height});
+  for(const index of componentTerminalIndices(c))points.push(componentTerminal(c,index));
   const l=labelOffset(c);
   points.push({x:c.x+l.x-42,y:c.y+l.y-16},{x:c.x+l.x+42,y:c.y+l.y+23});
   const left=Math.min(...points.map(p=>p.x))-10,top=Math.min(...points.map(p=>p.y))-10;

@@ -1,8 +1,8 @@
-import {isVoltageSource} from './models.js?v=2.11.0';
-import {circuitNets} from './topology.js?v=2.11.0';
-import {componentTerminal,terminalOffset} from './visuals.js?v=2.11.0';
+import {isVoltageSource} from './models.js?v=2.12.0';
+import {circuitNets} from './topology.js?v=2.12.0';
+import {componentTerminal,terminalOffset} from './visuals.js?v=2.12.0';
 import {wirePoints} from './wiring.js?v=2.6';
-import {socketConnections,terminalIndices} from './terminals.js?v=2.11.0';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0';
 
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
 const degreeOf=state=>{const degree=new Map();for(const w of state.wires)for(const key of [w.a,w.b])degree.set(key,(degree.get(key)??0)+1);return degree;};
@@ -89,7 +89,7 @@ export function schematicJunctionDots(state,point) {
     }
     // The symbol's own lead is the third ray when two external wires branch
     // directly at a binding point. A plain terminal bend still has two rays.
-    if(rays.size>=2)for(const c of state.components)for(const index of terminalIndices(c.type)){
+    if(rays.size>=2)for(const c of state.components)for(const index of componentTerminalIndices(c)){
       if(nets.find(`${c.id}:${index}`)!==p.net)continue;const terminal=point(`${c.id}:${index}`);if(Math.hypot(terminal.x-p.x,terminal.y-p.y)>epsilon)continue;
       const offset=terminalOffset(c.type,index),horizontal=Math.abs(offset.x)>=Math.abs(offset.y),x=horizontal?-Math.sign(offset.x):0,y=horizontal?0:-Math.sign(offset.y),r=c.angle*Math.PI/180;
       rays.add(`${Math.round(x*Math.cos(r)-y*Math.sin(r))}:${Math.round(x*Math.sin(r)+y*Math.cos(r))}`);

@@ -1,6 +1,7 @@
-import {isVoltageSource} from './models.js?v=2.11.0';
-import {socketConnections,terminalIndices} from './terminals.js?v=2.11.0';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.11.0';
+import {isSelectorSwitch,isVoltageSource} from './models.js?v=2.12.0';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0';
+import {componentTerminal,componentHitBounds} from './visuals.js?v=2.12.0';
+import {meterConnection} from './meters.js?v=2.12.0';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -10,7 +11,7 @@ const median=values=>{const a=[...values].sort((a,b)=>a-b);return a.length?a[Mat
 export function circuitNets(state) {
   const parent=new Map(),find=key=>{if(!parent.has(key))parent.set(key,key);if(parent.get(key)!==key)parent.set(key,find(parent.get(key)));return parent.get(key);};
   const join=(a,b)=>{a=find(a);b=find(b);if(a!==b)parent.set(ordered(a,b)<0?b:a,ordered(a,b)<0?a:b);};
-  for(const c of state.components){for(const i of terminalIndices(c.type))find(`${c.id}:${i}`);if(meter(c))join(`${c.id}:0`,`${c.id}:2`);}
+  for(const c of state.components){for(const i of componentTerminalIndices(c))find(`${c.id}:${i}`);if(meter(c)&&!c.meterDesign)join(`${c.id}:0`,`${c.id}:2`);}
   for(const n of state.junctions)find(`${n.id}:0`);
   for(const w of state.wires)join(w.a,w.b);
   const groups=new Map();for(const key of parent.keys()){const net=find(key);if(!groups.has(net))groups.set(net,[]);groups.get(net).push(key);}
@@ -83,9 +84,19 @@ function angleFor(c,port) {
   if(isVoltageSource(c.type)||meter(c)||c.type==='socket')return port===1?0:180;
   return port===0?0:180;
 }
+function placeOnRail(edge,x,y,first=0){
+  const c=edge.component,angle=angleFor(c,edge.ports[first]);
+  Object.assign(c,{x,y,angle});
+  const [a,b]=edge.ports.map(index=>componentTerminal(c,index));
+  if(Math.abs(a.y-b.y)<1e-6)c.y+=y-a.y;
+  else if(c.type==='rheostat'){
+    const fixed=edge.ports.find(index=>index!==1);
+    if(fixed!==undefined)c.y+=y-componentTerminal(c,fixed).y;
+  }
+}
 function place(tree,x,y,width,anchors) {
   for(const [net,p] of [[tree.a,{x,y}],[tree.b,{x:x+width,y}]]){if(!anchors.has(net))anchors.set(net,[]);anchors.get(net).push(p);}
-  if(tree.kind==='leaf'){Object.assign(tree.component,{x:x+width/2,y,angle:angleFor(tree.component,tree.ports[0])});return;}
+  if(tree.kind==='leaf'){placeOnRail(tree,x+width/2,y);return;}
   if(tree.kind==='series'){
     let cursor=x;for(const child of tree.children){const span=child.width*width/tree.width;place(child,cursor,y,span,anchors);cursor+=span;}
   }else for(const child of tree.children)place(child,x,y+tree.offsets.get(child),width,anchors);
@@ -120,13 +131,13 @@ function placeGeneral(edges,start,x,y,anchors,nets) {
     const center=e=>{const neighbors=edges.filter(other=>other!==e&&(other.a===e.a||other.a===e.b||other.b===e.a||other.b===e.b));return neighbors.length?neighbors.reduce((sum,n)=>sum+rows.get(n.key),0)/neighbors.length:rows.get(e.key);};
     group.sort((a,b)=>center(a)-center(b)||ordered(a.key,b.key));group.forEach((e,i)=>rows.set(e.key,i));
   }
-  for(const e of edges){const forward=(d.get(e.a)??0)<=(d.get(e.b)??0),row=rows.get(e.key);Object.assign(e.component,{x:x+110+e.column*220,y:y+row*180,angle:angleFor(e.component,e.ports[forward?0:1])});bottom=Math.max(bottom,e.component.y+82);}
+  for(const e of edges){const forward=(d.get(e.a)??0)<=(d.get(e.b)??0),row=rows.get(e.key);placeOnRail(e,x+110+e.column*220,y+row*180,forward?0:1);bottom=Math.max(bottom,y+row*180+82);}
   for(const edge of edges.filter(e=>e.component.type==='spdt')){
     const c=edge.component,neighbors=[1,2].map(index=>edges.filter(e=>e!==edge&&(e.a===nets.find(`${c.id}:${index}`)||e.b===nets.find(`${c.id}:${index}`))).sort((a,b)=>Math.abs(a.component.x-c.x)-Math.abs(b.component.x-c.x))[0]?.component);
     const [one,two]=neighbors;if(!one||!two||one===two||Math.abs(one.x-two.x)>1)continue;
     const p=componentTerminal(c,1),q=componentTerminal(c,2);if((one.y-two.y)*(p.y-q.y)<0)[one.y,two.y]=[two.y,one.y];c.y=(one.y+two.y)/2;
   }
-  for(const e of edges)for(const index of meter(e.component)?e.ports:terminalIndices(e.component.type)){
+  for(const e of edges)for(const index of meter(e.component)&&!e.component.meterDesign?e.ports:componentTerminalIndices(e.component)){
     const net=nets.find(`${e.key}:${index}`);
     if(!anchors.has(net))anchors.set(net,[]);
     anchors.get(net).push(componentTerminal(e.component,index));
@@ -138,17 +149,20 @@ function placeGeneral(edges,start,x,y,anchors,nets) {
  * parallel branch, measurement branch and independent powered island. */
 export function analyzeCircuit(state) {
   const nets=circuitNets(state),edges=state.components.map(c=>{
-    const positive=meter(c)&&state.wires.some(w=>w.a===`${c.id}:2`||w.b===`${c.id}:2`)?2:0;
-    const used=terminalIndices(c.type).filter(index=>state.wires.some(w=>w.a===`${c.id}:${index}`||w.b===`${c.id}:${index}`));
-    const ports=c.type==='ground'?[0,0]:c.type==='rheostat'&&used.length===2?used.includes(1)?[used.find(i=>i!==1),1]:[0,2]:[positive,1];
-    const multiport=['energyMeter','socket'].includes(c.type)||(['spdt','rheostat','householdKettle'].includes(c.type)&&used.length>2);
+    const input=meter(c)?meterConnection(c,state.wires):null;
+    const indices=componentTerminalIndices(c);
+    const positive=input?.positive>=0?input.positive:indices[0]??0;
+    const used=indices.filter(index=>state.wires.some(w=>w.a===`${c.id}:${index}`||w.b===`${c.id}:${index}`));
+    const common=c.meterDesign?(input.common>=0?input.common:used.find(i=>i!==positive)??positive):1;
+    const ports=c.type==='ground'?[0,0]:c.type==='rheostat'&&used.length===2?used.includes(1)?[used.find(i=>i!==1),1]:[0,2]:[positive,common];
+    const multiport=['energyMeter','socket','rangeSwitch'].includes(c.type)||((c.meterDesign||['spdt','rheostat','householdKettle'].includes(c.type))&&used.length>2);
     return {kind:'leaf',component:c,key:c.id,a:nets.find(`${c.id}:${ports[0]}`),b:nets.find(`${c.id}:${ports[1]}`),ports,multiport};
   }).sort((a,b)=>ordered(a.key,b.key));
   // Additional posts and plug cords connect layout groups without adding user wires.
   const connectivity=[...edges];
   for(const edge of edges){
     const {component:c,key,ports}=edge;
-    if(!meter(c))for(const index of terminalIndices(c.type).filter(i=>!ports.includes(i))){
+    if(!meter(c)||c.meterDesign)for(const index of componentTerminalIndices(c).filter(i=>!ports.includes(i))){
       connectivity.push({a:edge.a,b:nets.find(`${key}:${index}`)});
     }
   }
@@ -159,7 +173,7 @@ export function analyzeCircuit(state) {
   while(pending.size){
     const first=[...pending].find(e=>isVoltageSource(e.component.type))??[...pending][0],connected=distances(connectivity,first.a),cluster=[...pending].filter(e=>connected.has(e.a)||connected.has(e.b));cluster.forEach(e=>pending.delete(e));
     const source=cluster.find(e=>isVoltageSource(e.component.type)&&e.a!==e.b),branches=cluster.filter(e=>e!==source),start=source?.b??first.a,end=source?.a??[...distances(branches,start)].sort((a,b)=>b[1]-a[1]||ordered(a[0],b[0]))[0]?.[0]??first.b;
-    const reducible=branches.length&&cluster.every(e=>!e.multiport&&e.component.type!=='spdt')&&branches.every(e=>e.a!==e.b),simple=reducible?reduceBranches(branches,start,end):null,bridge=reducible&&!simple?bridgeTree(branches,start,end):null,tree=simple??bridge?.tree;
+    const reducible=branches.length&&cluster.every(e=>!e.multiport&&!isSelectorSwitch(e.component.type))&&branches.every(e=>e.a!==e.b),simple=reducible?reduceBranches(branches,start,end):null,bridge=reducible&&!simple?bridgeTree(branches,start,end):null,tree=simple??bridge?.tree;
     const loadTree=loadStructure(tree),kinds=new Set(),visit=t=>{if(!t)return;kinds.add(t.kind);t.children?.forEach(visit);};visit(loadTree);
     // For the textbook classification, ammeters are wires and voltmeters are
     // open measurement branches. Keep the full tree as well: an ammeter may
@@ -186,7 +200,7 @@ export function layoutSchematic(state) {
     const net=nets.find(`${n.id}:0`),ports=[],queue=[[`${n.id}:0`,0]],seen=new Set();let nearest=Infinity;
     for(const [key,depth] of queue){if(seen.has(key)||depth>nearest)continue;seen.add(key);const [id,index]=key.split(':'),c=byId.get(id);if(c){nearest=depth;ports.push(componentTerminal(c,Number(index)));continue;}for(const key2 of adjacent.get(key)??[])queue.push([key2,depth+1]);}
     const locations=anchors.get(net)??ports,x=median(locations.map(p=>p.x)),y=median(ports.length?ports.map(p=>p.y):locations.map(p=>p.y));
-    Object.assign(n,{x:Math.round(x/10)*10,y:Math.round(y/10)*10});
+    Object.assign(n,{x:Math.round(x/10)*10,y:ports.length?y:Math.round(y/10)*10});
     const key=`${n.x}:${n.y}`,count=used.get(key)??0;used.set(key,count+1);if(count)n.y+=count*24;
     for(let attempt=0;attempt<20;attempt++){const box=state.components.map(componentHitBounds).find(b=>n.x>b.x-10&&n.x<b.x+b.width+10&&n.y>b.y-10&&n.y<b.y+b.height+10);if(!box)break;const candidates=[{x:box.x-20,y:n.y},{x:box.x+box.width+20,y:n.y},{x:n.x,y:box.y-20},{x:n.x,y:box.y+box.height+20}];candidates.sort((a,b)=>Math.hypot(a.x-n.x,a.y-n.y)-Math.hypot(b.x-n.x,b.y-n.y));Object.assign(n,candidates[0]);}
   }

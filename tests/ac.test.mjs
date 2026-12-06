@@ -65,8 +65,13 @@ test('an LED rectifies AC, and fuse peak sampling catches current between displa
 
 test('AC shorts and incompatible ideal sources are detected at the zero crossing',()=>{
   const source=ac(),short=wires([['u1:0','u1:1']]);
-  assert.equal(solveCircuit([source],short).status,'short');
-  near(solveCircuit([source],short,[],{time:.005}).current,6*Math.SQRT2/.5);
+  const crossing=solveCircuit([source],short);
+  assert.equal(crossing.status,'short');
+  assert.equal(crossing.current,0);
+  const positive=solveCircuit([source],short,[],{time:.005});
+  assert.equal(positive.current,Infinity);
+  assert.equal(positive.components.u1.current,-Infinity);
+  assert.equal(solveCircuit([source],short,[],{time:.015}).components.u1.current,Infinity);
   const parallel=wires([['u1:0','u2:0'],['u1:1','u2:1']]);
   const second={...ac(60),id:'u2'};
   assert.equal(solveCircuit([source,second],parallel).status,'invalid');

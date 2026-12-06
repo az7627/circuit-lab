@@ -1,4 +1,4 @@
-import {KETTLE_MODEL} from './thermal.js?v=2.11.0';
+import {KETTLE_MODEL} from './thermal.js?v=2.12.0';
 
 export const definitions = {
   battery: { name: '电源', english: 'DC power', prefix: 'E', note:'电动势与内阻可调 · 支持串联或并联', value: 6, unit: 'V', min: 0, max: 24, step: .5 },
@@ -7,6 +7,7 @@ export const definitions = {
   resistor: { name: '电阻', english: 'Resistor', prefix: 'R', value: 10, unit: 'Ω', min: .5, max: 220, step: .5 },
   switch: { name: '开关', english: 'Switch', prefix: 'S', value: 0 },
   spdt: { name:'双掷开关',english:'SPDT switch',prefix:'SP',idPrefix:'d',value:0,note:'单刀双掷 · 公共端 C 接通 1 或 2 · 双击切换' },
+  rangeSwitch: { name:'多掷开关',english:'Multi-throw switch',prefix:'RS',idPrefix:'o',value:0,note:'单刀多掷 · 公共端 C 选择一路 · 双击循环换档' },
   ammeter: { name: '电流表', english: 'Ammeter', prefix: 'A', value: 0 },
   voltmeter: { name: '电压表', english: 'Voltmeter', prefix: 'V', value: 0 },
   rheostat: { name:'滑动变阻器',english:'Rheostat',prefix:'RV',idPrefix:'t',value:20,unit:'Ω',min:.5,max:200,step:.5,note:'下方 A、B 两柱，上方 P 滑片 · 一上一下调阻' },
@@ -32,7 +33,12 @@ export const HOUSEHOLD_VOLTAGE = definitions.mains.value;
 export const isAlternatingSource = type => type === 'acSource' || type === 'mains';
 export const sourceFrequency = source => isAlternatingSource(source.type) ? source.frequency ?? acFrequency.default : 0;
 export const isVoltageSource = type => type === 'battery' || isAlternatingSource(type);
-export const isManualSwitch = type => type === 'switch' || type === 'breaker' || type === 'spdt';
+export const rangeSwitchThrows = {min:2,max:12,default:3};
+export const isSelectorSwitch = type => type === 'spdt' || type === 'rangeSwitch';
+export const switchThrowCount = c => c.type === 'rangeSwitch' ? c.throws : 2;
+export const validSwitchThrows = value => Number.isInteger(value) && value >= rangeSwitchThrows.min && value <= rangeSwitchThrows.max;
+export const validSwitchPosition = (value,count) => Number.isInteger(value) && value >= 1 && value <= count;
+export const isManualSwitch = type => type === 'switch' || type === 'breaker' || isSelectorSwitch(type);
 export const isHouseholdLoad = type => type==='householdLamp'||type==='householdKettle'||type==='householdHeater';
 export const householdResistance = power => HOUSEHOLD_VOLTAGE ** 2 / power;
 export const validAcFrequency = value => Number.isFinite(value) && value >= acFrequency.min && value <= acFrequency.max;
@@ -52,7 +58,8 @@ export const component = (id, type, x, y, value, angle = 0) => ({
   ...(type==='energyMeter'?{energyKWh:0}:{}),
   ...(type==='socket'?{pluggedTwo:null,pluggedThree:null}:{}),
   ...(type==='householdKettle'?{caseFault:false,heaterOn:false,boiled:false,waterLiters:KETTLE_MODEL.defaultLiters,temperature:KETTLE_MODEL.roomTemperature,heatingJoules:0}:{}),
-  ...(type==='spdt'?{position:1}:{}),
+  ...(isSelectorSwitch(type)?{position:1}:{}),
+  ...(type==='rangeSwitch'?{throws:rangeSwitchThrows.default}:{}),
   ...(isVoltageSource(type)?{internalResistance:0}:{}),
   ...(isAlternatingSource(type)?{frequency:acFrequency.default}:{}),
   ...(type==='rheostat'?{slider:.5}:{}),
@@ -68,7 +75,9 @@ export function normalizeComponentPreset(type, input) {
   if (isAlternatingSource(type) && validAcFrequency(input.frequency)) preset.frequency = input.frequency;
   if (type === 'rheostat' && Number.isFinite(input.slider) && input.slider >= 0 && input.slider <= 1) preset.slider = input.slider;
   if ((type === 'switch' || type === 'breaker') && typeof input.closed === 'boolean') preset.closed = input.closed;
-  if (type === 'spdt' && [1, 2].includes(input.position)) preset.position = input.position;
+  if (type === 'rangeSwitch' && validSwitchThrows(input.throws)) preset.throws = input.throws;
+  const count = switchThrowCount({type,throws:preset.throws??rangeSwitchThrows.default});
+  if (isSelectorSwitch(type) && validSwitchPosition(input.position,count)) preset.position = input.position;
   return preset;
 }
 export function createPreset(name,records=[]) {

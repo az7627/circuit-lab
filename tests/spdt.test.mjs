@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {solveCircuit} from '../dist/solver.js';
-import {component,createPreset} from '../dist/models.js';
+import {component,createPreset,normalizeComponentPreset} from '../dist/models.js';
 import {componentTerminal,componentBounds} from '../dist/visuals.js';
 import {normalizeState} from '../dist/data.js';
 import {ExperimentStore} from '../dist/experiments.js';
@@ -9,6 +9,8 @@ import {convertView,countWireCrossings,pointIn,routeIsClear} from '../dist/layou
 import {wirePoints} from '../dist/wiring.js';
 import {electricalSignature} from '../dist/connections.js';
 import {physicalObstacleBoxes} from '../dist/physical.js';
+import {componentTerminalIndices,minimumSwitchThrows} from '../dist/terminals.js';
+import {libraryPresets,visibleComponentTypes} from '../dist/library-settings.js';
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
 const parts=()=>[component('e1','battery',100,200,6),component('d1','spdt',300,200),component('l1','lamp',550,120,10),component('l2','lamp',550,320,20)];
 const wires=[{id:'w1',a:'e1:0',b:'d1:0'},{id:'w2',a:'d1:1',b:'l1:0'},{id:'w3',a:'d1:2',b:'l2:0'},{id:'w4',a:'l1:1',b:'e1:1'},{id:'w5',a:'l2:1',b:'e1:1'}];
@@ -58,3 +60,57 @@ test('all three SPDT terminals remain aligned with the symbol and within bounds 
   const c=component('d1','spdt',300,250);assert.deepEqual(componentTerminal(c,0),{x:246,y:250});assert.deepEqual(componentTerminal(c,1),{x:354,y:226});assert.deepEqual(componentTerminal(c,2),{x:354,y:274});
   for(const angle of [0,90,180,270]){const rotated={...c,angle},bounds=componentBounds(rotated);for(const index of [0,1,2]){const p=componentTerminal(rotated,index);assert.ok(p.x>=bounds.x&&p.x<=bounds.x+bounds.width&&p.y>=bounds.y&&p.y<=bounds.y+bounds.height);}}
 });
+
+test('a four-throw switch in a regular experiment routes current only to the selected load in both views',()=>{
+  const state=createPreset('free');
+  const selector={...component('o1','rangeSwitch',280,240),throws:4};
+  const loads=[10,20,30,40].map((value,index)=>component(`r${index+1}`,'resistor',510,120+index*90,value));
+  state.components=[component('e1','battery',100,240,6),selector,...loads];
+  const endpoints=[['e1:0','o1:0']];
+  for(const [index,load] of loads.entries())endpoints.push([`o1:${index+1}`,`${load.id}:0`],[`${load.id}:1`,'e1:1']);
+  state.wires=endpoints.map(([a,b],index)=>({id:`w${index+1}`,a,b}));
+  const signature=electricalSignature(state);
+  for(const mode of ['physical','schematic','physical']){
+    convertView(state,mode);
+    assert.equal(electricalSignature(state),signature);
+    const currentSelector=state.components.find(c=>c.id==='o1');
+    assert.deepEqual(componentTerminalIndices(currentSelector),[0,1,2,3,4]);
+    assert.equal(minimumSwitchThrows('o1',state.wires),4);
+    for(let position=1;position<=4;position++){
+      currentSelector.position=position;
+      const result=solveCircuit(state.components,state.wires,state.junctions);
+      assert.equal(result.status,'ok');
+      for(const [index,load] of loads.entries())close(result.components[load.id].current,index+1===position?6/load.value:0);
+      close(result.components.o1.current,6/loads[position-1].value);
+    }
+  }
+  const normalized=normalizeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(normalized.components.find(c=>c.id==='o1').position,4);
+  const unconnected=state.wires.filter(w=>w.a!=='o1:4'&&w.b!=='o1:4');
+  assert.equal(solveCircuit(state.components,unconnected,state.junctions).status,'open');
+});
+
+test('multi-throw switches use the common library and validate configurable contacts',()=>{
+  for(const libraryPreset of Object.keys(libraryPresets))assert.ok(visibleComponentTypes({libraryPreset,hiddenComponents:[]}).includes('rangeSwitch'));
+  const c=component('o1','rangeSwitch',200,210);
+  assert.deepEqual([c.throws,c.position],[3,1]);
+  assert.deepEqual(normalizeComponentPreset('rangeSwitch',{throws:12,position:11}),{throws:12,position:11});
+  assert.deepEqual(normalizeComponentPreset('rangeSwitch',{throws:3,position:4}),{throws:3});
+  const state=createPreset('free');
+  for(const [count,position] of [[1,1],[13,1],[3,4],[2,1.5]]){
+    state.components=[{...c,throws:count,position}];
+    assert.equal(normalizeState(state),null);
+    assert.equal(solveCircuit(state.components,[]).status,'invalid');
+  }
+  for(const angle of [0,90,180,270]){
+    const rotated={...c,angle,throws:12},boxes=physicalObstacleBoxes(rotated);
+    for(const index of componentTerminalIndices(rotated)){
+      const point=componentTerminal(rotated,index,'physical');
+      assert.ok(boxes.some(box=>pointInBox(point,box)),`contact ${index} at ${angle}°`);
+    }
+  }
+});
+
+function pointInBox(point,box){
+  return point.x>=box.x&&point.x<=box.x+box.width&&point.y>=box.y&&point.y<=box.y+box.height;
+}

@@ -1,12 +1,13 @@
-import {solveCircuit,motorBackEmf} from './solver.js?v=2.11.0';
-import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.11.0';
-import {advanceKettle} from './thermal.js?v=2.11.0';
+import {solveCircuit,solvePrimitiveCircuit,motorBackEmf} from './solver.js?v=2.12.0';
+import {expandMeterNetwork,foldMeterNetwork,saveMeterDynamics} from './meter-network.js?v=2.12.0';
+import {isAlternatingSource,isHouseholdLoad,sourceFrequency,validAcFrequency} from './models.js?v=2.12.0';
+import {advanceKettle} from './thermal.js?v=2.12.0';
 
 const isClosedBreaker = component => component.type==='breaker'&&component.closed&&!component.tripped;
 
 function measurementKey(components,wires,junctions){
   return JSON.stringify([
-    components.map(c=>[c.id,c.type,c.value,c.frequency,c.internalResistance,c.slider,c.closed,c.blown,c.tripped,c.position,c.stalled,c.pluggedTwo,c.pluggedThree,c.pluggedAppliance,c.pluggedKettle,c.caseFault,c.heaterOn]),
+    components.map(c=>[c.id,c.type,c.value,c.frequency,c.internalResistance,c.slider,c.closed,c.blown,c.tripped,c.position,c.throws,c.stalled,c.pluggedTwo,c.pluggedThree,c.pluggedAppliance,c.pluggedKettle,c.caseFault,c.heaterOn]),
     wires.map(w=>[w.id,w.a,w.b]),
     junctions.map(n=>n.id)
   ]);
@@ -74,14 +75,34 @@ export class CircuitSimulation {
     return enabled;
   }
   read(components,wires,junctions=[]){
+    const network=expandMeterNetwork(components,wires,junctions);
+    if(!network)return solveCircuit(components,wires,junctions);
+    return foldMeterNetwork(this.readNetwork(network.components,network.wires,network.junctions),network);
+  }
+  readNetwork(components,wires,junctions){
     this.syncMeasurements(components,wires,junctions);
-    const result=solveCircuit(components,wires,junctions,this.context(components,.00001));
+    const result=solvePrimitiveCircuit(components,wires,junctions,this.context(components,.00001));
     return this.measurements.values&&result.status!=='invalid'?{...result,measurements:this.measurements.values}:result;
   }
   advance(components,wires,junctions=[],elapsed=.04){
+    const network=expandMeterNetwork(components,wires,junctions);
+    if(!network)return solveCircuit(components,wires,junctions);
+    const {components:parts,wires:connections,junctions:nodes}=network;
+    let result=this.advanceNetwork(parts,connections,nodes,elapsed),blown=false;
+    if(result.status==='invalid')return foldMeterNetwork(result,network);
+    for(const {owned} of network.meters)for(const fuse of owned.values()){
+      if(fuse.type==='fuse'&&!fuse.blown&&(result.peakCurrents?.[fuse.id]??Math.abs(result.components[fuse.id]?.current??0))>fuse.value+1e-9){
+        fuse.blown=true;blown=true;
+      }
+    }
+    if(blown)result={...result,...this.readNetwork(parts,connections,nodes)};
+    saveMeterDynamics(network);
+    return foldMeterNetwork(result,network);
+  }
+  advanceNetwork(components,wires,junctions,elapsed){
     const duration=Math.min(.1,Math.max(.000001,elapsed));
     const frequencies=components.filter(c=>isAlternatingSource(c.type)).map(sourceFrequency);
-    if(frequencies.some(frequency=>!validAcFrequency(frequency)))return this.read(components,wires,junctions);
+    if(frequencies.some(frequency=>!validAcFrequency(frequency)))return this.readNetwork(components,wires,junctions);
     const alternating=frequencies.length>0;
     const fuses=alternating?components.filter(c=>c.type==='fuse'&&!c.blown):[];
     const breakers=components.filter(isClosedBreaker);
@@ -101,17 +122,17 @@ export class CircuitSimulation {
       remaining-=dt;
       const context=this.context(components,dt);
       if(measure&&!this.measurements.previous){
-        const initial=solveCircuit(components,wires,junctions,context);
+        const initial=solvePrimitiveCircuit(components,wires,junctions,context);
         if(initial.status==='invalid')return initial;
         this.measurements.previous=initial.components;
       }
       context.time+=dt;
-      result=solveCircuit(components,wires,junctions,context);if(result.status==='invalid')return result;
+      result=solvePrimitiveCircuit(components,wires,junctions,context);if(result.status==='invalid')return result;
       this.time=context.time;
       for(const meter of energyMeters){
         const power=result.components[meter.id].power;
         const previous=measure?this.measurements.previous[meter.id].power:power;
-        meter.energyKWh=(meter.energyKWh??0)+(previous+power)/2*dt/3_600_000;
+        if(Number.isFinite(previous+power))meter.energyKWh=(meter.energyKWh??0)+(previous+power)/2*dt/3_600_000;
       }
       let thermostatOpened=false;
       for(const kettle of kettles){
@@ -132,7 +153,7 @@ export class CircuitSimulation {
       }
       if(thermostatOpened||overloaded.length){
         measure=this.syncMeasurements(components,wires,junctions);
-        result=solveCircuit(components,wires,junctions,context);
+        result=solvePrimitiveCircuit(components,wires,junctions,context);
         if(result.status==='invalid')return result;
         if(measure)this.measurements.previous=result.components;
       }
@@ -146,8 +167,9 @@ export class CircuitSimulation {
         }
       }
     }
-    if(!alternating)result=this.read(components,wires,junctions);
+    if(!alternating)result=this.readNetwork(components,wires,junctions);
     return {...result,peakCurrents,trippedBreakers,boiledKettles,...(this.measurements.values?{measurements:this.measurements.values}:{})};
   }
   discharge(id,components){const c=components.find(c=>c.id===id&&c.type==='capacitor');if(c){c.chargeVoltage=0;this.capacitors.set(id,{voltage:0,capacity:c.value});}}
+  dischargeMeterPart(meter,part){this.capacitors.delete(`${meter}~meter~${part}`);}
 }

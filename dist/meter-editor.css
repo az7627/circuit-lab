@@ -1,0 +1,93 @@
+.component-card[data-add^="local:"]>span:last-child,.component-card[data-add^="global:"]>span:last-child{max-width:100%;min-width:0}
+.component-card[data-add^="local:"] strong,.component-card[data-add^="global:"] strong{display:block;overflow:hidden;text-overflow:ellipsis}
+.meter-workspace-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:none;margin-bottom:10px}
+.meter-workspace-tools[hidden],.workbench-tools>button[hidden]{display:none}
+.tools-above .meter-workspace-tools{width:110px;min-width:110px;margin:0}
+.meter-workspace-tools button{padding:6px 4px;border-radius:5px;color:var(--text-secondary);font-size:10px;background:var(--soft-bg)}
+.meter-workspace-tools button:nth-child(n+3){grid-column:1/-1}
+.meter-workspace-tools button[hidden]{display:none}
+.meter-workspace-tools button[aria-pressed="true"],.meter-design-nav button[aria-pressed="true"]{background:var(--purple-soft);color:var(--purple-dark)}
+.meter-design-nav{display:flex;gap:6px;margin-bottom:16px}
+.meter-design-nav button,.dial-profile-tabs button{padding:7px 12px;border-radius:6px;color:var(--text-secondary);background:var(--soft-bg)}
+.meter-dialog{width:min(800px,calc(92vw / var(--ui-scale,1) - var(--safe-left) - var(--safe-right)));padding:0;overflow:hidden}
+.meter-dialog[open]{display:flex;flex-direction:column}
+.meter-dialog>.dialog-header,.meter-dialog>.confirm-actions{flex:none;margin:0;padding:13px 20px}
+.meter-dialog>.dialog-header{border-bottom:1px solid var(--line)}
+.meter-dialog>.confirm-actions{border-top:1px solid var(--line)}
+#meterSettingsContent,#dialSettingsContent{min-height:0;overflow:auto;padding:16px 20px}
+.meter-symbol-section-title{margin-top:14px}
+#board[data-tool="pen"]{cursor:crosshair}
+#board[data-symbol-drawing="true"]{cursor:crosshair}
+#board[data-tool="hand"],#board[data-symbol-pan="true"]{cursor:grab}
+#board .symbol-stroke-preview{fill:none;stroke:var(--diagram-stroke);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.symbol-art-edit .component-outline,.symbol-art-edit[data-symbol-kind="rect"] .component-hit,.symbol-art-edit[data-symbol-kind="ellipse"] .component-hit{pointer-events:none}
+.symbol-art-edit.selected .component-outline,.symbol-art-edit[data-inline-edit="true"] .component-symbol{opacity:0}
+#board[data-tool="select"] .symbol-art-shape{cursor:grab}
+.symbol-workspace .workbench-tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.symbol-workspace .component-library .component-card[aria-pressed="true"]{background:var(--purple-soft);border-color:var(--purple);color:var(--purple)}
+.symbol-canvas-bar[hidden],.symbol-inline-text[hidden],.symbol-layers[hidden]{display:none}
+.symbol-canvas-bar{position:absolute;top:12px;left:12px;z-index:12;display:flex;align-items:center;gap:10px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--panel-bg);color:var(--text-secondary);cursor:default}
+.symbol-canvas-bar button{flex:none;min-height:28px;padding:4px 8px;border-radius:5px;font-size:11px;background:var(--soft-bg)}
+.symbol-canvas-bar button[aria-pressed="true"]{background:var(--purple-soft);color:var(--purple)}
+.symbol-canvas-bar span{padding-inline-end:6px;font-size:11px}
+.symbol-inline-text{position:absolute;z-index:30;width:clamp(140px,26vw,340px);min-height:32px;padding:4px 8px;border:1px solid var(--purple);border-radius:5px;background:var(--raised-bg);color:var(--text-main);transform:translate(-50%,-50%);text-align:center;cursor:text}
+.symbol-layers{margin-top:12px;padding-top:9px;min-width:0;border-top:1px solid var(--line);flex:none}
+.symbol-layers h3{margin:0 0 5px;font-size:11px;color:var(--text-secondary)}
+#symbolLayerList{display:grid;gap:2px;max-height:185px;overflow:auto}
+#symbolLayerList button{min-height:26px;padding:4px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:11px;border-radius:5px}
+#symbolLayerList button:hover{background:var(--soft-bg)}
+#symbolLayerList button[aria-pressed="true"]{background:var(--purple-soft);color:var(--purple)}
+.tools-above .symbol-layers{width:128px;margin:0;padding:0 0 0 8px;border-top:0;border-left:1px solid var(--line)}
+.tools-above #symbolLayerList{max-height:88px}
+#board .symbol-selection{fill:none;stroke:var(--purple);stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+#board .symbol-handle{fill:var(--raised-bg);stroke:var(--purple);stroke-width:1.25;vector-effect:non-scaling-stroke;cursor:crosshair}
+#board .symbol-handle[data-art-handle="nw"],#board .symbol-handle[data-art-handle="se"]{cursor:nwse-resize}
+#board .symbol-handle[data-art-handle="sw"],#board .symbol-handle[data-art-handle="ne"]{cursor:nesw-resize}
+#board .symbol-draft{opacity:.8;pointer-events:none}
+@media(max-width:520px){
+  .symbol-canvas-bar{left:8px;top:8px;max-width:calc(100% - 16px);gap:6px}
+  .symbol-canvas-bar span{font-size:10px}
+}
+#dialSettingsError{flex:none;margin:0;padding:6px 20px}
+.dial-settings-dialog{width:min(1024px,calc(94vw / var(--ui-scale,1) - var(--safe-left) - var(--safe-right)))}
+.meter-settings-grid,.dial-editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.dial-editor-grid{grid-template-columns:minmax(170px,.6fr) minmax(0,1.4fr)}
+.meter-dialog-section{min-width:0;padding:14px;border:1px solid var(--line);border-radius:9px}
+.meter-dialog-section h3{margin:0 0 12px;font-size:14px}
+.meter-dialog .meter-fields label{font-size:12px}
+.meter-dialog .meter-fields input,.meter-dialog .meter-fields select{min-height:34px;padding:5px 8px}
+.meter-dialog .meter-fields input[type=checkbox]{min-height:0}
+.meter-dialog .meter-scale-fields{margin-bottom:12px;padding:12px}
+.meter-dialog .meter-scale-fields legend{font-weight:600}
+.meter-dialog .meter-scale-fields p{font-size:12px}
+.dial-profile-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.dial-profile-tabs button[aria-pressed="true"]{background:var(--purple-soft);color:var(--purple-dark)}
+.dial-rule{border-top:1px solid var(--line);padding-top:8px}
+#dialPreview{display:block;width:100%;max-height:260px;margin-bottom:12px}
+#dialPreviewCurrent{width:100%;accent-color:var(--purple)}
+.meter-detent-controls{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+.meter-detent-controls .spdt-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+@media(min-width:681px){.dial-editor-grid>aside{position:sticky;top:0}}
+@media(max-width:680px){
+  .meter-settings-grid,.dial-editor-grid{grid-template-columns:minmax(0,1fr)}
+  #dialPreview{max-height:160px}
+}
+.meter-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;grid-column:1/-1}
+#meterFields{grid-template-columns:minmax(0,1fr)}
+.meter-fields label{display:grid;gap:4px;font-size:10px;color:var(--text-secondary);min-width:0}
+.meter-fields input,.meter-fields select{width:100%;min-width:0;min-height:28px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--raised-bg);color:var(--text-main);font:inherit}
+.meter-scale-fields{border:1px solid var(--line);border-radius:6px;padding:8px;min-width:0;margin:0}
+.meter-scale-fields legend{padding:0 4px}
+.meter-scale-fields p,.meter-field-wide{grid-column:1/-1}
+.meter-scale-fields p{margin:0;font-size:11px;line-height:1.5;color:var(--text-secondary)}
+.meter-scale-fields .meter-scale-warning{color:var(--danger,#c96357)}
+.meter-scale-fields .meter-scale-toggle{display:flex;align-items:center;gap:6px}
+.meter-scale-toggle input[type=checkbox]{width:auto;min-height:0;margin:0;accent-color:var(--purple)}
+.meter-scale-fields .button{min-width:0;padding:4px 6px;white-space:normal}
+.meter-calibration{margin:9px 0;color:var(--text-secondary);font-size:10px}
+.meter-calibration div{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.meter-calibration strong{color:var(--text-main)}
+.meter-entry{padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:4px;font-size:11px;color:var(--text-secondary)}
+.meter-entry strong{color:var(--text-main)}
+#board[data-tool="select"] [data-meter-control]{cursor:pointer}
+#board[data-tool="select"] [data-meter-control]:focus-visible rect{stroke:var(--purple);stroke-width:2}
