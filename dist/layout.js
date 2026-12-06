@@ -1,11 +1,12 @@
-import {isVoltageSource} from './models.js?v=2.12.0-beta.6';
-import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,labelOffset,socketCordPorts} from './visuals.js?v=2.12.0-beta.6';
-import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.0-beta.6';
+import {isVoltageSource} from './models.js?v=2.12.0';
+import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,customMeterOffset,labelOffset,socketCordPorts} from './visuals.js?v=2.12.0';
+import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.0';
 import {wirePoints,simplifyTrace} from './wiring.js?v=2.6';
-import {circuitNets,layoutSchematic} from './topology.js?v=2.12.0-beta.6';
-import {arrangeBench} from './bench.js?v=2.12.0-beta.6';
-import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.0-beta.6';
-import {pruneLayoutCaches} from './data.js?v=2.12.0-beta.6';
+import {circuitNets,layoutSchematic} from './topology.js?v=2.12.0';
+import {arrangeBench} from './bench.js?v=2.12.0';
+import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.0';
+import {pruneLayoutCaches} from './data.js?v=2.12.0';
+import {visibleTerminals} from './meters.js?v=2.12.0';
 
 const eps=1e-6,copy=p=>({x:p.x,y:p.y}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inflate=(b,p)=>({x:b.x-p,y:b.y-p,width:b.width+p*2,height:b.height+p*2});
@@ -19,6 +20,34 @@ export function pointIn(state,key,mode=state.viewMode) {
   const [id,index]=key.split(':'),c=state.components.find(c=>c.id===id);
   return c?componentTerminal(c,Number(index),mode):state.junctions.find(n=>n.id===id)??{x:0,y:0};
 }
+
+/** Snap the ports of a moved component to neighbouring ports or wired nodes. */
+export function schematicSnap(state,item,point,{tolerance=12,connection}={}){
+  const pose={...item,...point},grid=axis=>Math.round(point[axis]/10)*10;
+  const best={x:null,y:null},endpoint=(part,index)=>part.type?componentTerminal(part,index,'schematic'):part;
+  const comparePorts=(from,to)=>{
+    for(const axis of ['x','y']){
+      const perpendicular=axis==='x'?'y':'x',delta=to[axis]-from[axis];
+      const gap=Math.abs(to[perpendicular]-from[perpendicular]);
+      if(Math.abs(delta)>tolerance||gap<24)continue;
+      const candidate={delta,gap},current=best[axis];
+      if(!current||compare([Math.abs(delta),gap],[Math.abs(current.delta),current.gap])<0)best[axis]=candidate;
+    }
+  };
+  const prefix=item.id+':',ports=connection?[connection]:state.wires.flatMap(({a,b})=>{
+    if(a.startsWith(prefix)&&!b.startsWith(prefix))return [[Number(a.slice(prefix.length)),b]];
+    if(b.startsWith(prefix)&&!a.startsWith(prefix))return [[Number(b.slice(prefix.length)),a]];
+    return [];
+  });
+  if(ports.length)for(const [index,other] of ports)comparePorts(endpoint(pose,index),pointIn(state,other,'schematic'));
+  else{
+    const indices=item.type?visibleTerminals(item,state.wires,'schematic'):[0];
+    const others=state.components.flatMap(c=>c.id===item.id?[]:visibleTerminals(c,state.wires,'schematic').map(i=>endpoint(c,i)));
+    others.push(...state.junctions.filter(n=>n.id!==item.id));
+    for(const index of indices)for(const other of others)comparePorts(endpoint(pose,index),other);
+  }
+  return Object.fromEntries(['x','y'].map(axis=>[axis,best[axis]?point[axis]+best[axis].delta:connection?point[axis]:grid(axis)]));
+}
 function direction(state,key,mode) {
   const [id,indexText]=key.split(':'),c=state.components.find(c=>c.id===id),index=Number(indexText);if(!c)return null;
   return portDirection(c,index,mode);
@@ -29,7 +58,12 @@ function portDirection(c,index,mode) {
   if(c.type==='energyMeter')d={x:index%2===0?-1:1,y:0};
   if(c.type==='socket')d=index===2?{x:0,y:-1}:{x:index===0?1:-1,y:0};
   if(c.type==='ground'||(c.type==='householdKettle'&&index===2))d={x:0,y:-1};
+  if(mode==='schematic'&&c.meterDesign?.symbol){const {dx,dy}=customMeterOffset(c,index,mode);if(dx!==undefined)d={x:dx,y:dy};}
   if(['ammeter','voltmeter'].includes(c.type)&&mode==='physical')d={x:0,y:1};
+  if(mode==='physical'&&c.meterDesign?.symbol?.items){
+    const {dx,dy}=customMeterOffset(c,index,mode);
+    if(dx!==undefined)d={x:dx,y:dy};
+  }
   if(c.type==='bell')d={x:0,y:1};
   if(c.type==='rheostat')d=index===1?{x:0,y:-1}:{x:index===0?-1:1,y:0};
   if(mode==='physical'&&c.physicalFlip)d.x=-d.x;
@@ -56,7 +90,7 @@ function portCorridor(p,origin,box,key) {
   // A schematic lead may branch vertically from a horizontal terminal (or
   // horizontally from a vertical one). The outward half-plane stays outside
   // the symbol even though its rectangular hit target includes empty corners.
-  if(box.mode==='schematic')return along>=-eps;
+  if(box.mode==='schematic')return !!box.component.meterPost||along>=-eps;
   return along>=-eps&&across<=6+Math.max(0,along)*.5;
 }
 function bodyCost(points,boxes,wire,blockedSegments=null) {

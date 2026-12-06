@@ -1,14 +1,20 @@
-import {isHouseholdLoad,isSelectorSwitch,rangeSwitchThrows} from './models.js?v=2.12.0-beta.6';
+import {isHouseholdLoad,isSelectorSwitch,rangeSwitchThrows} from './models.js?v=2.12.0';
 
 export const terminalIndices=type=>type==='ground'?[0]:type==='energyMeter'?[0,1,2,3]:
   type==='rangeSwitch'?Array.from({length:rangeSwitchThrows.default+1},(_,index)=>index):
   ['spdt','ammeter','voltmeter','rheostat','socket','householdKettle'].includes(type)?[0,1,2]:[0,1];
-export function componentTerminalIndices(c){
-  if(c.surfaceItem)return [];
+export function componentTerminalIndices(c,mode){
+  if(c.surfaceItem||c.symbolItem)return [];
   if(c.type==='rangeSwitch')return Array.from({length:c.throws+1},(_,index)=>index);
   if(!c.meterDesign)return terminalIndices(c.type);
-  const posts=c.meterDesign.posts??[{id:'+'},{id:'-'}],mapped=c.meterDesign.face?.items.filter(item=>item.kind==='jack').map(item=>item.target);
-  return posts.flatMap((post,i)=>!mapped||mapped.includes(post.id)?[i]:[]);
+  const {face,symbol,posts=[{id:'+'},{id:'-'}]}=c.meterDesign;
+  const physical=face?.items.filter(item=>item.kind==='jack').map(item=>item.target);
+  const schematic=symbol?.items?.filter(item=>item.kind==='jack').map(item=>item.target);
+  return posts.flatMap((post,index)=>{
+    const shownPhysical=!physical||physical.includes(post.id);
+    const shownSchematic=schematic?schematic.includes(post.id):shownPhysical;
+    return (mode==='physical'?shownPhysical:mode==='schematic'?shownSchematic:shownPhysical||shownSchematic)?[index]:[];
+  });
 }
 export const contactIndex=component=>isSelectorSwitch(component.type)?component.position:1;
 export function minimumSwitchThrows(id,wires){

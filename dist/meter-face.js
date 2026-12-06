@@ -1,5 +1,5 @@
-import {meterControlOption,meterControlOptions,meterScaleParameters} from './meter-controls.js?v=2.12.0-beta.6';
-import {compileScale,formatScaleValue,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0-beta.6';
+import {meterControlOption,meterControlOptions,meterScaleParameters} from './meter-controls.js?v=2.12.0';
+import {compileScale,formatScaleValue,makeDialScale,validScaleVariable} from './meter-scale.js?v=2.12.0';
 
 export const surfaceKinds={case:'外壳',dial:'指针表盘',text:'文字标签',control:'操作控件',indicator:'实物元件',jack:'接线柱'};
 export const faceLimit=80;
@@ -212,27 +212,37 @@ function dialTickArt({style,range,dialScale},radius,start,sweep,ring){
   return `<g class="meter-scale-ring"${style.name?` data-scale-profile="${safe(style.id)}"`:''}>${dialScale?.error?`<title>${safe(dialScale.error)}</title>`:''}${ticks}</g>`;
 }
 
+export function surfaceControlAttributes(item,part){
+  const {control}=part,key=control.key,caption=item.label||part.name||part.id.toUpperCase();
+  const range=part.throws&&key==='position';
+  const slider=control.kind==='slider',fraction=slider?Math.max(0,Math.min(1,(part[key]-control.min)/(control.max-control.min))):0;
+  const aria=slider?` role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(fraction*100)}"`:' role="button"';
+  const label=range?`${caption}，${rangeDetentLabel(item,part.position)}。双击切换下一档`:caption;
+  return `${aria} tabindex="0" data-meter-control-item="${item.id}" data-meter-control="${item.target}" data-meter-field="${key}" data-control-width="${item.width}"${range?' data-range-surface="true"':''} aria-label="${safe(label)}"`;
+}
+
+export function surfaceItemArtworkControl(item,{part,interactive=false}){
+  const {color,width}=item,height=width*.34;
+  const data=interactive&&part?surfaceControlAttributes(item,part):'';
+  const caption=item.label||part?.name||part?.id?.toUpperCase()||'绑定控件';
+  if(part?.throws){
+    const active=rangeDetentLabel(item,part.position);
+    return `<g${data}><title>双击循环换档。单击后可在元件属性直达各档。</title><rect x="${-width/2}" y="${-height*1.18}" width="${width}" height="${height*1.68}" fill="transparent" stroke="none"/>${print(0,-height*.68,caption,Math.max(8,width*.13),'#bdcbe0')}<rect x="${-width/2}" y="${-height/2}" width="${width}" height="${height}" rx="${height*.25}" fill="${color}" stroke="#27364a"/>${print(0,height*.12,active,Math.max(8,width*.15),'#f4eddf')}</g>`;
+  }
+  const control=part?.control,slider=control?.kind==='slider',value=part?.[control?.key];
+  const fraction=slider?Math.max(0,Math.min(1,(value-control.min)/(control.max-control.min))):0;
+  const marks=slider?`<path d="M${-width*.33} 0H${width*.33}" stroke="#c3d0df"/><circle cx="${(fraction-.5)*width*.66}" r="${height*.32}" fill="#f4eddf"/>`:
+    `<rect x="${value===true||value===2||typeof value==='string'?0:-width*.36}" y="${-height*.3}" width="${width*.36}" height="${height*.6}" rx="3" fill="#f4eddf"/>`;
+  return `<g${data}>${print(0,-height*.7,caption,Math.max(9,width*.16),'#aebdd0')}<rect x="${-width/2}" y="${-height/2}" width="${width}" height="${height}" rx="${height*.27}" fill="${color}" stroke="#27364a"/>${marks}</g>`;
+}
+
 export function surfaceItemArt(item,{type='voltmeter',range=1,ratio=0,part=null,post=null,interactive=false,indicatorMarkup='',scaleValues={},coilCurrent=0,coilFullScale=1000,dialTracks}={}){
   const {color}=item;
   if(item.kind==='case')return `<rect x="${-item.width/2}" y="${-item.height/2}" width="${item.width}" height="${item.height}" rx="${item.corner}" fill="${color}" stroke="#283547" stroke-width="2"/>`;
   if(item.kind==='text')return print(0,item.size*.33,item.text,item.size,color);
   if(item.kind==='jack')return `<circle r="${item.radius}" fill="${color}" stroke="#253040" stroke-width="1.5"/>${post?print(0,-item.radius*1.5,post.label,Math.max(9,item.radius), '#74859c','paint-order="stroke"'):''}`;
   if(item.kind==='indicator')return indicatorMarkup?`<g transform="scale(${item.size/120})">${indicatorMarkup}</g>`:`<rect x="${-item.size/2}" y="${-item.size*.36}" width="${item.size}" height="${item.size*.72}" rx="6" fill="${color}" stroke="#8392a7" stroke-dasharray="4 3"/>${print(0,3,'实物元件',Math.max(8,item.size*.13),'#dce4ef')}`;
-  if(item.kind==='control'){
-    const width=item.width,height=width*.34;
-    const caption=item.label||part?.name||part?.id?.toUpperCase()||'绑定控件';
-    if(part?.throws){
-      const active=rangeDetentLabel(item,part.position);
-      const data=interactive?` role="button" tabindex="0" data-range-surface="true" data-meter-control-item="${item.id}" data-meter-control="${item.target}" data-meter-field="position" aria-label="${safe(`${caption}，${active}。双击切换下一档`)}"`:'';
-      return `<g${data}><title>双击循环换档。单击后可在元件属性直达各档。</title><rect x="${-width/2}" y="${-height*1.18}" width="${width}" height="${height*1.68}" fill="transparent"/>${print(0,-height*.68,caption,Math.max(8,width*.13),'#bdcbe0')}<rect x="${-width/2}" y="${-height/2}" width="${width}" height="${height}" rx="${height*.25}" fill="${color}" stroke="#27364a"/>${print(0,height*.12,active,Math.max(8,width*.15),'#f4eddf')}</g>`;
-    }
-    const control=part?.control,slider=control?.kind==='slider',value=part?.[control?.key];
-    const fraction=slider?Math.max(0,Math.min(1,(value-control.min)/(control.max-control.min))):0;
-    const marks=slider?`<path d="M${-width*.33} 0H${width*.33}" stroke="#c3d0df"/><circle cx="${(fraction-.5)*width*.66}" r="${height*.32}" fill="#f4eddf"/>`:
-      `<rect x="${value===true||value===2||typeof value==='string'?0:-width*.36}" y="${-height*.3}" width="${width*.36}" height="${height*.6}" rx="3" fill="#f4eddf"/>`;
-    const role=interactive&&control?(slider?` role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(fraction*100)}"`:' role="button"'):'';
-    return `<g${role}${interactive&&control?` tabindex="0" data-meter-control="${item.target}" data-meter-field="${control.key}" data-control-width="${width}" aria-label="${safe(caption)}"`:''}>${print(0,-height*.7,caption,Math.max(9,width*.16),'#aebdd0')}<rect x="${-width/2}" y="${-height/2}" width="${width}" height="${height}" rx="${height*.27}" fill="${color}" stroke="#27364a"/>${marks}</g>`;
-  }
+  if(item.kind==='control')return surfaceItemArtworkControl(item,{part,interactive});
   const {radius,start,end,needle}=item,sweep=end-start;
   const unit=type==='coil'?'μA':type==='ammeter'?'A':'V';
   const scale=!dialTracks&&item.scale?.expression?makeDialScale(item.scale,scaleValues,coilFullScale,coilCurrent,item.divisions):null;

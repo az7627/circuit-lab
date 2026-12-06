@@ -1,9 +1,10 @@
-import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0-beta.6';
-import {normalizeMeterFace} from './meter-face.js?v=2.12.0-beta.6';
-import {component,definitions,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.0-beta.6';
-import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.0-beta.6';
-import {KETTLE_MODEL} from './thermal.js?v=2.12.0-beta.6';
-import {dynamicMeterFields,meterControlOption,meterControlOptions,meterScaleParameterValue,physicalPartType} from './meter-controls.js?v=2.12.0-beta.6';
+import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0';
+import {normalizeMeterFace} from './meter-face.js?v=2.12.0';
+import {component,definitions,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.0';
+import {componentTerminalIndices,socketConnections,usesPluggedTerminal} from './terminals.js?v=2.12.0';
+import {KETTLE_MODEL} from './thermal.js?v=2.12.0';
+import {dynamicMeterFields,meterControlOption,meterControlOptions,meterScaleParameterValue,physicalPartType} from './meter-controls.js?v=2.12.0';
+import {normalizeMeterSymbol} from './meter-symbol.js?v=2.12.0';
 
 export const meterKinds = {ammeter:'电流表',voltmeter:'电压表'};
 export const isMeter = type => Object.hasOwn(meterKinds,type);
@@ -79,6 +80,12 @@ export function meterPartPorts(part){
 }
 const inRange = (value,min,max) => Number.isFinite(value)&&value>=min&&value<=max;
 const atCanvas = ({x,y}) => Number.isFinite(x)&&Number.isFinite(y);
+function normalizedPose(pose){
+  if(!pose||!atCanvas(pose)||(pose.angle!==undefined&&![0,90,180,270].includes(pose.angle)))return null;
+  const {x,y,angle}=pose;
+  return {x,y,...(angle?{angle}:{})};
+}
+const validTrace=points=>Array.isArray(points)&&points.length<=2048&&points.every(point=>point&&atCanvas(point));
 
 function normalizeBlueprint(input){
   const limits=meterDesignLimits;
@@ -93,7 +100,9 @@ function normalizeBlueprint(input){
         (post.mode!==undefined&&!isMeter(post.mode))||(post.common!==undefined&&typeof post.common!=='boolean'))return null;
       const {id,label,x,y,mode,angle,common}=post;
       if(angle!==undefined&&![0,90,180,270].includes(angle))return null;
-      posts.push({id,label:label.trim(),x,y,...(mode?{mode}:{}),...(angle?{angle}:{}),...(common!==undefined?{common}:{})});ports.add(id);
+      const schematic=post.schematic===undefined?undefined:normalizedPose(post.schematic);
+      if(schematic===null)return null;
+      posts.push({id,label:label.trim(),x,y,...(mode?{mode}:{}),...(angle?{angle}:{}),...(common!==undefined?{common}:{}),...(schematic?{schematic}:{})});ports.add(id);
     }
     if(posts.filter(post=>post.common??(post.id==='-')).length>1)return null;
   }else for(const {id} of basePosts)ports.add(id);
@@ -109,7 +118,9 @@ function normalizeBlueprint(input){
       (type==='switch'&&typeof closed!=='boolean')||(type==='selector'&&![1,2].includes(position))||
       (type==='rangeSwitch'&&(!validSwitchThrows(throws)||!validSwitchPosition(position,throws)))||
       (type==='rheostat'&&!inRange(slider,0,1)))return null;
-    const normalized={id,type,x,y,...(angle?{angle}:{}),...(name?.trim()?{name:name.trim()}:{}),...(resistive?{resistance}:{}),
+    const schematic=part.schematic===undefined?undefined:normalizedPose(part.schematic);
+    if(schematic===null)return null;
+    const normalized={id,type,x,y,...(angle?{angle}:{}),...(schematic?{schematic}:{}),...(name?.trim()?{name:name.trim()}:{}),...(resistive?{resistance}:{}),
       ...(type==='movement'?{fullScaleMicroamps}:{}),...(type==='switch'?{closed}:{}),
       ...(type==='selector'?{position}:{}),...(type==='rangeSwitch'?{position,throws}:{}),...(type==='rheostat'?{slider}:{})};
     if(!basicMeterPart(type)){
@@ -123,11 +134,11 @@ function normalizeBlueprint(input){
   const pairs=new Set();
   for(const wire of input.wires){
     if(!wire||!ports.has(wire.a)||!ports.has(wire.b)||wire.a===wire.b)return null;
-    const {a,b,physicalVia}=wire,pair=[a,b].sort().join('/');
+    const {a,b,physicalVia,via}=wire,pair=[a,b].sort().join('/');
     if(pairs.has(pair))return null;
-    if(physicalVia!==undefined&&(!Array.isArray(physicalVia)||physicalVia.length>2048||!physicalVia.every(point=>point&&atCanvas(point))))return null;
+    if(physicalVia!==undefined&&!validTrace(physicalVia)||via!==undefined&&!validTrace(via))return null;
     pairs.add(pair);
-    wires.push({a,b,...(physicalVia?{physicalVia:physicalVia.map(({x,y})=>({x,y}))}:{})});
+    wires.push({a,b,...(physicalVia?{physicalVia:physicalVia.map(({x,y})=>({x,y}))}:{}),...(via?{via:via.map(({x,y})=>({x,y}))}:{})});
   }
   const appearance=input.appearance;
   if(appearance!==undefined&&(!appearance||typeof appearance.color!=='string'||!/^#[\da-f]{6}$/i.test(appearance.color)||
@@ -136,7 +147,9 @@ function normalizeBlueprint(input){
   if(!plugs||wires.some(wire=>usesPluggedTerminal(wire,plugs.plugged)))return null;
   const face=input.face===undefined?undefined:normalizeMeterFace(input.face,input.posts?posts:basePosts,parts);
   if(face===null)return null;
-  return {type:input.type,parts,wires,...(input.posts?{posts}:{}),...(appearance?{appearance:{color:appearance.color,divisions:appearance.divisions,label:appearance.label.trim()}}:{}),...(face?{face}:{})};
+  const symbol=input.symbol===undefined?undefined:normalizeMeterSymbol(input.symbol,input.posts?posts:basePosts,parts);
+  if(symbol===null)return null;
+  return {type:input.type,parts,wires,...(input.posts?{posts}:{}),...(appearance?{appearance:{color:appearance.color,divisions:appearance.divisions,label:appearance.label.trim()}}:{}),...(face?{face}:{}),...(symbol?{symbol}:{})};
 }
 
 export function analyzeMeterDesign(input,{allowInactive=false}={}){
@@ -294,6 +307,8 @@ export function placedMeterSpecification(c){
 
 export function normalizeMeterRuntime(c,values){
   if(!values||typeof values!=='object'||Array.isArray(values)||!c.meterDesign)return null;
+  const {face,symbol}=c.meterDesign;
+  const controls=[...(face?.items??[]),...(symbol?.items??[])].filter(item=>item.kind==='control');
   const result={};
   for(const [id,value] of Object.entries(values)){
     const part=c.meterDesign.parts.find(item=>item.id===id&&item.type!=='junction');
@@ -303,7 +318,7 @@ export function normalizeMeterRuntime(c,values){
     for(const key of Object.keys(patch)){
       const base=meterControlOption(part,key),dynamic=dynamicMeterFields[physicalPartType(part.type)]?.includes(key);
       const sourceAction=key==='energyKWh'?'resetEnergy':key==='chargeVoltage'?'discharge':key==='blown'?'replaceFuse':key==='temperature'||key==='heatingJoules'||key==='boiled'?'refill':key==='tripped'?'closed':null;
-      if(!dynamic&&(!base||!c.meterDesign.face?.items.some(item=>item.kind==='control'&&item.target===id&&meterControlOption(part,item.field)?.key===(sourceAction??key))))return null;
+      if(!dynamic&&(!base||!controls.some(item=>item.target===id&&meterControlOption(part,item.field)?.key===(sourceAction??key))))return null;
     }
     result[id]=value;
   }

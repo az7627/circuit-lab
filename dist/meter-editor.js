@@ -1,11 +1,15 @@
-import {component,createPreset,definitions,rangeSwitchThrows} from './models.js?v=2.12.0-beta.6';
-import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartLabel,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.0-beta.6';
-import {defaultMeterFace,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.0-beta.6';
-import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.0-beta.6';
-import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.0-beta.6';
-import {dialIssue,openDialEditor} from './meter-dial-editor.js?v=2.12.0-beta.6';
-import {meterDialState} from './meters.js?v=2.12.0-beta.6';
-import {appliancePlugPins,minimumSwitchThrows,socketFields} from './terminals.js?v=2.12.0-beta.6';
+import {component,createPreset,definitions,rangeSwitchThrows} from './models.js?v=2.12.0';
+import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartLabel,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.0';
+import {defaultMeterFace,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.0';
+import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.0';
+import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.0';
+import {dialIssue,openDialEditor} from './meter-dial-editor.js?v=2.12.0';
+import {meterDialState} from './meters.js?v=2.12.0';
+import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketFields} from './terminals.js?v=2.12.0';
+import {routeCircuit} from './layout.js?v=2.12.0';
+import {layoutSchematic} from './topology.js?v=2.12.0';
+import {symbol,thumbnail} from './symbols.js?v=2.12.0';
+import {defaultMeterSymbol,editableMeterSymbol,meterSymbolSides,newSymbolItem,symbolItemArt,symbolItemExtents,symbolItemKinds,symbolItemLimit} from './meter-symbol.js?v=2.12.0';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -31,26 +35,50 @@ export function blueprintToBoard(design){
   board.components=[...design.parts.filter(part=>part.type!=='junction').map(internalPart),...posts.map((post,i)=>postPart(post,`k${i+1}`))];
   board.junctions=design.parts.filter(part=>part.type==='junction').map(({id,x,y})=>({id,x,y}));
   const endpoint=key=>key.includes(':')?key:`k${posts.findIndex(post=>post.id===key)+1}:0`;
-  board.wires=design.wires.map(({a,b,physicalVia},i)=>({id:`w${i+1}`,a:endpoint(a),b:endpoint(b),...(physicalVia?{physicalVia}: {})}));
+  board.wires=design.wires.map(({a,b,physicalVia,via},i)=>({id:`w${i+1}`,a:endpoint(a),b:endpoint(b),...(physicalVia?{physicalVia}: {}),...(via?{via}:{})}));
+  const poses=[...design.parts.map(part=>[part.id,part.schematic]),...posts.map((post,index)=>[`k${index+1}`,post.schematic])].filter(([,pose])=>pose);
+  board.meterLayouts=poses.length?{schematic:Object.fromEntries(poses)}:{};
   board.nextId=Math.max(20,...board.junctions.map(node=>Number(node.id.slice(1))+1));
   return board;
 }
 export function boardToBlueprint(board,fields){
-  const posts=board.components.filter(c=>c.meterPost).map(c=>({...c.meterPost,...spatial(c)}));
+  const viewPose=item=>{
+    const pose=mode=>board.viewMode===mode?spatial(item):board.meterLayouts?.[mode]?.[item.id];
+    const schematic=pose('schematic');
+    return {...(pose('physical')??spatial(item)),...(schematic?{schematic:spatial(schematic)}:{})};
+  };
+  const posts=board.components.filter(c=>c.meterPost).map(c=>({...c.meterPost,...viewPose(c)}));
   const parts=[...board.components.filter(c=>c.meterPart).map(c=>{
     const {id,meterPart:type,meterName:name,value:resistance,fullScaleMicroamps,closed,slider,position,throws}=c;
-    return {id,type,...spatial(c),...(name?{name}:{}),...(!basicMeterPart(type)?{settings:partSettings({type},c)}:{}),...(['resistor','movement','rheostat'].includes(type)?{resistance}:{}),
+    return {id,type,...viewPose(c),...(name?{name}:{}),...(!basicMeterPart(type)?{settings:partSettings({type},c)}:{}),...(['resistor','movement','rheostat'].includes(type)?{resistance}:{}),
       ...(type==='movement'?{fullScaleMicroamps}:{}),...(type==='switch'?{closed}:{}),...(type==='rheostat'?{slider}:{}),
       ...(type==='selector'?{position}:{}),...(type==='rangeSwitch'?{position,throws}:{})};
-  }),...board.junctions.map(j=>({...j,type:'junction'}))];
+  }),...board.junctions.map(j=>({id:j.id,...viewPose(j),type:'junction'}))];
   const keys=new Map(board.components.filter(c=>c.meterPost).map(c=>[`${c.id}:0`,c.meterPost.id]));
-  const wires=board.wires.map(({a,b,physicalVia})=>({a:keys.get(a)??a,b:keys.get(b)??b,...(physicalVia?{physicalVia}:{})}));
+  const wires=board.wires.map(({a,b,physicalVia,via})=>({a:keys.get(a)??a,b:keys.get(b)??b,...(physicalVia?{physicalVia}:{}),...(via?{via}:{})}));
   return {...fields,parts,posts,wires};
 }
+export function switchMeterWiringView(board,mode){
+  if(mode===board.viewMode)return;
+  const items=[...board.components,...board.junctions],layouts=board.meterLayouts??={};
+  layouts[board.viewMode]=Object.fromEntries(items.map(item=>[item.id,spatial(item)]));
+  const saved=layouts[mode];
+  for(const item of items){
+    const pose=saved?.[item.id];
+    if(pose)Object.assign(item,pose,'angle' in item?{angle:pose.angle??0}:{});
+  }
+  board.viewMode=mode;
+  if(mode==='schematic'&&!saved&&board.wires.length)layoutSchematic(board);
+  const route=mode==='schematic'?'via':'physicalVia';
+  for(const wire of board.wires)if(![wire.a,wire.b].every(key=>saved?.[key.split(':')[0]]))delete wire[route];
+  routeCircuit(board,mode,{force:mode==='schematic'&&!saved,preserveSchematic:!!saved,preservePhysical:!!saved});
+}
+function symbolPart(item){return {...component(item.id,'ground',item.x,item.y,undefined,item.angle),symbolItem:item};}
+function symbolToBoard(artwork){return {...freeBoard(),viewMode:'schematic',components:artwork.items.map(symbolPart)};}
 function faceToBoard(face){return {...freeBoard(),components:face.items.map(surfacePart)};}
 function boardToFace(board){return {items:board.components.map(c=>({...c.surfaceItem,x:c.x,y:c.y,angle:c.angle}))};}
 
-export const designPartName=c=>c.surfaceItem?surfaceKinds[c.surfaceItem.kind]:c.meterPost?`接线柱 ${c.meterPost.label}`:meterPartTypes[c.meterPart];
+export const designPartName=c=>c.symbolItem?(symbolItemKinds[c.symbolItem.kind]??'手绘线条'):c.surfaceItem?surfaceKinds[c.surfaceItem.kind]:c.meterPost?`接线柱 ${c.meterPost.label}`:meterPartTypes[c.meterPart];
 export const designPartLabel=c=>c.meterPost?c.meterPost.label:c.surfaceItem?'':meterPartLabel({type:c.meterPart,id:c.id,name:c.meterName});
 export function designPartDetail(c){
   if(c.meterPart==='movement')return `${formatMeterNumber(c.value)} Ω · ${formatMeterNumber(c.fullScaleMicroamps)} μA`;
@@ -65,7 +93,19 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
   let session=null,libraryPage=false;
   const refresh=()=>{if($('meterSettingsDialog').open)overviewPanel($('meterSettingsContent'));};
   const available=()=>[{key:'blank',label:'空白画布',design:blankMeterDesign()},...sources,...placed(),...library().map(entry=>({key:entry.key,label:`${entry.template.name} · ${entry.scope==='global'?'全局':'本实验'}`,name:entry.template.name,design:entry.template}))];
-  function blueprint(){return boardToBlueprint(session.inside.state,{type:session.type,...(session.appearance?{appearance:session.appearance}:{})});}
+  function blueprint(){
+    const {type,appearance,symbolSpec}=session;
+    const design=boardToBlueprint(session.inside.state,{type,...(appearance?{appearance}:{})});
+    if(!session.symbol){if(symbolSpec)design.symbol=symbolSpec;return design;}
+    const posts=meterPosts(design);
+    design.symbol={items:session.symbol.state.components.map(c=>{
+      const item={...c.symbolItem,x:c.x,y:c.y,angle:c.angle};
+      if(item.kind==='jack'&&!posts.some(post=>post.id===item.target))item.target=null;
+      if(item.kind==='control'&&!meterControlOption(design.parts.find(part=>part.id===item.target),item.field)){item.target=null;delete item.field;}
+      return item;
+    })};
+    return design;
+  }
   function initialFace(design){
     return session.source==='blank'?{items:[]}:defaultMeterFace(meterPosts(design),session.appearance,design.parts);
   }
@@ -87,12 +127,26 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
       session.face??={state:faceToBoard(initialFace(design))};
       session.facePreview=null;
     }
+    if(layer==='symbol'&&!session.symbol){
+      const design=blueprint();
+      if(!design.symbol&&session.source==='blank')session.symbol={state:symbolToBoard({items:[]}),camera:{x:0,y:0}};
+      else{
+        design.face=session.face?surface():initialFace(design);
+        const indices=componentTerminalIndices({type:design.type,meterDesign:design},'schematic');
+        const artwork=editableMeterSymbol(design.symbol??defaultMeterSymbol(design.type),meterPosts(design),indices,commonMeterPost(design));
+        session.symbol={state:symbolToBoard(artwork),camera:{x:0,y:0}};
+      }
+    }
+    if(layer!=='inside')session.facePreview=null;
     session.layer=layer;enter(session[layer],{fit});park();
   }
   function load(entry){
     session.name=entry.name??'';session.type=entry.design.type;session.source=entry.key;
     session.appearance=entry.design.appearance;
+    session.symbolSpec=entry.design.symbol;
+    session.symbol=null;
     session.inside={state:blueprintToBoard(entry.design)};
+    session.insideViews={};
     session.face=entry.design.face?{state:faceToBoard(structuredClone(entry.design.face))}:null;
     session.dirty=false;libraryPage=false;
     show('inside',{fit:true});
@@ -118,17 +172,27 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
     Object.assign(session,{name,source:origin?.key??`local:${id}`,dirty:false});refresh();
   }
   function artworkPreview(c){
-    if(!c.surfaceItem||!session)return undefined;
+    if((!c.surfaceItem&&!c.symbolItem)||!session)return undefined;
     if(!session.facePreview){const design=blueprint();session.facePreview={design,spec:analyzeMeterDesign(design)};}
-    const {design,spec}=session.facePreview,item=c.surfaceItem,meter={id:`preview-${c.id}`,meterDesign:design};
+    const {design,spec}=session.facePreview,item=c.surfaceItem??c.symbolItem,meter={id:`preview-${c.id}`,meterDesign:design};
     const part=meterControlPart(meter,item.target,item.field);
     const post=design.posts.find(post=>post.id===item.target);
+    if(c.symbolItem)return {part,post};
     const options={type:spec.type??session.type,range:spec.range??1,ratio:0,uncalibrated:spec.uncalibrated,
       previewProfiles:item.profiles?.slice(0,item.visibleProfiles??1)};
     const dial=item.kind==='dial'?meterDialState(meter,item,options):null;
     return {...dial,part,post,indicatorMarkup:mountedIndicatorArt(meter,item)};
   }
-  function add(key,point,board){
+  function add(key,point,board,shape){
+    if(session.layer==='symbol'){
+      if(!Object.hasOwn(symbolItemKinds,key)||board.components.length>=symbolItemLimit)return null;
+      const item=newSymbolItem(key,identity('s',board.components),point.x,point.y);
+      if(shape?.width!==undefined)Object.assign(item,{width:shape.width,angle:shape.angle,...(shape.height!==undefined?{height:shape.height}:{})});
+      const design=blueprint();
+      if(key==='jack')item.target=meterPosts(design).find(post=>!board.components.some(c=>c.symbolItem.target===post.id&&c.symbolItem.kind==='jack'))?.id??null;
+      if(key==='control')item.target=design.parts.find(isControl)?.id??null;
+      return symbolPart(item);
+    }
     if(session.layer==='face'){
       if(!Object.hasOwn(surfaceKinds,key)||board.components.length>=faceLimit)return null;
       const item=newSurfaceItem(key,identity('f',board.components),point.x,point.y);
@@ -159,11 +223,26 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
     return internalPart({id,type,...point,...(['movement','resistor','rheostat'].includes(type)?{resistance:100}:{}),fullScaleMicroamps:1000,closed:true,position:1,throws:rangeSwitchThrows.default,slider:.5});
   }
   function cards(){
+    if(session.layer==='symbol')return Object.entries(symbolItemKinds).map(([key,name])=>{
+      const item=newSymbolItem(key,'s0',0,0);
+      if(key==='text')item.text='Aa';
+      if(key==='jack')item.showLabel=false;
+      const [left,top,right,bottom]=symbolItemExtents(item);
+      const view=[left-8,top-8,right-left+16,bottom-top+16].join(' ');
+      return {key:`meter:${key}`,name,thumb:`<svg class="component-symbol" viewBox="${view}" aria-hidden="true">${symbolItemArt(item,{editor:true})}</svg>`};
+    });
     const face=session.layer==='face';
+    const schematic=!face&&session.inside.state.viewMode==='schematic';
     const entries=face?Object.entries(surfaceKinds):[['post','接线柱'],...Object.entries(meterPartTypes).filter(([key])=>!['junction','selector'].includes(key))];
     return entries.map(([key,name])=>{
       const item=face?newSurfaceItem(key,'f0',0,0):null;
-      const thumb=face||['post','movement'].includes(key)?`<svg viewBox="${item?.kind==='case'?'-128 -88 256 176':'-61 -58 122 116'}" aria-hidden="true">${physicalSymbol(item?surfacePart(item):key==='post'?postPart({id:'+',label:'+',x:0,y:0},'k0'):internalPart({id:'g0',type:'movement',x:0,y:0,resistance:100,fullScaleMicroamps:1000}),{thumbnail:true})}</svg>`:physicalThumbnail(physicalPartType(key),`meter-${key}`);
+      const special=face||key==='post'||key==='movement';
+      let thumb;
+      if(special){
+        const model=item?surfacePart(item):key==='post'?postPart({id:'+',label:'+',x:0,y:0},'k0'):internalPart({id:'g0',type:'movement',x:0,y:0,resistance:100,fullScaleMicroamps:1000});
+        const art=schematic?`<g class="component-symbol">${symbol(model,{thumbnail:true})}</g>`:physicalSymbol(model,{thumbnail:true});
+        thumb=`<svg viewBox="${item?.kind==='case'?'-128 -88 256 176':'-61 -58 122 116'}" aria-hidden="true">${art}</svg>`;
+      }else thumb=schematic?thumbnail(physicalPartType(key)):physicalThumbnail(physicalPartType(key),`meter-${key}`);
       return {key:`meter:${key}`,name,thumb};
     });
   }
@@ -203,7 +282,10 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
       };
       return;
     }
-    body.innerHTML='<div class="meter-settings-grid"><section class="meter-dialog-section"><h3>改装起点</h3><div class="meter-fields" id="meterSourceFields"></div><button id="loadMeterSource" class="button secondary" type="button">载入设计</button></section><section class="meter-dialog-section"><h3>保存到元件库</h3><div class="meter-fields" id="meterSaveFields"></div><h4>设计检查</h4><div class="meter-calibration" id="meterEditorResult" role="status"></div><div class="confirm-actions meter-save-actions"></div></section></div>';
+    body.innerHTML='<div class="meter-settings-grid"><section class="meter-dialog-section"><h3>改装起点</h3><div class="meter-fields" id="meterSourceFields"></div><button id="loadMeterSource" class="button secondary" type="button">载入设计</button><h3 class="meter-symbol-section-title">电路图符号</h3><button id="openMeterSymbolSettings" class="button secondary" type="button">编辑符号</button></section><section class="meter-dialog-section"><h3>保存到元件库</h3><div class="meter-fields" id="meterSaveFields"></div><h4>设计检查</h4><div class="meter-calibration" id="meterEditorResult" role="status"></div><div class="confirm-actions meter-save-actions"></div></section></div>';
+    $('openMeterSymbolSettings').onclick=()=>{
+      $('meterSettingsDialog').close();park();show('symbol',{fit:!session.symbol});
+    };
     const choices=available();
     const source=makeField($('meterSourceFields'),'选择设计',session,'source',{choices:choices.map(entry=>[entry.key,entry.label]),wide:true},()=>{});
     source.id='meterSource';
@@ -220,13 +302,84 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
     $('saveMeterDesign').onclick=()=>commit(false);if(active)$('updateMeterDesign').onclick=()=>commit(true);
     buttons();
   }
+  function controlMapping(fields,item,design){
+    const controls=design.parts.filter(isControl);
+    makeField(fields,'绑定内部元件',item,'target',{choices:[unbound,...controls.map(partChoice)]},value=>change(()=>{
+      item.target=value||null;delete item.field;
+    }));
+    const part=controls.find(part=>part.id===item.target),options=meterControlOptions(part);
+    if(options.length)makeField(fields,'映射操作',{field:meterControlOption(part,item.field)?.key},'field',
+      {choices:options.map(option=>[option.key,option.label])},value=>change(()=>{item.field=value;}));
+    return part;
+  }
+  function symbolProperties(fields,c,f,n,color){
+    const item=c.symbolItem,board=capture().state,design=blueprint();
+    for(const [key,label,min,max] of [['x','横坐标',-1e7,1e7],['y','纵坐标',-1e7,1e7],['angle','旋转角度（°）',-360,360]]){
+      makeField(fields,label,c,key,{min,max},value=>change(()=>{c[key]=value;}));
+    }
+    const paint=(label,key,allowNone=false)=>{
+      const modes=[['auto','跟随主题'],...(allowNone?[['none','透明']]:[]),['custom','自定义']];
+      const mode=item[key].startsWith('#')?'custom':item[key];
+      makeField(fields,label,{mode},'mode',{choices:modes},value=>change(()=>{
+        item[key]=value==='custom'?(key==='fill'?'#fdfcff':'#8c78ac'):value;
+      }));
+      if(mode==='custom')color(`${label}颜色`,key);
+    };
+    const toggle=(label,key)=>makeField(fields,label,{value:String(item[key])},'value',
+      {choices:[['true','是'],['false','否']]},value=>change(()=>{item[key]=value==='true';}));
+    if(item.kind==='control'){
+      const part=controlMapping(fields,item,design);
+      f('控件外观','style',{choices:[['widget','显示控件'],['region','透明操作区域']]});
+      f('控件标注','label',{maxLength:32});
+      n('控件宽度','width',18,480);
+      if(item.style==='widget')color('控件颜色','color');
+      else n('操作区域高度','height',10,480);
+      if(part?.type==='rangeSwitch')f('档位名称（用 | 分隔）','detentLabels',{maxLength:180,wide:true,placeholder:'×1 | ×10 | ×100'});
+    }else if(item.kind==='jack'){
+      const used=new Set(board.components.filter(other=>other!==c&&other.symbolItem.kind==='jack').map(other=>other.symbolItem.target));
+      f('绑定内部接线柱','target',{choices:[unbound,...meterPosts(design).filter(post=>!used.has(post.id)).map(post=>[post.id,post.label])]},value=>value||null);
+      f('导线离开方向','direction',{choices:Object.entries(meterSymbolSides)});
+      n('接线柱半径','radius',2,40);
+      toggle('显示接线柱标记','showLabel');
+      if(item.showLabel)f('自定义标记','label',{maxLength:32,placeholder:'默认使用内部接线柱标记'});
+      paint('接线柱描边','stroke');
+    }else if(item.kind==='text'){
+      f('文字','text',{maxLength:100,wide:true});n('字号','size',5,180);
+      f('字重','weight',{choices:[['normal','常规'],['bold','粗体']]});
+      f('文字对齐','align',{choices:[['start','左对齐'],['middle','居中'],['end','右对齐']]});
+      paint('文字用色','stroke');
+    }else{
+      if(item.kind!=='path')n('宽度','width',2,4000);
+      if(item.kind==='rect'||item.kind==='ellipse')n('高度','height',2,4000);
+      if(item.kind==='path')toggle('闭合线条','closed');
+      n('线宽','strokeWidth',.5,32);
+      f('线型','dash',{choices:[['solid','实线'],['dashed','虚线'],['dotted','点线']]});
+      paint('描边','stroke');
+      if(item.kind!=='line'&&(item.kind!=='path'||item.closed))paint('填充','fill',true);
+    }
+    const order=document.createElement('div'),index=board.components.indexOf(c);
+    order.className='property-actions meter-field-wide';
+    for(const [step,label] of [[1,'上移一层'],[-1,'下移一层']]){
+      const button=document.createElement('button');button.type='button';button.textContent=label;
+      const next=index+step;
+      button.disabled=next<0||next>=board.components.length;
+      button.onclick=()=>change(()=>{[board.components[index],board.components[next]]=[board.components[next],c];});
+      order.append(button);
+    }
+    fields.append(order);
+  }
   function itemProperties(panel,c,actions){
     panel.innerHTML=`<div class="selected-info"><div><strong>${esc(designPartName(c))}</strong></div></div><div class="meter-fields"></div><div class="property-actions"><button type="button" id="rotateComponent">旋转 90°</button><button type="button" id="deleteSelected">删除</button></div>`;
-    const fields=panel.querySelector('.meter-fields'),item=c.surfaceItem??c.meterPost??c;
+    const fields=panel.querySelector('.meter-fields'),item=c.symbolItem??c.surfaceItem??c.meterPost??c;
     const f=(label,key,options,convert=value=>value)=>makeField(fields,label,item,key,options,value=>change(()=>{item[key]=convert(value);}));
     const n=(label,key,min,max,integer=false)=>f(label,key,{min,max,integer});
     const color=(label,key)=>f(label,key,{color:true});
-    if(c.meterPost){
+    if(c.symbolItem){
+      symbolProperties(fields,c,f,n,color);
+      const copy=document.createElement('button');
+      copy.type='button';copy.textContent='复制';copy.title='复制图形 (Ctrl+D)';copy.onclick=actions.duplicate;
+      panel.querySelector('#deleteSelected').before(copy);
+    }else if(c.meterPost){
       f('接线柱标记','label',{maxLength:16},value=>value.trim()||item.label);
     }else if(c.surfaceItem){
       const design=blueprint();
@@ -243,10 +396,7 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
       }
       if(item.kind==='text'){f('文字','text',{maxLength:60});n('字号','size',5,100);}
       if(item.kind==='control'){
-        const controls=design.parts.filter(isControl),choices=controls.map(partChoice);
-        makeField(fields,'绑定内部元件',item,'target',{choices:[['','未绑定'],...choices]},value=>change(()=>{item.target=value||null;delete item.field;}));
-        const part=controls.find(part=>part.id===item.target),options=meterControlOptions(part);
-        if(options.length)makeField(fields,'映射操作',{field:meterControlOption(part,item.field)?.key},'field',{choices:options.map(option=>[option.key,option.label])},value=>change(()=>{item.field=value;}));
+        const part=controlMapping(fields,item,design);
         f('控件标注','label',{maxLength:20});n('控件宽度','width',30,300);
         if(part?.type==='rangeSwitch')f('档位名称（用 | 分隔）','detentLabels',{maxLength:180,wide:true,placeholder:'×1 | ×10 | ×100'});
       }
@@ -310,12 +460,36 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
     get layer(){return session?.layer??'inside';},
     markDirty(){if(session)session.dirty=true;},
     setLayer(layer){if(layer===session.layer)return;park();show(layer,{fit:!session[layer]});},
+    addStroke(points,board){
+      if(board.components.length>=symbolItemLimit)return null;
+      const [start]=points,item=newSymbolItem('path',identity('s',board.components),start.x,start.y);
+      item.closed=false;item.points=points.map(point=>({x:point.x-start.x,y:point.y-start.y}));
+      return symbolPart(item);
+    },
+    duplicateSymbol(c,board){
+      if(board.components.length>=symbolItemLimit)return null;
+      const item={...structuredClone(c.symbolItem),id:identity('s',board.components),x:c.x+10,y:c.y+10,angle:c.angle};
+      if(item.kind==='jack')item.target=null;
+      return symbolPart(item);
+    },
+    setViewMode(mode){
+      park();
+      if(session.layer!=='inside')show('inside');
+      const context=session.inside;
+      if(context.state.viewMode===mode)return;
+      session.insideViews[context.state.viewMode]={camera:context.camera,zoom:context.zoom};
+      const saved=session.insideViews[mode];
+      switchMeterWiringView(context.state,mode);
+      enter({...context,...saved},{fit:!saved,reset:false});
+      park();
+    },
     settings(){libraryPage=false;overviewPanel($('meterSettingsContent'));openDialog('meterSettingsDialog');},
     save(){commit(library().some(entry=>entry.key===session.source));},
     refresh,
     clear(board){
       board.wires=[];board.junctions=[];
       board.components=[];
+      board.meterLayouts={};
     },
     cards,add,artworkPreview,itemProperties
   };

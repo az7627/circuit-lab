@@ -96,6 +96,15 @@
     meterSource.value='stock:voltmeter:dual';document.getElementById('loadMeterSource').click();
     check(document.getElementById('meterEditorResult').textContent.includes('0–15 V'),'未加载双量程设计');
     document.getElementById('meterSettingsDialog').close();
+    document.getElementById('schematicTab').click();
+    check(board.dataset.viewMode==='schematic'&&meterTab.getAttribute('aria-selected')==='true','改装工作区无法切换电路图');
+    check(board.querySelector('[data-component="g1"] .meter-letter')?.textContent==='G','电路图没有表头符号');
+    document.getElementById('meterSymbolButton').click();
+    check(board.getAttribute('aria-label')==='电路图符号画板'&&!document.querySelector('[data-tool="pen"]').hidden,'未进入符号画板');
+    document.querySelector('[data-add="meter:text"]').click();
+    check(board.dataset.tool==='text'&&document.querySelector('[data-add="meter:text"]').getAttribute('aria-pressed')==='true','符号画板无法选择文字工具');
+    document.querySelector('[data-tool="hand"]').click();
+    check(board.dataset.tool==='hand'&&document.querySelector('[data-layer="symbol-selection"]'),'符号画板无法切换平移工具');
     document.getElementById('meterFaceButton').click();
     const jack=board.querySelector('[data-component="f3"]');
     jack.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
@@ -121,8 +130,8 @@
     check(board.querySelector('.meter-formula-reading')?.textContent==='∞'&&
       board.querySelectorAll('.meter-extreme-tick').length===2&&
       document.querySelector('[data-add="meter:indicator"]'),'函数定义域、数值标注、域外极值或表面实物元件未加载');
-    document.getElementById('physicalTab').click();
-    check(board.querySelector('[data-component="e1"]'),'返回实物图后实验电路丢失');
+    document.getElementById('mainExperimentButton').click();
+    check(board.dataset.viewMode==='physical'&&board.querySelector('[data-component="e1"]'),'返回主实验后视图或电路丢失');
     await invoke('system_smoke_report',{report:{engine:navigator.userAgent,components:2,theme:'dark',uiScale:1.25,persistence:true,export:true,fullscreen:true,currentFlow:true,titleBar:true,windowGestures:chrome.windows,meterWorkbench:true}});
   }catch(error){await invoke('system_smoke_report',{report:{error:error.stack||String(error)}});}
 })();

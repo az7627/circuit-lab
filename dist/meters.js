@@ -1,7 +1,7 @@
-import {isSelectorSwitch} from './models.js?v=2.12.0-beta.6';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.6';
-import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterParameterValue,meterPosts,meterRanges,meterScaleValues,meterUnit} from './meter-design.js?v=2.12.0-beta.6';
-import {formatScaleValue,makeDialScale} from './meter-scale.js?v=2.12.0-beta.6';
+import {isSelectorSwitch} from './models.js?v=2.12.0';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0';
+import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterParameterValue,meterPosts,meterRanges,meterScaleValues,meterUnit} from './meter-design.js?v=2.12.0';
+import {formatScaleValue,makeDialScale} from './meter-scale.js?v=2.12.0';
 
 export {isMeter,meterRanges};
 export function meterConnection(c,wires=[]) {
@@ -14,8 +14,15 @@ export function meterScale(value,range,alternating=false) {
   const ratio=(alternating?Math.abs(value):value)/range||0;
   return {angle:-60+120*Math.max(-.08,Math.min(1.06,ratio)),overload:ratio>1+1e-8,reversed:ratio< -1e-8,ratio};
 }
-export function visibleTerminals(c,wires,mode) {
-  if(c.meterDesign){const common=commonMeterPost(c.meterDesign),indices=componentTerminalIndices(c);return indices.includes(common)?[common,...indices.filter(i=>i!==common)]:indices;}
+export function visibleTerminals(c,wires,mode,{includeUnused=true}={}) {
+  if(c.meterDesign){
+    const common=commonMeterPost(c.meterDesign),mapped=componentTerminalIndices(c,mode);
+    const indices=componentTerminalIndices(c).filter(index=>mapped.includes(index)||wires.some(wire=>[wire.a,wire.b].includes(c.id+':'+index)));
+    return indices.includes(common)?[common,...indices.filter(i=>i!==common)]:indices;
+  }
+  if(c.type==='rheostat'&&mode==='schematic'&&!includeUnused){
+    return componentTerminalIndices(c).filter(index=>wires.some(wire=>wire.a===`${c.id}:${index}`||wire.b===`${c.id}:${index}`));
+  }
   return isMeter(c.type)?(mode==='physical'?[1,2,0]:[1,meterConnection(c,wires).positive]):componentTerminalIndices(c);
 }
 export function terminalLabel(c,index,wires=[],mode='physical') {

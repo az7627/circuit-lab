@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#7357ec"><meta name="description" content="自由搭建电路，保存你的实验，探索电流、电压和功率的变化。"><title>电路实验室</title><script src="./native-runtime.js?v=2.10.0"></script><script src="./theme-init.js?v=2.10.0"></script><link rel="icon" href="./favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css?v=2.10.0"><link rel="stylesheet" href="./workbench.css?v=2.12.0-beta.6"><link rel="stylesheet" href="./theme.css?v=2.10.0"><link rel="stylesheet" href="./meter-editor.css?v=2.12.0-beta.6"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#7357ec"><meta name="description" content="自由搭建电路，保存你的实验，探索电流、电压和功率的变化。"><title>电路实验室</title><script src="./native-runtime.js?v=2.10.0"></script><script src="./theme-init.js?v=2.10.0"></script><link rel="icon" href="./favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css?v=2.10.0"><link rel="stylesheet" href="./workbench.css?v=2.12.0"><link rel="stylesheet" href="./theme.css?v=2.10.0"><link rel="stylesheet" href="./meter-editor.css?v=2.12.0"></head>
 <body>
 <div id="layoutControls" class="layout-controls" role="group" aria-label="显示与收起界面栏位"><button id="sidebarToggle" class="tool-button sidebar-toggle" title="收起实验侧边栏" aria-label="收起实验侧边栏" aria-expanded="true" aria-controls="experimentSidebar"><i data-icon="menu"></i></button><button id="toolbarToggle" class="tool-button" title="收起工具栏" aria-label="收起工具栏" aria-expanded="true" aria-controls="componentPanel"><i data-icon="panel-left"></i></button><button id="headerToggle" class="tool-button header-toggle" title="收起顶栏" aria-label="收起顶栏" aria-expanded="true" aria-controls="headerPanel"><i data-icon="chevron-up"></i></button></div>
 <div id="headerPanel" class="header-panel"><div class="header-panel-content"><div id="windowControlsLeft" class="window-controls" role="group" aria-label="窗口控制" hidden></div><header class="site-header">
@@ -10,10 +10,13 @@
   </div>
   <div class="header-experiment">
     <div class="experiment-selection"><div><span class="small-label">当前实验</span><strong id="activeExperimentName">未选择实验</strong></div><button class="tool-button" id="renameActiveButton" title="重命名实验" aria-label="重命名当前实验"><i data-icon="pencil"></i></button></div>
-    <div class="view-mode-switch" role="tablist" aria-label="实验工作台视图">
+    <div class="view-mode-switch workspace-mode-switch" role="tablist" aria-label="实验工作区">
+      <button id="mainExperimentButton" class="active" role="tab" aria-selected="true" aria-pressed="true" aria-controls="workspace" tabindex="0" aria-label="主实验" title="主实验"><i class="view-label-icon" data-icon="flask"></i><span class="view-label-full">主实验</span><span class="view-label-short" aria-hidden="true">实验</span></button>
+      <button id="meterEditorButton" role="tab" aria-selected="false" aria-pressed="false" aria-controls="workspace" aria-label="电表改装" tabindex="-1" title="电表改装"><i class="view-label-icon" data-icon="meter"></i><span class="view-label-full">电表改装</span><span class="view-label-short" aria-hidden="true">改装</span></button>
+    </div>
+    <div class="view-mode-switch drawing-mode-switch" role="tablist" aria-label="画布视图">
       <button id="schematicTab" data-view-mode="schematic" role="tab" aria-selected="false" aria-pressed="false" aria-controls="workspace" tabindex="-1" aria-label="电路图" title="电路图"><i class="view-label-icon" data-icon="circuit"></i><span class="view-label-full">电路图</span><span class="view-label-short" aria-hidden="true">电路</span></button>
       <button id="physicalTab" class="active" data-view-mode="physical" role="tab" aria-selected="true" aria-pressed="true" aria-controls="workspace" aria-label="实物图" title="实物图"><i class="view-label-icon" data-icon="cube"></i><span class="view-label-full">实物图</span><span class="view-label-short" aria-hidden="true">实物</span></button>
-      <button id="meterEditorButton" role="tab" aria-selected="false" aria-pressed="false" aria-controls="workspace" aria-label="电表改装" tabindex="-1" title="电表改装"><i class="view-label-icon" data-icon="meter"></i><span class="view-label-full">电表改装</span><span class="view-label-short" aria-hidden="true">改装</span></button>
     </div>
   </div>
   <div class="header-actions">
@@ -41,13 +44,15 @@
   <span class="empty-workspace-icon" data-icon="circuit"></span><h1 id="emptyWorkspaceTitle">从一个新实验开始</h1><p>创建实验，或导入已有实验，开始搭建电路。<br>实验中的每次修改都会自动保存。</p>
   <div class="empty-workspace-actions"><button id="emptyCreateButton" class="button primary"><i data-icon="plus"></i>创建新实验</button><button id="emptyImportButton" class="button secondary"><i data-icon="upload"></i>导入实验</button></div>
 </section>
-<section id="workspace" class="workspace" role="tabpanel" aria-labelledby="physicalTab" hidden>
+<section id="workspace" class="workspace" role="tabpanel" aria-labelledby="mainExperimentButton physicalTab" hidden>
 
 <aside class="component-panel" id="componentPanel" aria-label="工具与元件库">
   <section class="tools-section" aria-label="画布操作">
     <div class="workbench-tools" role="group" aria-label="画布工具">
       <button class="tool-card active" data-tool="select" title="选择 (V)" aria-label="选择" aria-pressed="true"><i data-icon="cursor"></i><strong>选择</strong></button>
       <button class="tool-card" data-tool="junction" title="导线 / 接线节点 (J / W)" aria-label="导线 / 接线节点" aria-pressed="false"><i data-icon="junction"></i><strong>导线</strong></button>
+      <button class="tool-card" data-tool="pen" title="画笔 (P)" aria-label="画笔" aria-pressed="false" hidden><i data-icon="pencil"></i><strong>画笔</strong></button>
+      <button class="tool-card" data-tool="hand" title="平移 (H 或空格)" aria-label="平移" aria-pressed="false" hidden><i data-icon="move"></i><strong>平移</strong></button>
       <button class="tool-card" data-tool="erase" title="删除 (E)" aria-label="删除" aria-pressed="false"><i data-icon="eraser"></i><strong>删除</strong></button>
     </div>
     <div class="history-tools" role="group" aria-label="撤销与重做"><button id="undoButton" title="撤销 (Ctrl+Z)" aria-label="撤销"><i data-icon="undo"></i><span>撤销</span></button><button id="redoButton" title="重做 (Ctrl+Shift+Z / Ctrl+Y)" aria-label="重做"><i data-icon="redo"></i><span>重做</span></button></div>
@@ -55,11 +60,21 @@
   <div id="meterWorkspaceTools" class="meter-workspace-tools" role="group" aria-label="改装视图" hidden>
     <button type="button" id="meterInsideButton" aria-pressed="true">内部接线</button>
     <button type="button" id="meterFaceButton" aria-pressed="false">表面布局</button>
+    <button type="button" id="meterSymbolButton" aria-pressed="false">电路图符号</button>
     <button type="button" id="meterSettingsButton">电表设置</button>
   </div>
   <div id="componentLibrary" class="component-library" role="group" aria-label="元件库"></div>
+  <section class="symbol-layers" id="symbolLayers" aria-labelledby="symbolLayersTitle" hidden>
+    <h3 id="symbolLayersTitle">图层</h3>
+    <div id="symbolLayerList" role="group" aria-label="选择图层"></div>
+  </section>
 </aside>
 <div class="canvas-panel"><div class="board-wrap physical-board" id="boardWrap"><svg id="board" viewBox="0 0 840 510" xmlns="http://www.w3.org/2000/svg" aria-label="交互实物连接图"></svg>
+<div id="symbolCanvasBar" class="symbol-canvas-bar" hidden>
+  <button type="button" id="symbolGridButton" aria-pressed="true" title="以 10 个画布单位为间隔对齐">网格吸附</button>
+  <span id="symbolCanvasHint"></span>
+</div>
+<input id="symbolInlineText" class="symbol-inline-text" type="text" maxlength="100" aria-label="在画布上编辑文字" autocomplete="off" hidden>
 <aside class="inspector" id="inspector" aria-label="所选对象属性" hidden><section id="propertiesSection" class="properties-section" hidden><div class="panel-title"><h2 id="propertiesTitle">元件属性</h2><i class="muted" data-icon="sliders"></i></div><div id="componentProperties"></div></section></aside></div></div>
 
 </section>
@@ -86,5 +101,5 @@
   <fieldset class="library-visibility"><legend>显示元件</legend><div id="libraryVisibilityFields"></div></fieldset>
 </section><section id="componentPresetsPanel" hidden><p>添加元件时使用这些参数。</p><div id="componentPresetFields"></div></section><section id="archivedPanel" hidden><div id="archivedList"></div></section></dialog>
 <dialog id="guideDialog" aria-labelledby="guideTitle"><div class="dialog-header"><div><span class="eyebrow">LEARN BY DOING</span><h2 id="guideTitle">从连接开始，让发现发生。</h2></div><button class="tool-button" data-close="guideDialog" aria-label="关闭指南"><i data-icon="close"></i></button></div><div class="guide-tabs"><button class="active" data-guide="help">操作帮助</button><button data-guide="series">串联电路</button><button data-guide="parallel">并联电路</button><button data-guide="ohm">欧姆定律</button><button data-guide="household">家庭电路</button></div><div id="guideContent"></div><div class="dialog-footer"><span>直流、交流与充放电教学模型；声光和机械反馈用于定性观察。</span><button class="button primary" id="startGuideExperiment">回到实验室<i data-icon="arrow-right"></i></button></div></dialog>
-<script type="module" src="./app.js?v=2.12.0-beta.6"></script>
+<script type="module" src="./app.js?v=2.12.0"></script>
 </body></html>

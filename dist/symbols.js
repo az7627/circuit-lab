@@ -1,11 +1,21 @@
-import {customMeterOffset,lampAppearance,heaterAppearance,rangeSwitchHalfHeight,rangeSwitchTerminal} from './visuals.js?v=2.12.0-beta.6';
-import {rangeSwitchThrows} from './models.js?v=2.12.0-beta.6';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0-beta.6';
+import {customMeterOffset,lampAppearance,heaterAppearance,meterSymbolLayout,rangeSwitchHalfHeight,rangeSwitchTerminal} from './visuals.js?v=2.12.0';
+import {rangeSwitchThrows} from './models.js?v=2.12.0';
+import {componentTerminalIndices} from './terminals.js?v=2.12.0';
 import {ledLevel} from './led.js';
 import {bellResponse} from './audio.js?v=2.6';
-import {kettleAppearance} from './thermal.js?v=2.12.0-beta.6';
-export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,plugged=false}={}) {
+import {meterControlPart,meterPosts} from './meter-design.js?v=2.12.0';
+import {meterSymbolArt,symbolItemArt} from './meter-symbol.js?v=2.12.0';
+import {kettleAppearance} from './thermal.js?v=2.12.0';
+const customArtwork=(c,layer,markers=false)=>meterSymbolArt(c.meterDesign.symbol,meterSymbolLayout(c),meterPosts(c.meterDesign),c.angle??0,{
+  control:item=>meterControlPart(c,item.target,item.field),layer,markers
+});
+export const schematicMeterControls=c=>customArtwork(c,'controls');
+export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,plugged=false,ports=[0,1,2],detachControls=false,symbolPreview}={}) {
   const reading={power,current};
+  if(c.symbolItem)return symbolItemArt(c.symbolItem,{...symbolPreview,editor:true,angle:c.angle});
+  if(c.meterDesign?.symbol)return customArtwork(c,detachControls?'body':'all',thumbnail);
+  if(c.meterPost)return '<circle r="8"/>';
+  if(c.meterPart==='movement')return '<path d="M-54 0H-26M26 0H54"/><circle r="26"/><text class="meter-letter" y="8">G</text>';
   if(c.type==='rangeSwitch'){
     const count=c.throws??rangeSwitchThrows.default,upright=thumbnail?0:-(c.angle??0),target=rangeSwitchTerminal(count,c.position??1);
     const marker=(value,x,y)=>`<text class="switch-port-label" x="${x}" y="${y}" transform="rotate(${upright} ${x} ${y})">${value}</text>`;
@@ -42,7 +52,12 @@ export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,
   }
   if(c.type==='spdt'){const upright=thumbnail?0:-(c.angle??0);return `<path d="M-54 0h27M26-24h28M26 24h28M-23 0 23 ${c.position===2?24:-24}"/><circle cx="-25" r="3"/><circle cx="25" cy="-24" r="3"/><circle cx="25" cy="24" r="3"/><text class="switch-port-label" x="-43" y="-12" transform="rotate(${upright} -43 -12)">C</text><text class="switch-port-label" x="42" y="-35" transform="rotate(${upright} 42 -35)">1</text><text class="switch-port-label" x="42" y="39" transform="rotate(${upright} 42 39)">2</text>`;}
   if (c.type === 'resistor') return '<path d="M-54 0h26m56 0h26"/><rect x="-28" y="-13" width="56" height="26" rx="2"/><path d="M-21-6h42" opacity=".16"/>';
-  if(c.type==='rheostat') {const slider=thumbnail?0:-28+56*(c.slider??1);return `<path d="M-54 18h11V0h15m56 0h15v18h11"/><rect x="-28" y="-12" width="56" height="24" rx="2"/><path class="rheostat-slider" d="M0-54v18H${slider}v24m-5-8 5 8 5-8"/>`;}
+  if(c.type==='rheostat'){
+    const slider=thumbnail?0:-28+56*(c.slider??1);
+    const leads=(ports.includes(0)?'M-54 18H-28':'')+(ports.includes(2)?'M28 18H54':'');
+    const wiper=ports.includes(1)?`M0-54V-18H${slider}V6`:`M${slider}-12V6`;
+    return `<path d="${leads}"/><rect x="-28" y="6" width="56" height="24" rx="2"/><path class="rheostat-slider" d="${wiper}m-5-8 5 8 5-8"/>`;
+  }
   if(c.type==='led'){const level=thumbnail?0:ledLevel(current);return `<path d="M-54 0h36m36 0h36"/><path class="led-body" d="M-18-16 13 0-18 16Z" fill="${level?`rgba(255,94,77,${level})`:'var(--diagram-fill, #fdfcff)'}"/><path d="M14-16v32m-9-38 15-13m-7 0h7v7m3 7 15-13m-7 0h7v7"/>${level?`<circle class="led-glow" r="${18+20*level}" fill="#ff6958" stroke="none" opacity="${level*.42}"/>`:''}`;}
   if(c.type==='capacitor') return '<path d="M-54 0h46M8 0h46M-8-23v46M8-23v46"/>';
   if(c.type==='inductor') return '<path d="M-54 0h20C-34-25-12-25-12 0C-12-25 10-25 10 0C10-25 32-25 32 0h22"/>';
@@ -62,4 +77,10 @@ export function symbol(c, {thumbnail=false,power=0,current=0,motion=true,time=0,
   }).join('');
   return `<path d="${leads}"/><circle r="26"/>${thumbnail ? `<text class="meter-letter" y="8">${c.type === 'ammeter' ? 'A' : 'V'}</text>` : ''}`;
 }
-export function thumbnail(type) { const half=rangeSwitchHalfHeight(rangeSwitchThrows.default),view=type==='rangeSwitch'?`-62 ${-half} 124 ${2*half}`:type==='rheostat'?'-65 -62 130 93':type==='bell'?'-52 -35 104 97':type==='spdt'?'-62 -44 124 88':['energyMeter','socket','ground','householdKettle'].includes(type)?'-62 -59 124 106':'-62 -32 124 64';return `<svg viewBox="${view}" aria-hidden="true"><g class="component-symbol">${symbol({ type, closed: false }, {thumbnail:true})}</g></svg>`; }
+export function thumbnail(type,meterDesign) {
+  if(meterDesign?.symbol){
+    const c={type,meterDesign,angle:0},geometry=meterSymbolLayout(c),[left,top,right,bottom]=geometry.extents;
+    const handles=meterDesign.symbol.items?'':[...geometry.pins.values()].map(({x,y})=>`<circle cx="${x}" cy="${y}" r="3"/>`).join('');
+    return `<svg viewBox="${left-10} ${top-10} ${right-left+20} ${bottom-top+20}" aria-hidden="true"><g class="component-symbol">${symbol(c,{thumbnail:true})}${handles}</g></svg>`;
+  }
+  const half=rangeSwitchHalfHeight(rangeSwitchThrows.default),view=type==='rangeSwitch'?`-62 ${-half} 124 ${2*half}`:type==='rheostat'?'-65 -62 130 93':type==='bell'?'-52 -35 104 97':type==='spdt'?'-62 -44 124 88':['energyMeter','socket','ground','householdKettle'].includes(type)?'-62 -59 124 106':'-62 -32 124 64';return `<svg viewBox="${view}" aria-hidden="true"><g class="component-symbol">${symbol({ type, closed: false }, {thumbnail:true})}</g></svg>`; }

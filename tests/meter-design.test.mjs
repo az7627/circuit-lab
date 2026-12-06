@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {analyzeMeterDesign,blankMeterDesign,dualRangeMeterDesign,meterPosts,meterRanges,meterScaleValues,normalizeMeterRuntime,stockMeterDesign} from '../dist/meter-design.js';
-import {blueprintToBoard,boardToBlueprint,designPartLabel} from '../dist/meter-editor.js';
+import {blueprintToBoard,boardToBlueprint,designPartLabel,switchMeterWiringView} from '../dist/meter-editor.js';
 import {defaultMeterFace,dialProfile,newSurfaceItem,surfaceItemArt} from '../dist/meter-face.js';
-import {componentTerminal} from '../dist/visuals.js';
+import {componentTerminal,meterSymbolLayout} from '../dist/visuals.js';
+import {componentTerminalIndices} from '../dist/terminals.js';
 import {physicalSymbol} from '../dist/physical.js';
 import {component,createPreset,definitions} from '../dist/models.js';
 import {CircuitSimulation} from '../dist/simulation.js';
@@ -14,12 +15,84 @@ import {normalizeState} from '../dist/data.js';
 import {parseExperiment,serializeExperiment} from '../dist/files.js';
 import {ExperimentStore} from '../dist/experiments.js';
 import {solveCircuit} from '../dist/solver.js';
+import {symbol} from '../dist/symbols.js';
+import {defaultMeterSymbol,newSymbolItem,normalizeMeterSymbol} from '../dist/meter-symbol.js';
 import {compileScale,defaultScale,formatScaleValue,makeDialScale} from '../dist/meter-scale.js';
 
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-9,`${actual} != ${expected}`);
 const wire=(a,b)=>({a,b});
 const template=(type,range)=>({id:`meter_${type}`,name:'改装电表',...stockMeterDesign(type,range)});
 function memoryStorage(){let value=null;return {getItem:()=>value,setItem:(_key,next)=>{value=next;}};}
+
+test('meter wiring keeps separate physical and schematic geometry on the same electrical connections',()=>{
+  const design=stockMeterDesign('voltmeter',15);
+  const board=blueprintToBoard(design),part=board.components.find(c=>c.id==='r1'),physical={x:part.x,y:part.y};
+  const wiring=()=>board.wires.map(({a,b})=>[a,b]);
+  const ports=wiring();
+  switchMeterWiringView(board,'schematic');
+  part.x=792;part.y=526;
+  switchMeterWiringView(board,'physical');
+  assert.deepEqual({x:part.x,y:part.y},physical);
+  assert.deepEqual(wiring(),ports);
+  const saved=analyzeMeterDesign(boardToBlueprint(board,{type:'voltmeter'})).design;
+  const reopened=blueprintToBoard(saved);
+  switchMeterWiringView(reopened,'schematic');
+  const resistor=reopened.components.find(c=>c.id==='r1');
+  assert.deepEqual({x:resistor.x,y:resistor.y},{x:792,y:526});
+  assert.deepEqual(reopened.wires.map(({a,b})=>[a,b]),ports);
+});
+
+test('a configurable meter symbol survives export and rotates its schematic contacts only',()=>{
+  const design=template('voltmeter',15);
+  const plain={...component('v1','voltmeter',100,100,0,90),meterDesign:design};
+  design.symbol={...defaultMeterSymbol('voltmeter'),shape:'rectangle',label:'<VΩ>',width:100,height:60,sides:{'+':'bottom','-':'top'}};
+  const state=createPreset('free');
+  state.components=[plain];
+  const saved=parseExperiment(serializeExperiment(state,'自定义符号')).state.components[0];
+  assert.deepEqual(saved.meterDesign.symbol,design.symbol);
+  near(componentTerminal(saved,0,'schematic').x,50);
+  near(componentTerminal(saved,1,'schematic').x,150);
+  assert.deepEqual(componentTerminal(saved,0,'physical'),componentTerminal({...saved,meterDesign:{...design,symbol:undefined}},0,'physical'));
+  assert.match(symbol(saved),/&lt;VΩ&gt;/);
+  assert.doesNotMatch(symbol(saved),/<VΩ>/);
+});
+
+test('drawn symbols preserve a schematic-only post and a schematic-only control through storage and view conversion',()=>{
+  const design={...dualRangeMeterDesign('voltmeter'),id:'meter_drawn',name:'自绘电表'};
+  design.parts.push({type:'rangeSwitch',id:'o1',x:180,y:270,throws:4,position:1});
+  design.face=defaultMeterFace(meterPosts(design),undefined,design.parts);
+  design.face.items=design.face.items.filter(item=>item.kind!=='jack'||item.target!=='p2');
+  const items=[
+    {...newSymbolItem('jack','s1',-80,20),target:'-',direction:'left'},
+    {...newSymbolItem('jack','s2',36,65),target:'p2',direction:'bottom',radius:7},
+    {...newSymbolItem('control','s3',20,-28),target:'o1',field:'position',style:'region'},
+    {...newSymbolItem('path','s4',0,0),closed:false,points:[{x:0,y:0},{x:30,y:-15},{x:85,y:8}]}
+  ];
+  design.symbol={items};
+  const meter={...component('v1','voltmeter',370,200),meterDesign:design};
+  const state={...createPreset('free'),viewMode:'schematic',components:[meter,component('e1','battery',100,210,1.5)],wires:[
+    {id:'w1',a:'e1:0',b:'v1:2'},{id:'w2',a:'v1:1',b:'e1:1'}
+  ]};
+  assert.deepEqual(componentTerminalIndices(meter,'schematic'),[1,2]);
+  assert.deepEqual(componentTerminalIndices(meter,'physical'),[0,1]);
+  assert.deepEqual(visibleTerminals(meter,state.wires,'physical'),[1,0,2]);
+  const pins=meterSymbolLayout(meter).pins,a=pins.get(1),b=pins.get(2);
+  assert.deepEqual([b.x-a.x,b.y-a.y,b.dx,b.dy,b.radius],[116,45,0,1,7]);
+  meter.meterRuntime=normalizeMeterRuntime(meter,{o1:{position:4}});
+  assert.deepEqual(meter.meterRuntime,{o1:{position:4}});
+  assert.equal(normalizeMeterRuntime(meter,{o1:{position:5}}),null);
+  assert.equal(normalizeMeterSymbol({items:[...items,{...items[0],id:'s5'}]},meterPosts(design),design.parts),null);
+  assert.equal(normalizeMeterSymbol({items:[{...items[2],field:'bad'}]},meterPosts(design),design.parts),null);
+  const imported=parseExperiment(serializeExperiment(state,'符号画板')).state;
+  for(const mode of ['schematic','physical','schematic']){
+    convertView(imported,mode);
+    const placed=imported.components.find(c=>c.id==='v1');
+    assert.deepEqual(placed.meterDesign.symbol,{items:normalizeMeterSymbol({items},meterPosts(design),design.parts).items});
+    assert.deepEqual(placed.meterRuntime,{o1:{position:4}});
+    assert.ok(imported.wires.some(w=>[w.a,w.b].includes('v1:2')));
+    near(solveCircuit(imported.components,imported.wires,imported.junctions).components.v1.voltage,1.5);
+  }
+});
 
 test('formula parsing supports implicit multiplication without treating expressions as JavaScript',()=>{
   const ohms=compileScale('6000000/(1001x) - 6000/1001');
