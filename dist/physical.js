@@ -1,13 +1,13 @@
-import {meterDialState,meterRanges,meterScale} from './meters.js?v=2.12.0';
-import {customMeterOffset,feedbackLevel,lampAppearance,rangeSwitchHalfHeight,rangeSwitchTerminal} from './visuals.js?v=2.12.0';
-import {meterControlPart,meterPartComponent,meterPosts,meterRuntimeFields,meterSpecification,meterUnit} from './meter-design.js?v=2.12.0';
-import {faceGeometry,surfaceIndicators,surfaceItemArt,surfaceItemExtents} from './meter-face.js?v=2.12.0';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0';
-import {componentTerminal} from './visuals.js?v=2.12.0';
+import {meterDialState,meterRanges,meterScale} from './meters.js?v=2.12.1-beta.1';
+import {customMeterOffset,feedbackLevel,lampAppearance,rangeSwitchHalfHeight,rangeSwitchTerminal} from './visuals.js?v=2.12.1-beta.1';
+import {meterControlPart,meterPartComponent,meterPosts,meterRuntimeFields,meterSpecification,meterUnit} from './meter-design.js?v=2.12.1-beta.1';
+import {faceGeometry,surfaceIndicators,surfaceItemArt,surfaceItemExtents} from './meter-face.js?v=2.12.1-beta.1';
+import {componentTerminalIndices} from './terminals.js?v=2.12.1-beta.1';
+import {componentTerminal} from './visuals.js?v=2.12.1-beta.1';
 import {bellResponse} from './audio.js?v=2.6';
 import {ledLevel} from './led.js';
-import {definitions,rangeSwitchThrows,sourceFrequency} from './models.js?v=2.12.0';
-import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.12.0';
+import {definitions,rangeSwitchThrows,sourceFrequency} from './models.js?v=2.12.1-beta.1';
+import {KETTLE_MODEL,kettleAppearance} from './thermal.js?v=2.12.1-beta.1';
 
 // Terminal identities stay stable; student meters expose three physical binding posts.
 const extents={battery:[-58,-32,58,32],acSource:[-58,-32,58,32],mains:[-58,-32,58,32],lamp:[-58,-56,58,29],householdLamp:[-58,-40,58,28],householdKettle:[-58,-50,58,30],householdHeater:[-58,-33,58,33],energyMeter:[-58,-43,58,43],socket:[-58,-54,58,43],ground:[-26,-38,26,21],resistor:[-58,-19,58,19],switch:[-58,-39,58,24],breaker:[-58,-29,58,29],spdt:[-58,-42,58,42],ammeter:[-58,-45,58,49],voltmeter:[-58,-45,58,49],rheostat:[-58,-58,58,31],motor:[-58,-33,58,37],bell:[-37,-36,37,58],heater:[-58,-28,58,28],capacitor:[-58,-29,58,29],led:[-58,-32,58,18],inductor:[-58,-25,58,25],fuse:[-58,-17,58,17]};
@@ -117,7 +117,7 @@ export function physicalSymbol(c,{thumbnail=false,power=0,current=0,voltage=0,ra
     body=`<rect x="-45" y="-43" width="90" height="90" rx="10" fill="${appearance?.color??base}" stroke="#263549"/><rect x="-38" y="-36" width="76" height="49" rx="6" fill="#f6f2e8" stroke="#b5bec6"/><path d="M-26.847-10.5A31 31 0 0 1 26.847-10.5" fill="none" stroke="#88939e" stroke-width="1.1"/>${ticks}${text(c,0,-4,dial,appearance?.label?6:11)}<path class="meter-needle" data-reading="${value}" data-range="${fullScale}" data-angle="${angle}" d="M0 5V-24" transform="rotate(${angle} 0 5)" stroke="${scale.overload?'#d3463d':'#c65f51'}" stroke-width="1.5"/><circle cy="5" r="3" fill="#526371"/>${jack}${scale.overload?text(c,0,-48,'超量程',7,'#bf5146'):''}`;
   }else if(c.type==='rheostat'){
     const slider=-29+58*(c.slider??1);
-    body=`<rect x="-46" y="17" width="95" height="12" rx="4" fill="#7c6758"/><path d="M-37-9v30m73-30v30" stroke="#b5c0c8" stroke-width="8"/><rect x="-38" y="-12" width="77" height="27" rx="7" fill="#c3bdac" stroke="#999080"/>${Array.from({length:23},(_,i)=>`<path d="M${-33+i*3}-11v25" stroke="#8e7460" stroke-width="1.3"/>`).join('')}<path d="M-41-29h84" stroke="#8e9ca9" stroke-width="5"/><path d="M-41-31h84" stroke="#e2e8ed" stroke-width="1.5"/><rect x="${slider-7}" y="-36" width="14" height="14" rx="3" fill="#3d515e" stroke="#233947"/><path d="M${slider}-24v13" stroke="#d6ad6f" stroke-width="4"/>${lead(`M-54 18h15V6M54 18H39V6M0-54v10H${slider}v10`)}`;
+    body=`<rect x="-46" y="17" width="95" height="12" rx="4" fill="#7c6758"/><path d="M-37-9v30m73-30v30" stroke="#b5c0c8" stroke-width="8"/><rect x="-38" y="-12" width="77" height="27" rx="7" fill="#c3bdac" stroke="#999080"/>${Array.from({length:23},(_,i)=>`<path d="M${-33+i*3}-11v25" stroke="#8e7460" stroke-width="1.3"/>`).join('')}<path d="M-41-29h84" stroke="#8e9ca9" stroke-width="5"/><path d="M-41-31h84" stroke="#e2e8ed" stroke-width="1.5"/><rect x="${slider-7}" y="-36" width="14" height="14" rx="3" fill="#3d515e" stroke="#233947"/><path d="M${slider}-24v13" stroke="#d6ad6f" stroke-width="4"/>${lead(`M-54 18h15V6M54 18H39V6M0-54v10H${slider}v10`)}${text(c,-50,6,'A',10,'var(--physical-name)')}${text(c,50,6,'B',10,'var(--physical-name)')}${text(c,12,-44,'P',10,'var(--physical-name)')}`;
   }else if(c.type==='motor')body=`${lead('M-54 0h24M30 0h24')}<path d="M-25 17-33 34h66l-8-17" fill="#64818c" stroke="#48636e"/><rect x="-29" y="-28" width="58" height="55" rx="13" fill="${metal}" stroke="#7c909c"/><circle r="24" fill="#c9d6dd" stroke="#6d8593" stroke-width="2"/><circle r="18" fill="#90a7b4" stroke="#738d9d"/><circle r="4" fill="#dfe7ec"/>`;
   else if(c.type==='bell')body=`<rect x="-33" y="-32" width="66" height="81" rx="7" fill="#b7845e" stroke="#8c6549"/><rect x="-27" y="10" width="23" height="25" rx="4" fill="#4e5e69"/><path d="M-24 15h17m-17 5h17m-17 5h17m-17 5h17" stroke="#ba8552" stroke-width="2"/><path d="M-1 33h22V-1" fill="none" stroke="#74818b" stroke-width="3"/><circle class="physical-bell-hammer" cx="21" cy="-4" r="5" fill="#74818b"/><circle class="physical-bell-dome" cy="-9" r="25" fill="${metal}" stroke="#7a8a97" stroke-width="1.5"/><path d="M-17-20q15-15 31 1" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="2"/>${lead('M-14 43v11M14 43v11')}`;
   else if(c.type==='heater')body=`${lead('M-54 0h12M42 0h12')}<rect x="-42" y="-25" width="84" height="50" rx="7" fill="#e5ddd0" stroke="#b5ada1"/><rect x="-34" y="-17" width="68" height="34" rx="4" fill="#c7bca9"/>${level>.001?`<rect x="-32" y="-15" width="64" height="30" rx="5" fill="#f28c52" opacity="${level*.5}"/>`:''}<path d="M-39 0h9l5-12 10 24 10-24 10 24 10-24 10 24 5-12h9" fill="none" stroke="${level>.01?`rgb(${Math.round(139+110*level)},${Math.round(126-42*level)},${Math.round(111-66*level)})`:'#8b7e6f'}" stroke-width="3.3" stroke-linejoin="round"/>`;

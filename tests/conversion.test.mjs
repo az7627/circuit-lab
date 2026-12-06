@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {screenshotCircuit} from './fixtures/screenshot-circuit.mjs';
-import {convertView,pointIn,routeIsClear} from '../dist/layout.js';
+import {convertView,pointIn,routeCircuit,routeIsClear} from '../dist/layout.js';
 import {electricalSignature,schematicJunctionDots} from '../dist/connections.js';
 import {wirePoints,nearestConnection} from '../dist/wiring.js';
 import {solveCircuit} from '../dist/solver.js';
@@ -19,7 +19,8 @@ const slowerRunner=process.env.GITHUB_ACTIONS==='true'&&
 const conversionTimeBudget=slowerRunner?2500:1000;
 
 test('the three-lamp screenshot converts into nine post-to-post wires without helper dots',()=>{
-  const state=screenshotCircuit(),signature=electricalSignature(state),before=electrical(state),original=structuredClone(state),start=performance.now();
+  const state=screenshotCircuit();routeCircuit(state,'schematic',{preserveSchematic:true});
+  const signature=electricalSignature(state),before=electrical(state),original=structuredClone(state),start=performance.now();
   convertView(state,'physical');const elapsed=performance.now()-start;
   assert.ok(elapsed<conversionTimeBudget,`conversion blocked for ${elapsed} ms (budget ${conversionTimeBudget} ms)`);assert.equal(state.junctions.length,0);assert.equal(state.wires.length,9);assert.ok(state.components.every(c=>c.angle===0));assert.equal(electricalSignature(state),signature);
   const after=electrical(state);close(after.components.a2.current,1.2);close(after.components.a1.current,-.6);close(after.current,before.current);

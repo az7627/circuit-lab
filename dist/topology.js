@@ -1,7 +1,7 @@
-import {isSelectorSwitch,isVoltageSource} from './models.js?v=2.12.0';
-import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.0';
-import {componentTerminal,componentHitBounds} from './visuals.js?v=2.12.0';
-import {meterConnection} from './meters.js?v=2.12.0';
+import {isSelectorSwitch,isVoltageSource} from './models.js?v=2.12.1-beta.1';
+import {socketConnections,componentTerminalIndices} from './terminals.js?v=2.12.1-beta.1';
+import {componentTerminal,componentHitBounds,schematicPoint} from './visuals.js?v=2.12.1-beta.1';
+import {meterConnection} from './meters.js?v=2.12.1-beta.1';
 
 const meter=c=>c.type==='ammeter'||c.type==='voltmeter';
 const ordered=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -86,12 +86,13 @@ function angleFor(c,port) {
 }
 function placeOnRail(edge,x,y,first=0){
   const c=edge.component,angle=angleFor(c,edge.ports[first]);
-  Object.assign(c,{x,y,angle});
+  const rail=schematicPoint({x,y});
+  Object.assign(c,rail,{angle});
   const [a,b]=edge.ports.map(index=>componentTerminal(c,index));
-  if(Math.abs(a.y-b.y)<1e-6)c.y+=y-a.y;
+  if(a.y===b.y)c.y+=rail.y-a.y;
   else if(c.type==='rheostat'){
     const fixed=edge.ports.find(index=>index!==1);
-    if(fixed!==undefined)c.y+=y-componentTerminal(c,fixed).y;
+    if(fixed!==undefined)c.y+=rail.y-componentTerminal(c,fixed).y;
   }
 }
 function place(tree,x,y,width,anchors) {

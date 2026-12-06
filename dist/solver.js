@@ -4,11 +4,11 @@
  * have infinite resistance. A voltage supernode formulation avoids the
  * singular matrices caused by open circuits and floating components.
  */
-import {componentTerminalIndices,contactIndex,socketConnections,socketCurrentId,socketPins,usesPluggedTerminal} from './terminals.js?v=2.12.0';
-import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.0';
-import {expandMeterNetwork,foldMeterNetwork} from './meter-network.js?v=2.12.0';
-import {kettleSwitchOn} from './thermal.js?v=2.12.0';
-import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isSelectorSwitch,isVoltageSource,switchThrowCount,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.0';
+import {componentTerminalIndices,contactIndex,socketConnections,socketCurrentId,socketPins,usesPluggedTerminal} from './terminals.js?v=2.12.1-beta.1';
+import {solveGraph,UnionFind} from './circuit-graph.js?v=2.12.1-beta.1';
+import {expandMeterNetwork,foldMeterNetwork} from './meter-network.js?v=2.12.1-beta.1';
+import {kettleSwitchOn} from './thermal.js?v=2.12.1-beta.1';
+import {householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isSelectorSwitch,isVoltageSource,switchThrowCount,sourceFrequency,validAcFrequency,validComponentValue,validInternalResistance,validSwitchThrows,validSwitchPosition} from './models.js?v=2.12.1-beta.1';
 const TYPES = new Set(['battery','acSource','resistor','lamp','switch','spdt','rangeSwitch','ammeter','voltmeter','rheostat','motor','bell','buzzer','heater','capacitor','inductor','fuse','led','mains','breaker','householdLamp','householdKettle','householdHeater','energyMeter','socket','ground']);
 const HOUSEHOLD_CONTACTS = new Set(['energyMeter','socket','ground']);
 const RESISTIVE_TYPES = new Set(['resistor','lamp','rheostat','motor','bell','buzzer','heater','householdLamp','householdKettle','householdHeater']);

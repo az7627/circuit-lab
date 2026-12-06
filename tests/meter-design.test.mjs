@@ -57,6 +57,19 @@ test('a configurable meter symbol survives export and rotates its schematic cont
   assert.doesNotMatch(symbol(saved),/<VΩ>/);
 });
 
+test('closely spaced custom terminals snap to distinct schematic grid points',()=>{
+  const design=template('voltmeter',15),part={...component('v1','voltmeter',97,104,0,90),meterDesign:design};
+  design.symbol={...defaultMeterSymbol('voltmeter'),items:[
+    {...newSymbolItem('jack','s1',-72,1),target:'-',direction:'left'},
+    {...newSymbolItem('jack','s2',-71,2),target:'+',direction:'left'},
+    newSymbolItem('rect','s3',5,0)
+  ]};
+  const posts=componentTerminalIndices(part).map(index=>componentTerminal(part,index));
+  assert.equal(posts.length,2);
+  assert.notDeepEqual(posts[0],posts[1]);
+  assert.ok(posts.every(({x,y})=>x%10===0&&y%10===0));
+});
+
 test('drawn symbols preserve a schematic-only post and a schematic-only control through storage and view conversion',()=>{
   const design={...dualRangeMeterDesign('voltmeter'),id:'meter_drawn',name:'自绘电表'};
   design.parts.push({type:'rangeSwitch',id:'o1',x:180,y:270,throws:4,position:1});

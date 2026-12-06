@@ -1,10 +1,10 @@
-import {clone,normalizeState} from './data.js?v=2.12.0';
-import {definitions,normalizeComponentPreset} from './models.js?v=2.12.0';
+import {clone,normalizeState} from './data.js?v=2.12.1-beta.1';
+import {definitions,normalizeComponentPreset} from './models.js?v=2.12.1-beta.1';
 import {normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
-import {normalizeLibrarySettings} from './library-settings.js?v=2.12.0';
-import {meterDesignLimits,normalizeMeterLibrary,normalizeMeterTemplate} from './meter-design.js?v=2.12.0';
+import {normalizeLibrarySettings} from './library-settings.js?v=2.12.1-beta.1';
+import {meterDesignLimits,normalizeMeterLibrary,normalizeMeterTemplate} from './meter-design.js?v=2.12.1-beta.1';
 export const EXPERIMENTS_KEY='circuit-lab-experiments-v2';
-const defaultSettings={sound:true,volume:.35,motion:true,theme:'system',uiScale:1,fitPhysicalWires:false};
+const defaultSettings={sound:true,volume:.35,motion:true,theme:'system',uiScale:1,fitPhysicalWires:false,experimentalMeterEditor:false};
 export function saveErrorMessage(error){
   if(['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes(error?.name))return '浏览器为此应用分配的存储空间不足，本次修改尚未保存。请导出备份后清理不需要的实验。';
   if(['SecurityError','NotAllowedError'].includes(error?.name))return '浏览器阻止了此应用使用本地存储，本次修改尚未保存。请检查此网站的存储权限或导出备份。';
@@ -21,6 +21,7 @@ export function normalizeCollection(input){
   output.settings={sound:input.settings?.sound!==false,volume:Number.isFinite(input.settings?.volume)?Math.max(0,Math.min(1,input.settings.volume)):.35,motion:input.settings?.motion!==false,theme:['system','light','dark'].includes(input.settings?.theme)?input.settings.theme:'system',uiScale:normalizeUiScale(input.settings?.uiScale)};
   output.settings.hideTitleBar=input.settings?.hideTitleBar===true;
   output.settings.fitPhysicalWires=input.settings?.fitPhysicalWires===true;
+  output.settings.experimentalMeterEditor=input.settings?.experimentalMeterEditor===true;
   output.settings.globalMeters=normalizeMeterLibrary(input.settings?.globalMeters);
   if(!output.settings.globalMeters)return null;
   Object.assign(output.settings,normalizeLibrarySettings(input.settings));

@@ -44,7 +44,7 @@ test('all physical parts and rotated terminals fit their body and camera bounds'
   for(const type of Object.keys(definitions))for(const angle of [0,90,180,270]){
     const c=component('x1',type,200,300,undefined,angle),box=physicalHitBounds(c),bounds=physicalBounds(c),svg=physicalSymbol(c,{current:.6,voltage:6,power:3.6});
     assert.ok(svg.includes('physical-part'));assert.ok(!svg.includes('NaN'));assert.ok(!svg.includes('undefined'));
-    for(const i of terminalIndices(type)){const p=componentTerminal(c,i);for(const b of [box,bounds])assert.ok(p.x>=b.x&&p.x<=b.x+b.width&&p.y>=b.y&&p.y<=b.y+b.height,`${type} at ${angle}, terminal ${i}`);}
+    for(const i of terminalIndices(type)){const p=componentTerminal(c,i,'physical');for(const b of [box,bounds])assert.ok(p.x>=b.x&&p.x<=b.x+b.width&&p.y>=b.y&&p.y<=b.y+b.height,`${type} at ${angle}, terminal ${i}`);}
   }
 });
 

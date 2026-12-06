@@ -1,7 +1,7 @@
-import {isSelectorSwitch} from './models.js?v=2.12.0';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0';
-import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterParameterValue,meterPosts,meterRanges,meterScaleValues,meterUnit} from './meter-design.js?v=2.12.0';
-import {formatScaleValue,makeDialScale} from './meter-scale.js?v=2.12.0';
+import {isSelectorSwitch} from './models.js?v=2.12.1-beta.1';
+import {componentTerminalIndices} from './terminals.js?v=2.12.1-beta.1';
+import {commonMeterPost,customMeterInput,formatMeterNumber,isMeter,meterParameterValue,meterPosts,meterRanges,meterScaleValues,meterUnit} from './meter-design.js?v=2.12.1-beta.1';
+import {formatScaleValue,makeDialScale} from './meter-scale.js?v=2.12.1-beta.1';
 
 export {isMeter,meterRanges};
 export function meterConnection(c,wires=[]) {

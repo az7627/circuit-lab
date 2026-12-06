@@ -1,26 +1,57 @@
 /** Symbol geometry and bounded display helpers, independent of selection state. */
-import {isVoltageSource,rangeSwitchThrows} from './models.js?v=2.12.0';
-import {componentTerminalIndices} from './terminals.js?v=2.12.0';
-import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.0';
-import {faceGeometry} from './meter-face.js?v=2.12.0';
-import {meterSymbolGeometry,symbolItemExtents} from './meter-symbol.js?v=2.12.0';
+import {isVoltageSource,rangeSwitchThrows} from './models.js?v=2.12.1-beta.1';
+import {componentTerminalIndices} from './terminals.js?v=2.12.1-beta.1';
+import {commonMeterPost,meterPosts} from './meter-design.js?v=2.12.1-beta.1';
+import {faceGeometry} from './meter-face.js?v=2.12.1-beta.1';
+import {meterSymbolGeometry,symbolItemExtents} from './meter-symbol.js?v=2.12.1-beta.1';
+export const schematicGrid=10;
+const gridCoordinate=value=>Math.round(value/schematicGrid)*schematicGrid||0;
+export const schematicPoint=({x,y})=>({x:gridCoordinate(x),y:gridCoordinate(y)});
+export const schematicPose=c=>c.symbolItem?c:{...c,...schematicPoint(c)};
 export function terminalOffset(type,index,mode='schematic') {
-  if(type==='energyMeter')return {x:index%2===0?-54:54,y:index<2?-22:22};
-  if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:13};
+  const physical=mode==='physical';
+  if(type==='energyMeter')return {x:index%2===0?-54:54,y:(index<2?-1:1)*(physical?22:20)};
+  if(type==='socket')return index===2?{x:0,y:-54}:{x:index===0?54:-54,y:physical?13:10};
   if(type==='ground')return {x:0,y:-38};
   if(type==='householdKettle'&&index===2)return {x:0,y:-50};
   if(isVoltageSource(type))return {x:index===0?54:-54,y:0};
   if(type==='ammeter'||type==='voltmeter')return mode==='physical'?{x:index===1?-32:index===2?0:32,y:34}:{x:index===1?-54:54,y:0};
-  if(type==='spdt')return index===0?{x:-54,y:0}:{x:54,y:index===1?-24:24};
-  if(type==='rangeSwitch')return rangeSwitchTerminal(rangeSwitchThrows.default,index);
-  if(type==='rheostat') return index===1?{x:0,y:-54}:{x:index===0?-54:54,y:18};
-  if(type==='bell') return {x:index===0?-14:14,y:54};
+  if(type==='spdt')return index===0?{x:-54,y:0}:{x:54,y:(index===1?-1:1)*(physical?24:20)};
+  if(type==='rangeSwitch')return rangeSwitchTerminal(rangeSwitchThrows.default,index,mode);
+  if(type==='rheostat')return index===1?{x:0,y:-54}:{x:index===0?-54:54,y:physical?18:20};
+  if(type==='bell')return {x:(index===0?-1:1)*(physical?14:10),y:54};
   return {x:index===0?-54:54,y:0};
 }
-export function componentTerminal(c,index,mode='schematic') {
-  return componentPoint(c,c.meterPost&&mode==='schematic'?{x:0,y:0}:c.meterDesign?customMeterOffset(c,index,mode):c.type==='rangeSwitch'?rangeSwitchTerminal(c.throws,index):terminalOffset(c.type,index,mode),mode);
+export function terminalDrawingOffset(c,index,mode='schematic'){
+  return c.meterPost&&mode==='schematic'?{x:0,y:0}:c.meterDesign?customMeterOffset(c,index,mode):c.type==='rangeSwitch'?rangeSwitchTerminal(c.throws,index,mode):terminalOffset(c.type,index,mode);
 }
-export const rangeSwitchTerminal=(count,index)=>index===0?{x:-54,y:0}:{x:54,y:(index-(count+1)/2)*22};
+function gridTerminal({x,y,dx,dy}){
+  const horizontal=dx??(Math.abs(x)>=Math.abs(y)?Math.sign(x):0);
+  const vertical=dy??(!horizontal?Math.sign(y):0);
+  const outward=(value,direction)=>direction?direction*Math.ceil(value*direction/schematicGrid)*schematicGrid:gridCoordinate(value);
+  return {x:outward(x,horizontal)||0,y:outward(y,vertical)||0};
+}
+export function schematicTerminalOffset(c,index){
+  if(!c.meterDesign?.symbol?.items)return gridTerminal(terminalDrawingOffset(c,index));
+  const geometry=meterSymbolLayout(c),occupied=new Set();
+  const key=({x,y})=>`${x},${y}`;
+  for(const port of componentTerminalIndices(c)){
+    const raw=geometry.pins.get(port)??additionalMeterPost(c,port,'schematic',geometry.extents);
+    const snapped=gridTerminal(raw),axis=raw.dx?'y':'x',origin=snapped[axis];
+    // Keep closely drawn posts independently selectable after snapping.
+    for(let step=1;occupied.has(key(snapped));step++){
+      snapped[axis]=origin+Math.ceil(step/2)*schematicGrid*(step%2?1:-1);
+    }
+    if(port===index)return snapped;
+    occupied.add(key(snapped));
+  }
+  return gridTerminal(terminalDrawingOffset(c,index));
+}
+export function componentTerminal(c,index,mode='schematic') {
+  if(mode==='physical')return componentPoint(c,terminalDrawingOffset(c,index,mode),mode);
+  return schematicPoint(componentPoint(schematicPose(c),schematicTerminalOffset(c,index),mode));
+}
+export const rangeSwitchTerminal=(count,index,mode='physical')=>index===0?{x:-54,y:0}:{x:54,y:mode==='schematic'?gridCoordinate((index-(count+1)/2)*22):(index-(count+1)/2)*22};
 export const rangeSwitchHalfHeight=count=>rangeSwitchTerminal(count,count).y+14;
 export function meterSymbolLayout(c){
   return meterSymbolGeometry(c.meterDesign.symbol,meterPosts(c.meterDesign),componentTerminalIndices(c,'schematic'),commonMeterPost(c.meterDesign));
@@ -85,6 +116,7 @@ export function labelOffset(c) {
 }
 /** Pointer target follows the symbol, with a small margin and no name/value labels. */
 export function componentHitBounds(c) {
+  c=schematicPose(c);
   const half=c.type==='rangeSwitch'?rangeSwitchHalfHeight(c.throws):0;
   const extents=c.symbolItem?symbolItemExtents(c.symbolItem):c.meterPost?[-10,-10,10,10]:c.meterDesign?.symbol?meterSymbolLayout(c).extents:half?[-54,-half,54,half]:{
     battery:[-54,-24,54,24],acSource:[-54,-26,54,26],resistor:[-54,-13,54,13],
@@ -97,11 +129,13 @@ export function componentHitBounds(c) {
   }[c.type]??[-54,-26,54,26];
   const [left,top,right,bottom]=extents,r=c.angle*Math.PI/180,points=[];
   for(const x of [left,right])for(const y of [top,bottom])points.push({x:c.x+x*Math.cos(r)-y*Math.sin(r),y:c.y+x*Math.sin(r)+y*Math.cos(r)});
+  for(const index of componentTerminalIndices(c))points.push(componentTerminal(c,index));
   const x=Math.min(...points.map(p=>p.x))-4,y=Math.min(...points.map(p=>p.y))-4;
   return {x,y,width:Math.max(...points.map(p=>p.x))+4-x,height:Math.max(...points.map(p=>p.y))+4-y};
 }
 /** Complete display bounds for camera fitting, including the name and value. */
 export function componentBounds(c) {
+  c=schematicPose(c);
   if(c.symbolItem)return componentHitBounds(c);
   const corners=c.type==='bell'?[[-28,-28],[28,0]]:c.type==='spdt'?[[-55,-44],[55,44]]:[[-55,-31],[55,31]];
   const r=c.angle*Math.PI/180,points=[];

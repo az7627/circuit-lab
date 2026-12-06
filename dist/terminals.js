@@ -1,4 +1,4 @@
-import {isHouseholdLoad,isSelectorSwitch,rangeSwitchThrows} from './models.js?v=2.12.0';
+import {isHouseholdLoad,isSelectorSwitch,rangeSwitchThrows} from './models.js?v=2.12.1-beta.1';
 
 export const terminalIndices=type=>type==='ground'?[0]:type==='energyMeter'?[0,1,2,3]:
   type==='rangeSwitch'?Array.from({length:rangeSwitchThrows.default+1},(_,index)=>index):

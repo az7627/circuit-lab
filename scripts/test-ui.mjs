@@ -59,12 +59,12 @@ async function checkHeaderMenu(){
   assert.ok(fit.x>ratio.x);close(fit.y+fit.height/2,ratio.y+ratio.height/2);
   await more.focus();await page.keyboard.press('ArrowDown');
   assert.equal(await more.getAttribute('aria-expanded'),'true');assert.equal(await page.evaluate(()=>document.activeElement.id),'clearButton');
-  assert.deepEqual(await menu.locator('button').evaluateAll(buttons=>buttons.map(button=>button.id)),['clearButton','experimentImportButton','experimentExportButton','fullscreenButton','helpButton','settingsButton']);
+  assert.deepEqual(await menu.locator('button').evaluateAll(buttons=>buttons.map(button=>button.id)),['clearButton','experimentImportButton','experimentExportButton','fullscreenButton','settingsButton']);
   const left=await menu.locator('button .icon').evaluateAll(icons=>icons.map(icon=>icon.getBoundingClientRect().x));for(const x of left)close(x,left[0]);
   await page.keyboard.press('ArrowUp');assert.equal(await page.evaluate(()=>document.activeElement.id),'settingsButton');
   await page.keyboard.press('Escape');assert.equal(await menu.getAttribute('hidden'),'');assert.equal(await page.evaluate(()=>document.activeElement.id),'headerMoreButton');
   await clickHeaderAction('clearButton');assert.equal(await page.locator('#confirmDialog').isVisible(),true);await page.locator('[data-close="confirmDialog"]').last().click();await settle();
-  await clickHeaderAction('helpButton');assert.equal(await page.locator('#guideDialog').isVisible(),true);await page.locator('[data-close="guideDialog"]').click();await settle();
+  assert.equal(await page.locator('#helpButton').count(),0);
   await more.click();await page.mouse.move(300,500);await settle();await page.screenshot({path:path.join(artifacts,'mobile-header-menu.png')});
   await page.mouse.click(300,700);assert.equal(await more.getAttribute('aria-expanded'),'false');
   await setTheme('dark');await closeSettings();await more.click();await page.mouse.move(300,500);await settle();await page.screenshot({path:path.join(artifacts,'mobile-header-menu-dark.png')});

@@ -57,7 +57,7 @@ test('invalid SPDT positions and nonexistent contacts are rejected',()=>{
   assert.equal(normalizeState(state),null);assert.equal(solveCircuit(state.components,state.wires).status,'invalid');state.components[1].position=1;state.wires=[...wires,{id:'w6',a:'d1:3',b:'e1:1'}];assert.equal(normalizeState(state),null);assert.equal(solveCircuit(state.components,state.wires).status,'invalid');
 });
 test('all three SPDT terminals remain aligned with the symbol and within bounds after rotations',()=>{
-  const c=component('d1','spdt',300,250);assert.deepEqual(componentTerminal(c,0),{x:246,y:250});assert.deepEqual(componentTerminal(c,1),{x:354,y:226});assert.deepEqual(componentTerminal(c,2),{x:354,y:274});
+  const c=component('d1','spdt',300,250);assert.deepEqual(componentTerminal(c,0),{x:240,y:250});assert.deepEqual(componentTerminal(c,1),{x:360,y:230});assert.deepEqual(componentTerminal(c,2),{x:360,y:270});
   for(const angle of [0,90,180,270]){const rotated={...c,angle},bounds=componentBounds(rotated);for(const index of [0,1,2]){const p=componentTerminal(rotated,index);assert.ok(p.x>=bounds.x&&p.x<=bounds.x+bounds.width&&p.y>=bounds.y&&p.y<=bounds.y+bounds.height);}}
 });
 

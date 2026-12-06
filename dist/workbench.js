@@ -1,35 +1,35 @@
-import {convertView,routeCircuit,moveItem,schematicSnap,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.12.0';
-import {isMeter,meterConnection,meterFaceReadouts,meterScale,meterValue,visibleTerminals,terminalLabel} from './meters.js?v=2.12.0';
-import {commonMeterPost,dualRangeMeterDesign,meterRuntimeFields,meterPartComponent,partSettings,formatMeterNumber,meterControlPart,meterDesignLimits,meterPosts,meterUnit,normalizeMeterRuntime} from './meter-design.js?v=2.12.0';
-import {applyMeterControl,meterControlValue,physicalPartType} from './meter-controls.js?v=2.12.0';
-import {rangeDetentLabel} from './meter-face.js?v=2.12.0';
-import {newSymbolItem,symbolItemArt,symbolStrokeLimit} from './meter-symbol.js?v=2.12.0';
-import {canvasPoint,drawnSymbolShape,hitSymbolItem,symbolHandles,symbolHints,symbolPlaceTools,symbolShapeTools,symbolShortcuts,symbolTools,transformSymbol,worldPoint} from './symbol-canvas.js?v=2.12.0';
-import {bindMeterEditor,designPartDetail,designPartLabel,designPartName,switchMeterWiringView} from './meter-editor.js?v=2.12.0';
-import {acFrequency,DEFAULT_VIEW_MODE,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isSelectorSwitch,isVoltageSource,rangeSwitchThrows,switchThrowCount,validAcFrequency,validComponentValue,validInternalResistance,validSwitchPosition,validSwitchThrows} from './models.js?v=2.12.0';
-import {symbol,schematicMeterControls,thumbnail} from './symbols.js?v=2.12.0';
-import {physicalSymbol,physicalMeterControls,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.12.0';
+import {convertView,routeCircuit,moveItem,schematicSnap,physicalRouteCost,routeApplianceCord} from './layout.js?v=2.12.1-beta.1';
+import {isMeter,meterConnection,meterFaceReadouts,meterScale,meterValue,visibleTerminals,terminalLabel} from './meters.js?v=2.12.1-beta.1';
+import {commonMeterPost,dualRangeMeterDesign,meterRuntimeFields,meterPartComponent,partSettings,formatMeterNumber,meterControlPart,meterDesignLimits,meterPosts,meterUnit,normalizeMeterRuntime} from './meter-design.js?v=2.12.1-beta.1';
+import {applyMeterControl,meterControlValue,physicalPartType} from './meter-controls.js?v=2.12.1-beta.1';
+import {rangeDetentLabel} from './meter-face.js?v=2.12.1-beta.1';
+import {newSymbolItem,symbolItemArt,symbolStrokeLimit} from './meter-symbol.js?v=2.12.1-beta.1';
+import {canvasPoint,drawnSymbolShape,hitSymbolItem,symbolHandles,symbolHints,symbolPlaceTools,symbolShapeTools,symbolShortcuts,symbolTools,transformSymbol,worldPoint} from './symbol-canvas.js?v=2.12.1-beta.1';
+import {bindMeterEditor,designPartDetail,designPartLabel,designPartName,switchMeterWiringView} from './meter-editor.js?v=2.12.1-beta.1';
+import {acFrequency,DEFAULT_VIEW_MODE,definitions,component,createPreset,householdResistance,isAlternatingSource,isHouseholdLoad,isManualSwitch,isSelectorSwitch,isVoltageSource,rangeSwitchThrows,switchThrowCount,validAcFrequency,validComponentValue,validInternalResistance,validSwitchPosition,validSwitchThrows} from './models.js?v=2.12.1-beta.1';
+import {symbol,schematicMeterControls,schematicTerminalLeads,thumbnail} from './symbols.js?v=2.12.1-beta.1';
+import {physicalSymbol,physicalMeterControls,physicalThumbnail,physicalHitBounds,physicalLabelOffset,physicalBounds} from './physical.js?v=2.12.1-beta.1';
 import {icons,icon} from './icons.js?v=2.10.0-beta.5';
-import {componentTerminal,componentBounds,componentHitBounds,customMeterOffset,labelOffset,fitCamera,viewportGeometry,panCamera} from './visuals.js?v=2.12.0';
+import {componentTerminal,componentBounds,componentHitBounds,customMeterOffset,labelOffset,fitCamera,viewportGeometry,panCamera,schematicGrid,schematicPoint,schematicPose} from './visuals.js?v=2.12.1-beta.1';
 import {wirePoints,projectOnWire,splitWire,simplifyTrace,tracedRoute,nearestConnection} from './wiring.js?v=wire-curve-1';
-import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.12.0';
-import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.12.0';
-import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.12.0';
+import {clone,normalizeState,pruneLayoutCaches} from './data.js?v=2.12.1-beta.1';
+import {ExperimentStore,normalizeCollection,saveErrorMessage} from './experiments.js?v=2.12.1-beta.1';
+import {libraryPresets,visibleComponentTypes} from './library-settings.js?v=2.12.1-beta.1';
 import {BellAudio} from './audio.js?v=2.6';
 import {RotorMotion} from './motion.js?v=2.6';
-import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.12.0';
+import {serializeExperiment,parseExperiment,experimentFilename,importedExperimentName} from './files.js?v=2.12.1-beta.1';
 import {saveFile,androidSystemBars,systemDesktop} from './platform.js?v=2.9.1';
 import {zoomView,startPinch,movePinch} from './camera.js';
-import {schematicJunctionDots} from './connections.js?v=2.12.0';
-import {CircuitSimulation} from './simulation.js?v=2.12.0';
+import {schematicJunctionDots} from './connections.js?v=2.12.1-beta.1';
+import {CircuitSimulation} from './simulation.js?v=2.12.1-beta.1';
 import {bindLibraryDrag} from './library-drag.js?v=2.10.0-beta.4';
-import {renderBoardLayer} from './wire-renderer.js?v=2.12.0';
+import {renderBoardLayer} from './wire-renderer.js?v=2.12.1-beta.1';
 import {physicalWireCurve,physicalWirePolyline,straightWire} from './cable-curve.js?v=wire-display-3';
 import {bindWindowGestures} from './window-gestures.js?v=2.10.0';
 import {displayReadings} from './readings.js';
 import {uiScale,normalizeUiScale} from './ui-scale.js?v=2.10.0-beta.5';
-import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketConnections,socketFields,socketPins} from './terminals.js?v=2.12.0';
-import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.12.0';
+import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketConnections,socketFields,socketPins} from './terminals.js?v=2.12.1-beta.1';
+import {KETTLE_MODEL,kettleAppearance,kettleSwitchOn,refillKettle,storedWaterHeat,validWaterVolume} from './thermal.js?v=2.12.1-beta.1';
 
 if(location.protocol==='circuit:'||globalThis.Capacitor?.getPlatform?.()==='android'){
   document.querySelector('.settings-backup p').textContent='实验保存在当前设备。导出备份可保留全部实验与归档内容。';
@@ -117,7 +117,7 @@ function leaveMeterEditor(refresh=true){
   if(refresh){renderLibrary();update({route:false});}
 }
 function showMeterEditor(key=null){
-  if(!activeId||converting)return;
+  if(!activeId||converting||!store.data.settings.experimentalMeterEditor)return;
   if(!editingMeter){circuitContext=captureEditor();editingMeter=true;audio.silence();}
   meterEditor.open(activeId,{key,suggestion:`placed:${circuitContext.selected}`});
 }
@@ -152,6 +152,22 @@ function renderComponentPresets(){
     legend.textContent=d.name;
     group.append(legend);
     const addField=(property,label,unit,parse,validate,options)=>{
+      const current=()=>store.data.settings.componentPresets[type]?.[property]??defaults[property];
+      function save(value){
+        const values=property==='throws'?{throws:value,position:Math.min(store.data.settings.componentPresets[type]?.position??defaults.position,value)}:{[property]:value};
+        tryStore(()=>store.componentPreset(type,values));
+        if(property==='throws')renderComponentPresets();
+      }
+      if(options?.length===2){
+        const id=`preset-${type}-${property}`;
+        group.insertAdjacentHTML('beforeend',`<div class="preset-choice-row"><span id="${id}-label">${label}</span>${segmentedOptions(id,`${id}-label`,options,current())}</div>`);
+        const choices=group.querySelector(`#${id}`);
+        choices.onchange=event=>{
+          save(parse(event.target.value));
+          syncSegmentedOptions(choices,current());
+        };
+        return;
+      }
       const row=document.createElement('label'),caption=document.createElement('span');
       caption.textContent=unit?`${label} · ${unit}`:label;
       const input=document.createElement(options?'select':'input');
@@ -159,16 +175,13 @@ function renderComponentPresets(){
       else{input.type='number';input.step='any';input.required=true;}
       input.dataset.presetType=type;
       input.dataset.presetProperty=property;
-      const current=()=>store.data.settings.componentPresets[type]?.[property]??defaults[property];
       const show=value=>{input.value=String(property==='slider'?value*100:value);};
       show(preset[property]??defaults[property]);
       input.onchange=()=>{
         const value=parse(input.value);
         if(input.value===''||!validate(value)){show(current());toast('请输入合法的元件参数');return;}
-        const values=property==='throws'?{throws:value,position:Math.min(preset.position??defaults.position,value)}:{[property]:value};
-        tryStore(()=>store.componentPreset(type,values));
-        if(property==='throws')renderComponentPresetFields();
-        else show(current());
+        save(value);
+        if(property!=='throws')show(current());
       };
       row.append(caption,input);
       group.append(row);
@@ -183,6 +196,13 @@ function renderComponentPresets(){
     if(group.childElementCount>1)fields.append(group);
   }
 }
+function segmentedOptions(id,label,options,current){
+  const radios=options.map(([value,text])=>`<label><input type="radio" name="${id}" value="${esc(value)}"${value===current?' checked':''}><span>${esc(text)}</span></label>`).join('');
+  return `<div class="segmented-options" id="${id}" role="radiogroup" aria-labelledby="${label}">${radios}</div>`;
+}
+function syncSegmentedOptions(group,value){
+  for(const radio of group.querySelectorAll('input'))radio.checked=radio.value===String(value);
+}
 function pushHistory(before=state){if(editingMeter)meterEditor.markDirty();history.push(clone(before));if(history.length>80)history.shift();redo=[];updateHistoryButtons();}
 function updateHistoryButtons(){$('undoButton').disabled=!history.length;$('redoButton').disabled=!redo.length;}
 function restoreHistory(next){simulation.reset();const records=state.records,showCurrent=state.showCurrent,viewMode=state.viewMode;state=clone(next);state.records=records;state.showCurrent=showCurrent;if(state.viewMode!==viewMode){if(editingMeter)switchMeterWiringView(state,viewMode);else convertView(state,viewMode);}cancelWire();gesture=null;if(!getItem(selected)&&!getWire(selected))selected=null;update({route:false});}
@@ -193,8 +213,8 @@ function pointFromEvent(event){const p=$('board').createSVGPoint();p.x=event.cli
 function updateViewport(){
   const rect=$('boardWrap').getBoundingClientRect();if(!rect.width||!rect.height)return;const v=viewportGeometry(camera,zoom,rect);
   $('board').setAttribute('viewBox',`${v.x} ${v.y} ${v.width} ${v.height}`);$('board').dataset.cameraX=camera.x;$('board').dataset.cameraY=camera.y;$('board').dataset.zoom=zoom;$('zoomLabel').textContent=`${Math.round(zoom*100)}%`;
-  let step=(editingSymbol()?10:20)*v.scale;while(step<10)step*=2;while(step>48)step/=2;
-  const s=uiScale();$('boardWrap').style.backgroundSize=`${step/s}px ${step/s}px`;$('boardWrap').style.backgroundPosition=`${((rect.width/2-camera.x*v.scale)%step)/s}px ${((rect.height/2-camera.y*v.scale)%step)/s}px`;
+  let step=(state.viewMode==='physical'&&!editingSymbol()?20:schematicGrid)*v.scale;while(step<10)step*=2;while(step>48)step/=2;
+  const s=uiScale();$('boardWrap').style.backgroundSize=`${step/s}px ${step/s}px`;$('boardWrap').style.backgroundPosition=`${((rect.width/2-camera.x*v.scale-step/2)%step)/s}px ${((rect.height/2-camera.y*v.scale-step/2)%step)/s}px`;
   if(editingSymbol()){renderSymbolSelection(v.scale);positionSymbolText();}
 }
 function stopCameraAnimation(){if(cameraAnimation)cancelAnimationFrame(cameraAnimation.frame);cameraAnimation=null;}
@@ -443,8 +463,8 @@ function renderBoard(){
   if(physical)prepareCableDisplay();
   const focused=document.activeElement,owner=focused?.closest('[data-surface-owner]')?.dataset.surfaceOwner,selector=owner&&focused.dataset.meterControl?`[data-surface-owner="${owner}"] [data-meter-control="${focused.dataset.meterControl}"][data-meter-field="${focused.dataset.meterField}"]`:focused?.dataset.terminal?`[data-terminal="${focused.dataset.terminal}"]`:focused?.dataset.component?`[data-component="${focused.dataset.component}"]`:focused?.dataset.wire?`[data-wire="${focused.dataset.wire}"]`:null;
   const defs='<defs><radialGradient id="lampGlow"><stop offset="0" stop-color="#ffd477" stop-opacity=".9"/><stop offset=".55" stop-color="#ffde9b" stop-opacity=".3"/><stop offset="1" stop-color="#ffe69b" stop-opacity="0"/></radialGradient></defs>';
-  const parts=editingMeter&&meterEditor.layer==='face'?[...state.components].sort((a,b)=>Number(b.surfaceItem.kind==='case')-Number(a.surfaceItem.kind==='case')):state.components;
-  const components=parts.map(c=>{const reading=solution.components[c.id],meter=isMeter(c.type),input=meter?meterConnection(c,state.wires):null,box=physical?physicalHitBounds(c):componentHitBounds(c),l=physical?physicalLabelOffset(c):labelOffset(c),detail=componentDetail(c,reading,input),appearance={plugged:plugs.plugged.has(c.id),ports:visibleTerminals(c,state.wires,state.viewMode,{includeUnused:tool!=='select'}),power:Math.abs(componentPower(c,reading)),current:reading?.current??0,voltage:reading?.voltage??0,meterReading:c.meterDesign?meterValue(c,reading,input):null,meterType:input?.type,uncalibrated:input?.uncalibrated,coils:reading?.coils,internal:reading?.internal,wiredPosts:input?.wiredPosts,renderRotor:(id,reading)=>fan({id,x:0,y:0},reading),alternating:!c.meterDesign&&reading?.alternating,motion:store.data.settings.motion,time:performance.now()/1000,range:input?.range,detachControls:surfaceControls,interactiveControls:false,symbolPreview:c.symbolItem?meterEditor.artworkPreview(c):undefined,surfacePreview:c.surfaceItem?meterEditor.artworkPreview(c):undefined};return `<g class="component-group ${c.symbolItem?'symbol-art-edit ':''}${selected===c.id?'selected':''}"${c.symbolItem?` data-symbol-kind="${c.symbolItem.kind}"${symbolTextEdit?.id===c.id?' data-inline-edit="true"':''}`:''} data-component="${c.id}" role="button" tabindex="0" aria-label="${esc(componentName(c))} ${esc(label(c))}，${esc(detail)}"><rect class="component-hit" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="transparent"/>${c.meterDesign?`<title>${esc(componentName(c))}</title>`:''}<rect class="component-outline" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="8"/><g class="${physical?'physical-symbol':'component-symbol'}" transform="translate(${c.x} ${c.y}) rotate(${c.angle})${physical&&c.physicalFlip?' scale(-1 1)':''}">${physical?physicalSymbol(c,appearance):symbol(c,appearance)}</g>${c.type==='motor'?fan(c,reading)+(physical?'':`<text class="motor-letter" x="${c.x}" y="${c.y+8}">M</text>`):''}${!physical&&meter&&!c.meterDesign?.symbol?`<text class="meter-letter" x="${c.x}" y="${c.y+8}">${input.uncalibrated?'G':meterUnit(input.type)}</text>`:''}${boardComponentLabels(c,physical,l,detail)}</g>`;}).join('');
+  const parts=!physical?state.components.map(schematicPose):editingMeter&&meterEditor.layer==='face'?[...state.components].sort((a,b)=>Number(b.surfaceItem.kind==='case')-Number(a.surfaceItem.kind==='case')):state.components;
+  const components=parts.map(c=>{const reading=solution.components[c.id],meter=isMeter(c.type),input=meter?meterConnection(c,state.wires):null,box=physical?physicalHitBounds(c):componentHitBounds(c),l=physical?physicalLabelOffset(c):labelOffset(c),detail=componentDetail(c,reading,input),appearance={plugged:plugs.plugged.has(c.id),ports:visibleTerminals(c,state.wires,state.viewMode,{includeUnused:tool!=='select'}),power:Math.abs(componentPower(c,reading)),current:reading?.current??0,voltage:reading?.voltage??0,meterReading:c.meterDesign?meterValue(c,reading,input):null,meterType:input?.type,uncalibrated:input?.uncalibrated,coils:reading?.coils,internal:reading?.internal,wiredPosts:input?.wiredPosts,renderRotor:(id,reading)=>fan({id,x:0,y:0},reading),alternating:!c.meterDesign&&reading?.alternating,motion:store.data.settings.motion,time:performance.now()/1000,range:input?.range,detachControls:surfaceControls,interactiveControls:false,symbolPreview:c.symbolItem?meterEditor.artworkPreview(c):undefined,surfacePreview:c.surfaceItem?meterEditor.artworkPreview(c):undefined};return `<g class="component-group ${c.symbolItem?'symbol-art-edit ':''}${selected===c.id?'selected':''}"${c.symbolItem?` data-symbol-kind="${c.symbolItem.kind}"${symbolTextEdit?.id===c.id?' data-inline-edit="true"':''}`:''} data-component="${c.id}" role="button" tabindex="0" aria-label="${esc(componentName(c))} ${esc(label(c))}，${esc(detail)}"><rect class="component-hit" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="transparent"/>${c.meterDesign?`<title>${esc(componentName(c))}</title>`:''}<rect class="component-outline" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="8"/><g class="${physical?'physical-symbol':'component-symbol'}" transform="translate(${c.x} ${c.y}) rotate(${c.angle})${physical&&c.physicalFlip?' scale(-1 1)':''}">${physical?physicalSymbol(c,appearance):symbol(c,appearance)+(appearance.plugged?'':schematicTerminalLeads(c,appearance.ports))}</g>${c.type==='motor'?fan(c,reading)+(physical?'':`<text class="motor-letter" x="${c.x}" y="${c.y+8}">M</text>`):''}${!physical&&meter&&!c.meterDesign?.symbol?`<text class="meter-letter" x="${c.x}" y="${c.y+8}">${input.uncalibrated?'G':meterUnit(input.type)}</text>`:''}${boardComponentLabels(c,physical,l,detail)}</g>`;}).join('');
   const wires=state.wires.map((w,index)=>{const points=wirePoints(w,terminalPoint,state.viewMode),path=physical?displayedCable(w,points).path:straightWire(points),current=solution.wires[w.id]??0,hits=physical?'':points.slice(1).map((p,i)=>{const a=points[i];return `<rect class="wire-segment-hit" width="${Math.hypot(p.x-a.x,p.y-a.y)}" height="14" y="-7" transform="translate(${a.x} ${a.y}) rotate(${Math.atan2(p.y-a.y,p.x-a.x)*180/Math.PI})"/>`;}).join(''),color=['#ce6b59','#597da9','#659185','#b68b51'][index%4];return `<g data-wire="${w.id}" role="button" tabindex="0" aria-label="导线 ${w.id}" style="--wire-color:${color}">${hits}${physical?`<path class="physical-wire-shadow" d="${path}"/>`:''}<path class="wire-base ${selected===w.id?'selected':''}" d="${path}"/>${physical?`<path class="physical-wire-highlight" d="${path}"/>`:''}<path class="wire-hit" d="${path}"/>${state.showCurrent&&Math.abs(current)>1e-8?`<path class="wire-flow ${current<0?'reverse':''}" d="${path}"/>`:''}</g>`;}).join('');
   const connectedPorts=new Set(state.wires.flatMap(w=>[w.a,w.b]));
   const terminals=state.components.filter(c=>!plugs.plugged.has(c.id)).map(c=>
@@ -458,7 +478,7 @@ function renderBoard(){
   renderBoardLayer(board.querySelector('[data-layer="cords"]'),cords);
   renderBoardLayer(board.querySelector('[data-layer="components"]'),components);
   renderBoardLayer(board.querySelector('[data-layer="wires"]'),wires);
-  const controls=surfaceControls?state.components.filter(c=>physical?c.meterDesign?.face:c.meterDesign?.symbol?.items).map(c=>`<g data-surface-owner="${c.id}" transform="translate(${c.x} ${c.y}) rotate(${c.angle})${physical&&c.physicalFlip?' scale(-1 1)':''}">${physical?physicalMeterControls(c):schematicMeterControls(c)}</g>`).join(''):'';
+  const controls=surfaceControls?parts.filter(c=>physical?c.meterDesign?.face:c.meterDesign?.symbol?.items).map(c=>`<g data-surface-owner="${c.id}" transform="translate(${c.x} ${c.y}) rotate(${c.angle})${physical&&c.physicalFlip?' scale(-1 1)':''}">${physical?physicalMeterControls(c):schematicMeterControls(c)}</g>`).join(''):'';
   renderBoardLayer(board.querySelector('[data-layer="meter-controls"]'),controls);
   board.querySelector('[data-layer="terminals"]').innerHTML=terminals+nodes+dots;
   board.querySelector('[data-layer="empty"]').innerHTML=empty;
@@ -518,7 +538,7 @@ function renderProperties(){
   panel.querySelectorAll('[data-spdt-position]').forEach(button=>button.onclick=()=>toggleSwitch(c.id,Number(button.dataset.spdtPosition)));
   if($('switchThrowCount'))$('switchThrowCount').onchange=event=>editSwitchThrowCount(c,event.currentTarget);
   if($('switchToggle'))$('switchToggle').onclick=()=>toggleSwitch(c.id);if($('replaceFuse'))$('replaceFuse').onclick=()=>{pushHistory();c.blown=false;update();};
-  if(d.unit)bindComponentParameter(c,'value',{number:$('propertyNumber'),range:$('propertyRange'),valid:value=>validComponentValue(c.type,value)});
+  if(d.unit)bindComponentParameter(c,'value',{number:$('propertyNumber'),range:$('propertyRange'),valid:value=>validComponentValue(c.type,value),refresh:c.type==='rheostat'?()=>syncRheostatInputs(c):undefined});
   if(isMeter(c.type)){
     const input=meterConnection(c,state.wires),unit=input.uncalibrated?'μA':meterUnit(input.type);
     const hasDial=c.meterDesign?.face?.items.some(item=>item.kind==='dial');
@@ -528,8 +548,10 @@ function renderProperties(){
       input.error&&!input.uncalibrated?'当前量程未校准':`当前量程：0–${formatMeterNumber(input.range)} ${unit}`;
     panel.querySelector('.property-actions').insertAdjacentHTML('beforebegin',`<div class="meter-range-info"><strong><span id="meterReadingKind"></span>${summary}</strong><p>${description}</p><b id="meterWarning" class="meter-warning" role="status" hidden></b></div>`);
     renderRangeControls(panel,c);
-    panel.querySelector('.property-actions').insertAdjacentHTML('afterbegin',`<button id="editPlacedMeter">${icon('pencil')}改装此表</button>`);
-    $('editPlacedMeter').onclick=()=>showMeterEditor(`placed:${c.id}`);
+    if(store.data.settings.experimentalMeterEditor){
+      panel.querySelector('.property-actions').insertAdjacentHTML('afterbegin',`<button id="editPlacedMeter">${icon('pencil')}改装此表</button>`);
+      $('editPlacedMeter').onclick=()=>showMeterEditor(`placed:${c.id}`);
+    }
   }
   renderComponentControls(c);renderReadings();
 }
@@ -553,25 +575,26 @@ function editSwitchThrowCount(c,input){
   moveItem(state,c.id,{throws:count,position:Math.min(c.position,count)},before);
   update({route:false});
 }
-function bindComponentParameter(c,property,{number,range,scale=1,valid}){
+function bindComponentParameter(c,property,{number,range,scale=1,valid,parse=value=>value,refresh}){
   let before;
   function applyValue(value){
     c[property]=value;
     recompute();
     renderBoard();
     renderReadings();
+    refresh?.();
     syncAudio();
     saveSoon();
   }
   if(number){
     number.onchange=()=>{
-      const value=number.valueAsNumber;
+      const value=parse(number.valueAsNumber);
       if(!valid(value)){
-        number.value=c[property];
+        if(refresh)refresh();else number.value=c[property];
         toast('请输入合法的元件参数');
         return;
       }
-      if(value===c[property])return;
+      if(value===c[property]){refresh?.();return;}
       pushHistory();
       applyValue(value);
       if(range)range.value=value*scale;
@@ -633,14 +656,22 @@ function renderComponentControls(c){
   if(c.type==='breaker')html+='<button id="breakerToggle" class="switch-action"></button><p id="breakerStatus" class="component-physics" role="status"></p>';
   if(c.type==='energyMeter')html+='<div class="component-power">累计净电能 <b id="energyKWh">—</b></div><button id="resetEnergy" class="switch-action">清零电能读数</button>';
   if(c.type==='socket')for(const pins of socketPins){
-    const options=socketChoices(c,pins).map(appliance=>`<option value="${appliance.id}" ${c[socketFields[pins]]===appliance.id?'selected':''}>${definitions[appliance.type].name} ${label(appliance)}</option>`).join('');
+    const id=`socketPlug${pins}`,current=c[socketFields[pins]]??'';
+    const options=[['','空置'],...socketChoices(c,pins).map(appliance=>[appliance.id,`${definitions[appliance.type].name} ${label(appliance)}`])];
     const caption=pins===2?'两孔 · 两脚插头':'三孔 · 带地线插头';
-    html+=`<label class="property-label" for="socketPlug${pins}">${caption}</label><select id="socketPlug${pins}"><option value="">空置</option>${options}</select>`;
+    if(options.length===2)html+=`<span class="property-label" id="${id}-label">${caption}</span>${segmentedOptions(id,`${id}-label`,options,current)}`;
+    else html+=`<label class="property-label" for="${id}">${caption}</label><select id="${id}"${options.length===1?' disabled':''}>${options.map(([value,text])=>`<option value="${value}"${value===current?' selected':''}>${text}</option>`).join('')}</select>`;
   }
   if(c.type==='householdKettle')html+=`<button id="caseFault" class="switch-action" aria-pressed="${c.caseFault}">${c.caseFault?'移除外壳故障':'模拟火线碰外壳'}</button><p id="caseStatus" class="component-physics" role="status"></p>`;
   if(c.type==='householdKettle')renderKettleControls(c);
   if(['breaker','energyMeter','socket','ground'].includes(c.type)||isHouseholdLoad(c.type))html+='<div id="componentPhysics" class="component-physics"></div>';
-  if(c.type==='rheostat')html+=`<label class="property-label" for="sliderPosition">滑片位置 P<span id="sliderPercent">${Math.round((c.slider??1)*100)}%</span></label><input id="sliderPosition" type="range" min="0" max="100" step="1" value="${(c.slider??1)*100}" aria-label="滑片位置"><div class="range-labels"><span>A 左端</span><span>B 右端</span></div><div id="componentPhysics" class="component-physics"></div>`;
+  if(c.type==='rheostat')html+=`<label class="property-label" for="sliderPosition">滑片位置 P</label>
+    <input id="sliderPosition" type="range" min="0" max="100" step="1"><div class="range-labels"><span>A 端 · 0%</span><span>B 端 · 100%</span></div>
+    <div class="rheostat-values">
+      <label for="rheostatPosition">滑片位置<span class="value-input"><input id="rheostatPosition" type="number" min="0" max="100" step="any" required><span>%</span></span></label>
+      <label for="rheostatResistanceA">A–P<span class="value-input"><input id="rheostatResistanceA" type="number" min="0" step="any" required><span>Ω</span></span></label>
+      <label for="rheostatResistanceB">B–P<span class="value-input"><input id="rheostatResistanceB" type="number" min="0" step="any" required><span>Ω</span></span></label>
+    </div><p id="rheostatTotal" class="component-physics"></p>`;
   if(c.type==='motor')html+=`<button id="motorStall" class="switch-action" aria-pressed="${c.stalled}">${c.stalled?'释放转子':'按住转子（堵转）'}</button><div id="componentPhysics" class="component-physics"></div>`;
   if(c.type==='capacitor'||isAlternatingSource(c.type))html+=`<label class="property-label" for="simulationRate">观察速度</label><select id="simulationRate"><option value="1">正常速度</option><option value="0.1">慢放 10 倍</option><option value="0.01">慢放 100 倍</option></select>`;
   if(c.type==='capacitor')html+='<button id="dischargeCapacitor" class="switch-action">清空电荷，重新观察</button><div id="componentPhysics" class="component-physics"></div>';
@@ -658,10 +689,28 @@ function renderComponentControls(c){
     cancelWire();update({route:false});
   };
   if($('caseFault'))$('caseFault').onclick=()=>{pushHistory();c.caseFault=!c.caseFault;update({route:false});};
-  if($('sliderPosition'))bindComponentParameter(c,'slider',{range:$('sliderPosition'),scale:100,valid:value=>value>=0&&value<=1});
+  if(c.type==='rheostat')bindRheostatControls(c);
   if($('motorStall'))$('motorStall').onclick=()=>{pushHistory();c.stalled=!c.stalled;update({route:false});};
   if($('simulationRate')){$('simulationRate').value=String(state.simulationRate??1);$('simulationRate').onchange=()=>{state.simulationRate=Number($('simulationRate').value);saveSoon();};}
   if($('dischargeCapacitor'))$('dischargeCapacitor').onclick=()=>{pushHistory();simulation.discharge(c.id,state.components);update({route:false});};
+}
+function syncRheostatInputs(c){
+  const values={rheostatPosition:100*c.slider,rheostatResistanceA:c.value*c.slider,rheostatResistanceB:c.value*(1-c.slider)};
+  $('sliderPosition').value=values.rheostatPosition;
+  for(const [id,value] of Object.entries(values))$(id).value=Number(value.toPrecision(12));
+  $('rheostatResistanceA').max=$('rheostatResistanceB').max=c.value;
+  $('rheostatTotal').textContent=`A–B：${c.value} Ω`;
+}
+function bindRheostatControls(c){
+  c.slider??=1;
+  const refresh=()=>syncRheostatInputs(c),valid=value=>value>=0&&value<=1;
+  bindComponentParameter(c,'slider',{range:$('sliderPosition'),scale:100,valid,refresh});
+  for(const [id,parse] of [['rheostatPosition',value=>value/100],['rheostatResistanceA',value=>value/c.value],['rheostatResistanceB',value=>1-value/c.value]]){
+    const number=$(id);
+    bindComponentParameter(c,'slider',{number,valid,parse,refresh});
+    number.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();number.blur();}};
+  }
+  refresh();
 }
 function renderPhysics(){
   const meter=getComponent(selected),warning=$('meterWarning');
@@ -724,7 +773,6 @@ function renderPhysics(){
     if(status.textContent!==content)status.textContent=content;
     status.classList.toggle('meter-warning',c.caseFault&&!r.grounded);
   }
-  if(c.type==='rheostat'){target.textContent=`A–P：${fixed(r.leftResistance)} Ω · P–B：${fixed(r.rightResistance)} Ω；A–B 始终为 ${c.value} Ω。`;$('sliderPercent').textContent=`${Math.round((c.slider??1)*100)}%`;}
   if(c.type==='motor')target.innerHTML=`反电动势 ${fixed(r.backEmf)} V<br>发热 ${fixed(r.heatPower)} W · 机械功率 ${fixed(r.mechanicalPower)} W<br>U = E反 + Ir`;
   if(c.type==='capacitor')target.textContent=`电荷 ${fixed(c.value*(c.chargeVoltage??0)*.001)} mC · 储能 ${fixed(c.value*(c.chargeVoltage??0)**2*.0005)} mJ`;
   if(c.type==='led'){target.classList.toggle('meter-warning',r.current>.02000001);target.textContent=r.voltage<-.01?'反向截止':r.current>.02000001?`电流 ${fixed(r.current*1000,1)} mA，超过 20 mA；请增大串联限流电阻。`:r.current>1e-8?`正向发光 · ${fixed(r.current*1000,1)} mA`:'未达到正向导通电压';}
@@ -746,7 +794,7 @@ function renderLibrary(){
 }
 function renderLibrarySettings(){
   const settings=store.data.settings,visible=new Set(visibleComponentTypes(settings));
-  $('libraryColumnSetting').value=String(settings.libraryColumns);
+  syncSegmentedOptions($('libraryColumnSetting'),settings.libraryColumns);
   $('libraryPresetSetting').value=settings.libraryPreset;
   for(const control of $('libraryVisibilityFields').querySelectorAll('input')){
     control.checked=visible.has(control.dataset.libraryVisibility);
@@ -766,7 +814,9 @@ function renderModeControls(){
     const selected=el.id===drawingTab||el.id===workspaceTab;
     el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected));el.setAttribute('aria-selected',String(selected));el.tabIndex=selected?0:-1;
   }
-  $('workspace').setAttribute('aria-labelledby',workspaceTab+' '+drawingTab);
+  const experimental=store.data.settings.experimentalMeterEditor;
+  $('meterEditorButton').parentElement.hidden=!experimental;
+  $('workspace').setAttribute('aria-labelledby',experimental?workspaceTab+' '+drawingTab:drawingTab);
   $('meterSymbolButton').setAttribute('aria-pressed',String(editingSymbol()));
   for(const id of ['pen','hand'])document.querySelector(`[data-tool="${id}"]`).hidden=!editingSymbol();
   updateSymbolTools();
@@ -842,7 +892,7 @@ function placeJunction(point,wireId=null){
     const added=wireId?(pendingTerminal?2:1):pendingTerminal?1:0;
     if(parts>=meterDesignLimits.parts||state.wires.length+added>meterDesignLimits.wires){toast('内部元件或导线已达到数量上限');return;}
   }
-  const source=pendingTerminal,target=getWire(wireId),hit=target&&projectOnWire(target,point,terminalPoint,state.viewMode,displayedWirePoints);if(target&&!hit)return;const p=hit?.point??(state.viewMode==='physical'?{x:point.x,y:point.y}:{x:Math.round(point.x/10)*10,y:Math.round(point.y/10)*10});
+  const source=pendingTerminal,target=getWire(wireId),hit=target&&projectOnWire(target,point,terminalPoint,state.viewMode,displayedWirePoints);if(target&&!hit)return;const p=hit?.point??(state.viewMode==='physical'?{x:point.x,y:point.y}:schematicPoint(point));
   if(target){const key=[target.a,target.b].find(k=>{const t=terminalPoint(k);return Math.hypot(t.x-p.x,t.y-p.y)<1;});if(key){connectTerminal(key);return;}}
   const existing=state.junctions.find(n=>Math.hypot(n.x-p.x,n.y-p.y)<(target?.1:6)),crossing=target?state.wires.filter(w=>{const h=projectOnWire(w,p,terminalPoint,state.viewMode,displayedWirePoints);return h&&h.distance<.1&&splitWire(w,p,terminalPoint,'candidate:0','candidate',state.viewMode,displayedWirePoints);}):[];
   if((!existing&&state.junctions.length>=500)||state.wires.length+crossing.length+(source?1:0)>1000){toast('节点或导线较多，请先保存当前实验。');return;}
@@ -1478,7 +1528,18 @@ $('clearButton').onclick=()=>{
 };
 $('headerToggle').onclick=()=>setHeaderExpanded(document.body.classList.contains('header-collapsed'));$('toolbarToggle').onclick=()=>setToolbarExpanded(document.body.classList.contains('toolbar-collapsed'));
 $('sidebarToggle').onclick=()=>setSidebarExpanded(!document.body.classList.contains('sidebar-open'));$('sidebarScrim').onclick=()=>setSidebarExpanded(false);
-$('settingsButton').onclick=()=>{setSettingsTab('preferences');applyTheme();$('fitPhysicalWiresSetting').checked=store.data.settings.fitPhysicalWires;$('soundSetting').checked=store.data.settings.sound;$('motionSetting').checked=store.data.settings.motion;$('volumeSetting').value=Math.round(store.data.settings.volume*100);$('volumeValue').textContent=$('volumeSetting').value+'%';$('recoverDraftButton').hidden=!(store.data.draft??legacy);openDialog('settingsDialog');};
+$('settingsButton').onclick=()=>{setSettingsTab('preferences');applyTheme();$('experimentalMeterEditorSetting').checked=store.data.settings.experimentalMeterEditor;$('fitPhysicalWiresSetting').checked=store.data.settings.fitPhysicalWires;$('soundSetting').checked=store.data.settings.sound;$('motionSetting').checked=store.data.settings.motion;$('volumeSetting').value=Math.round(store.data.settings.volume*100);$('volumeValue').textContent=$('volumeSetting').value+'%';$('recoverDraftButton').hidden=!(store.data.draft??legacy);openDialog('settingsDialog');};
+$('experimentalMeterEditorSetting').onchange=event=>{
+  tryStore(()=>store.settings({experimentalMeterEditor:event.target.checked}));
+  syncExperimentalMeterEditor();
+};
+function syncExperimentalMeterEditor(){
+  const enabled=store.data.settings.experimentalMeterEditor;
+  $('experimentalMeterEditorSetting').checked=enabled;
+  if(!enabled&&editingMeter)leaveMeterEditor();
+  else{renderModeControls();renderProperties();}
+  fitHeader();
+}
 $('libraryPresetSetting').innerHTML=Object.entries(libraryPresets).map(([preset,{name}])=>`<option value="${preset}">${name}</option>`).join('');
 $('libraryVisibilityFields').innerHTML=Object.entries(definitions).map(([type,{name}])=>`<label><input type="checkbox" data-library-visibility="${type}"><span>${name}</span></label>`).join('');
 $('libraryColumnSetting').onchange=event=>saveLibrarySettings({libraryColumns:Number(event.target.value)});
@@ -1519,7 +1580,7 @@ for(const id of ['soundSetting','motionSetting','volumeSetting'])$(id).oninput=(
 $('archivedList').onclick=event=>{const restore=event.target.closest('[data-restore-experiment]'),del=event.target.closest('[data-delete-experiment]');if(restore){if(tryStore(()=>store.restore(restore.dataset.restoreExperiment)))toast('实验已恢复到列表');}if(del)deleteExperiment(del.dataset.deleteExperiment);};
 $('backupExportButton').onclick=async()=>{try{persist();const backup=clone(store.data);const current=backup.experiments.find(e=>e.id===activeId);if(current)current.state=snapshot();else if(!backup.draft&&legacy){backup.draft=legacy;backup.draftName=draftName;}if(await saveFile(JSON.stringify(backup,null,2),`电路实验备份-${new Date().toLocaleDateString('sv-SE')}.json`))toast('实验备份已导出');}catch(error){toast(error.message||'备份导出失败');}};
 $('backupImportButton').onclick=()=>$('backupFile').click();$('backupFile').onchange=async()=>{const file=$('backupFile').files[0];if(!file)return;try{if(file.size>20*1024*1024)throw new Error('备份文件过大');const backup=JSON.parse(await file.text());if(!normalizeCollection(backup))throw new Error('备份格式不正确');if(tryStore(()=>store.import(backup))){activeId=store.data.activeId;restoreState(store.data.experiments.find(e=>e.id===activeId)?.state??store.data.draft??createPreset('free'));renderLibrary();renderLibrarySettings();toast('实验备份已导入');}}catch(error){toast(error.message);}$('backupFile').value='';};
-$('helpButton').onclick=()=>showGuide('help');document.querySelectorAll('[data-guide]').forEach(el=>el.onclick=()=>showGuide(el.dataset.guide));$('startGuideExperiment').onclick=()=>{$('guideDialog').close();if(guideText[activeGuide].reference)return;leaveMeterEditor();const preset=createPreset(activeGuide,state.records),mode=activeId?state.viewMode:DEFAULT_VIEW_MODE;if(mode!==preset.viewMode)convertView(preset,mode);if(!activeId){askName('从示例创建实验',guideText[activeGuide].title,name=>{if(!tryStore(()=>{activeId=store.save(preset,name,null,{preserveDraft:true});}))return;restoreState(preset);fitAll();closeSidebarOnNarrowScreens();},'创建');return;}stopCameraAnimation();resetGestures();pushHistory();simulation.reset();state=preset;selected=null;cancelWire();camera={x:420,y:255};zoom=1;update();fitAll();};
+$('experimentExamplesButton').onclick=()=>showGuide('series');document.querySelectorAll('[data-guide]').forEach(el=>el.onclick=()=>showGuide(el.dataset.guide));$('startGuideExperiment').onclick=()=>{$('guideDialog').close();if(guideText[activeGuide].reference)return;leaveMeterEditor();const preset=createPreset(activeGuide,state.records),mode=activeId?state.viewMode:DEFAULT_VIEW_MODE;if(mode!==preset.viewMode)convertView(preset,mode);if(!activeId){askName('从示例创建实验',guideText[activeGuide].title,name=>{if(!tryStore(()=>{activeId=store.save(preset,name,null,{preserveDraft:true});}))return;restoreState(preset);fitAll();closeSidebarOnNarrowScreens();},'创建');return;}stopCameraAnimation();resetGestures();pushHistory();simulation.reset();state=preset;selected=null;cancelWire();camera={x:420,y:255};zoom=1;update();fitAll();};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();audio.silence();stopFanFrames();}else{syncAudio();startFanFrames();if(nativeFullscreen)androidSystemBars()?.hide().catch(()=>{});}});
 window.addEventListener('circuitlab:back',event=>{const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);if(dialog){dialog.close();event.preventDefault();return;}if(pendingTerminal){cancelWire();gesture=null;renderBoard();event.preventDefault();return;}if(isFullscreen()){toggleFullscreen();event.preventDefault();return;}if(document.body.classList.contains('sidebar-open')){setSidebarExpanded(false);event.preventDefault();return;}persist();});
 window.addEventListener('pagehide',()=>{persist();audio.dispose();stopFanFrames();});
@@ -1529,6 +1590,7 @@ window.addEventListener('storage',event=>{
   try{
     const next=normalizeCollection(JSON.parse(event.newValue));if(!next)return;
     const wireDisplayChanged=next.settings.fitPhysicalWires!==store.data.settings.fitPhysicalWires;
+    const experimentalChanged=next.settings.experimentalMeterEditor!==store.data.settings.experimentalMeterEditor;
     const libraryChanged=next.settings.libraryColumns!==store.data.settings.libraryColumns||
       next.settings.libraryPreset!==store.data.settings.libraryPreset||
       next.settings.hiddenComponents.join()!==store.data.settings.hiddenComponents.join();
@@ -1538,6 +1600,7 @@ window.addEventListener('storage',event=>{
     next.activeId=activeId;store.data=next;
     if(removed){try{store.recover(draft,name);toast('当前实验已在其他页面归档或删除，编辑内容可在设置中恢复。');}catch{toast('当前实验已在其他页面移除，请在设置中导出备份以保留编辑内容。');}}
     applyTheme();applyUiScale();renderSidebar();renderTitle();renderArchives();void syncDesktopTitleBar();
+    if(experimentalChanged)syncExperimentalMeterEditor();
     if(libraryChanged){renderLibrary();renderLibrarySettings();}
     if(metersChanged){if(!libraryChanged)renderLibrary();if(editingMeter)meterEditor.refresh();}
     if(wireDisplayChanged){

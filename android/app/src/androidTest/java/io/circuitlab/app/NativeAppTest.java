@@ -118,7 +118,7 @@ public class NativeAppTest {
             evaluate(scenario, "document.getElementById(document.getElementById('workspace').hidden?'emptyCreateButton':'newExperimentButton').click();" +
                 "document.getElementById('experimentNameInput').value='Android 保存验证';" +
                 "document.getElementById('nameForm').requestSubmit();" +
-                "document.getElementById('helpButton').click();" +
+                "document.getElementById('experimentExamplesButton').click();" +
                 "document.querySelector('[data-guide=series]').click();" +
                 "document.getElementById('startGuideExperiment').click();");
             scenario.recreate();

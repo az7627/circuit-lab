@@ -27,7 +27,7 @@ test('direct terminal clicks form straight shared buses with at most two turns p
   assert.deepEqual(state.components,poses);assert.equal(state.junctions.length,0);assert.equal(electricalSignature(state),signature);assert.equal(countWireCrossings(state),0);
   const paths=state.wires.map(w=>wirePoints(w,k=>pointIn(state,k)));
   assert.ok(paths.every(path=>path.length<=4),'a common node must not become a staircase');
-  assert.deepEqual(paths[2],[{x:292,y:298},{x:123,y:298},{x:123,y:416}]);
+  assert.deepEqual(paths[2],[{x:290,y:300},{x:120,y:300},{x:120,y:410}]);
   assert.equal(paths[0][1].x,paths[2][1].x);assert.equal(paths[1][1].x,paths[6][1].x);assert.equal(paths[1][1].x,paths[6][2].x);
   assert.equal(paths[3].length,2);assert.equal(paths[7].length,2);assert.equal(schematicJunctionDots(state,k=>pointIn(state,k)).length,4);
   for(const w of state.wires)assert.ok(routeIsClear(wirePoints(w,k=>pointIn(state,k)),state,w),w.id);

@@ -22,6 +22,42 @@ async function setScale(percent){
 async function settings(){if(await page.locator('#settingsButton').evaluate(el=>!!el.closest('#headerActionsMenu')?.hidden))await page.locator('#headerMoreButton').click();await page.locator('#settingsButton').click();}
 async function load(state,name){await page.locator('#experimentFile').setInputFiles({name:'preferences.json',mimeType:'application/json',buffer:Buffer.from(serializeExperiment(state,name))});await page.waitForFunction(name=>document.getElementById('activeExperimentName').textContent===name,name);await settle();}
 const select=async id=>{await page.locator(`[data-component="${id}"]`).focus();await page.keyboard.press('Enter');};
+async function checkRheostatAndExperimentalMeter(){
+  const state={...createPreset('free'),viewMode:'schematic',components:[component('t1','rheostat',353,240),component('a1','ammeter',525,340)]};
+  await load(state,'精确调整与电表开关');
+  const meter=page.locator('#meterEditorButton'),feature=page.locator('#experimentalMeterEditorSetting');
+  const featureToggle=page.locator('label').filter({has:feature});
+  const close=()=>page.locator('[data-close="settingsDialog"]').click();
+  await select('a1');
+  assert.equal(await meter.isVisible(),false);
+  assert.equal(await page.locator('#editPlacedMeter').count(),0);
+  await settings();await featureToggle.click();assert.equal(await feature.isChecked(),true);await close();
+  assert.equal(await meter.isVisible(),true);
+  assert.equal(await page.locator('#editPlacedMeter').isVisible(),true);
+  await page.reload();await page.waitForSelector('[data-component="t1"]');
+  await meter.click();assert.equal(await meter.getAttribute('aria-selected'),'true');
+  await settings();assert.equal(await feature.isChecked(),true);await featureToggle.click();await close();
+  assert.equal(await meter.isVisible(),false);
+  await select('t1');
+  const property=id=>page.locator('#'+id);
+  const values=()=>Promise.all(['rheostatPosition','rheostatResistanceA','rheostatResistanceB'].map(id=>property(id).inputValue()));
+  const type=async(id,value)=>{const input=property(id);await input.fill(value);await input.press('Enter');};
+  await type('rheostatResistanceA','3.75');assert.deepEqual(await values(),['18.75','3.75','16.25']);
+  await type('rheostatResistanceB','13.5');assert.deepEqual(await values(),['32.5','6.5','13.5']);
+  await type('rheostatPosition','37.5');assert.deepEqual(await values(),['37.5','7.5','12.5']);
+  await property('propertyNumber').fill('40');await property('propertyNumber').press('Tab');
+  assert.deepEqual(await values(),['37.5','15','25']);
+  await type('rheostatResistanceA','41');assert.deepEqual(await values(),['37.5','15','25']);
+  await type('rheostatPosition','40');await property('sliderPosition').press('ArrowRight');
+  assert.deepEqual(await values(),['41','16.4','23.6']);
+  const rheostat=page.locator('[data-component="t1"]');
+  assert.deepEqual(await rheostat.locator('.rheostat-port-label').allTextContents(),['A','B','P']);
+  assert.equal(await rheostat.locator('.rheostat-slider').evaluate(path=>getComputedStyle(path).fill),'none');
+  await property('rotateComponent').click();await page.locator('[data-tool="junction"]').click();
+  const ports=page.locator('[data-owner-component="t1"] .terminal');
+  assert.equal(await ports.count(),3);
+  assert.equal(await ports.evaluateAll(nodes=>nodes.every(node=>['cx','cy'].every(axis=>Number(node.getAttribute(axis))%10===0))),true);
+}
 try{
   await mkdir('artifacts/ui-preferences',{recursive:true});
   for(const viewport of [{width:1600,height:1000},{width:420,height:900}]){
@@ -95,9 +131,9 @@ try{
     await settings();
     await page.locator('[data-settings-tab="componentLibrary"]').click();
     const columns=page.locator('#libraryColumnSetting'),presetChoice=page.locator('#libraryPresetSetting');
-    assert.equal(await columns.inputValue(),'2');
+    assert.equal(await columns.locator('input:checked').inputValue(),'2');
     assert.equal(await presetChoice.inputValue(),'all');
-    await columns.selectOption('3');await settle();
+    await columns.getByText('三栏').click();await settle();
     if(sideDock){
       const threeColumns=await toolbox.boundingBox();
       assert.ok(Math.abs(threeColumns.width-twoColumns.width-cardWidth-7*1.25)<1);
@@ -116,12 +152,14 @@ try{
     await presetChoice.selectOption('custom');
     await page.reload();await page.waitForSelector('[data-component="e1"]');await settings();
     await page.locator('[data-settings-tab="componentLibrary"]').click();
-    assert.equal(await columns.inputValue(),'3');
+    assert.equal(await columns.locator('input:checked').inputValue(),'3');
     assert.equal(await presetChoice.inputValue(),'custom');
     assert.equal(await socketVisibility.isChecked(),false);
     assert.equal(await page.locator('[data-add="socket"]').count(),0);
     await page.locator('[data-close="settingsDialog"]').click();
-    await page.screenshot({path:`artifacts/ui-preferences/scale-${viewport.width}.png`});reports.push({viewport,thresholds:true,scaleRange:true,persistence:true,dragPlacement:true,componentPresets:true,componentLibrary:true,safeInsets:true});await context.close();
+    await page.screenshot({path:`artifacts/ui-preferences/scale-${viewport.width}.png`});
+    if(viewport.width>900)await checkRheostatAndExperimentalMeter();
+    reports.push({viewport,thresholds:true,scaleRange:true,persistence:true,dragPlacement:true,componentPresets:true,componentLibrary:true,safeInsets:true});await context.close();
   }
   assert.deepEqual(errors,[]);await writeFile('artifacts/ui-preferences/report.json',JSON.stringify(reports,null,2));console.log(JSON.stringify(reports));
 }catch(error){if(page&&!page.isClosed()){await mkdir('artifacts/ui-preferences',{recursive:true});await page.screenshot({path:'artifacts/ui-preferences/failed.png'}).catch(()=>{});}throw error;}

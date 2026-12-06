@@ -86,6 +86,10 @@
     check(board.querySelectorAll('[data-terminal^="o1:"]').length===5,'更改档位数量后接线柱没有更新');
     document.querySelector('[data-spdt-position="4"]').click();
     check(document.querySelector('[data-spdt-position="4"]').getAttribute('aria-pressed')==='true','普通实验无法直达多掷开关第四档');
+    check(meterTab.parentElement.hidden,'电表改装默认应关闭');
+    const experimental=document.getElementById('experimentalMeterEditorSetting');
+    experimental.click();
+    check(!meterTab.parentElement.hidden,'开启实验功能后电表改装入口未显示');
     meterTab.click();
     check(meterTab.getAttribute('aria-selected')==='true'&&board===document.getElementById('board')&&board.dataset.viewMode==='physical','改装没有复用实物画布');
     check(!board.querySelector('[data-component],[data-terminal]'),'空白改装画布含有预设元件');

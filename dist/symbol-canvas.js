@@ -1,4 +1,4 @@
-import {symbolItemExtents} from './meter-symbol.js?v=2.12.0';
+import {symbolItemExtents} from './meter-symbol.js?v=2.12.1-beta.1';
 
 export const symbolShapeTools=['line','rect','ellipse'];
 export const symbolPlaceTools=['text','jack','control'];

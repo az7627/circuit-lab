@@ -1,5 +1,5 @@
-import {meterControlOption} from './meter-controls.js?v=2.12.0';
-import {surfaceControlAttributes,surfaceItemArtworkControl,surfaceItemExtents} from './meter-face.js?v=2.12.0';
+import {meterControlOption} from './meter-controls.js?v=2.12.1-beta.1';
+import {surfaceControlAttributes,surfaceItemArtworkControl,surfaceItemExtents} from './meter-face.js?v=2.12.1-beta.1';
 
 const shapes=['circle','rectangle','diamond'];
 export const meterSymbolSides={left:'左侧',right:'右侧',top:'上侧',bottom:'下侧'};

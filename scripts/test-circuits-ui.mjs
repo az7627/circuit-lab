@@ -60,7 +60,13 @@ try{
   dynamics.wires=[['e1:0','r1:0'],['r1:1','c1:0'],['c1:1','e1:1'],['e1:0','m1:0'],['m1:1','e1:1']].map(([a,b],i)=>({id:`w${i+1}`,a,b}));
   await imported(dynamics,'充放电与电机');await select('c1');await page.locator('#simulationRate').selectOption('0.01');await page.locator('#dischargeCapacitor').click();const early=await page.locator('#componentPhysics').textContent();await page.waitForTimeout(500);assert.notEqual(await page.locator('#componentPhysics').textContent(),early);await shot('capacitor.png');
   await select('m1');await page.locator('#motorStall').click();assert.match(await page.locator('#motorStall').textContent(),/释放/);assert.match(await page.locator('#componentPhysics').textContent(),/机械功率 0.00 W/);await page.locator('#motorStall').click();await page.waitForTimeout(600);await shot('motor.png');
-  await page.locator('[data-add="rheostat"]').click();const rheostat=await page.locator('[data-component^="t"]').getAttribute('data-component');assert.equal(await page.locator(`[data-owner-component="${rheostat}"]`).count(),3);await page.locator('#sliderPosition').fill('75');assert.match(await page.locator('#componentPhysics').textContent(),/15.00 Ω/);await shot('rheostat.png');
+  await page.locator('[data-add="rheostat"]').click();const rheostat=page.locator('[data-component^="t"]');
+  assert.equal(await page.locator(`[data-owner-component="${await rheostat.getAttribute('data-component')}"]`).count(),3);
+  assert.deepEqual(await rheostat.locator('.physical-symbol text').allTextContents(),['A','B','P']);
+  await page.locator('#sliderPosition').fill('75');
+  assert.equal(await page.locator('#rheostatResistanceA').inputValue(),'15');
+  assert.equal(await page.locator('#rheostatResistanceB').inputValue(),'5');
+  await shot('rheostat.png');
   await page.locator('[data-add="led"]').click();assert.equal(await page.locator('[data-add="led"]').count(),1);assert.ok(await page.locator('.physical-led-body').count());await shot('led.png');
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);await shot('mobile.png');
   assert.deepEqual(errors,[]);await writeFile(new URL('timing.json',artifacts),JSON.stringify({directSwitchMs,switchMs,returnSwitchMs},null,2));console.log(`电路互转、无交叉串联返回、删元件保存与导出、配额及权限错误区分、元件动态界面通过；端子直连 ${Math.round(directSwitchMs)} ms，带分支节点 ${Math.round(switchMs)} ms，串联返回 ${Math.round(returnSwitchMs)} ms。`);

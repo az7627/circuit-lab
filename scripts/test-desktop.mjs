@@ -100,7 +100,7 @@ try {
   await page.locator('#emptyCreateButton').click();
   await page.locator('#experimentNameInput').fill('持续集成保存验证');
   await page.locator('#nameForm').evaluate(form => form.requestSubmit());
-  await clickHeaderAction('helpButton');
+  await page.locator('#experimentExamplesButton').click();
   await page.locator('[data-guide="series"]').click();
   await page.locator('#startGuideExperiment').click();
   await page.waitForFunction(() => document.getElementById('activeExperimentName').textContent === '持续集成保存验证');

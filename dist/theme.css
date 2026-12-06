@@ -23,6 +23,54 @@
   --physical-card:#222831;--physical-card-hover:#30353e;--physical-name:#b9c4d1;--physical-value:#909caa;--physical-glass:#303e4b;
   --danger:#ed99ac;
 }
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text-secondary) 55%,transparent) transparent}
+@supports selector(::-webkit-scrollbar){
+  *{scrollbar-width:auto;scrollbar-color:auto}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--text-secondary) 52%,transparent);background-clip:padding-box;border:2px solid transparent;border-radius:9px}
+  ::-webkit-scrollbar-thumb:hover{background-color:var(--text-secondary)}
+}
+
+.settings-row select,.meter-fields select,#componentProperties select,#componentPresetFields select{
+  appearance:none;min-height:34px;padding:6px 30px 6px 10px;border:1px solid var(--line);border-radius:8px;
+  background-color:var(--raised-bg);color:var(--text-main);font:inherit;font-size:12px;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--text-secondary) 50%),linear-gradient(135deg,var(--text-secondary) 50%,transparent 50%);
+  background-size:5px 5px;background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-repeat:no-repeat;
+}
+#componentProperties select{width:100%}
+select:not(:disabled):hover{border-color:var(--purple)}
+select:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+select:disabled{opacity:.65;cursor:default}
+@supports (appearance:base-select){
+  select,select::picker(select){appearance:base-select}
+  .settings-row select,.meter-fields select,#componentProperties select,#componentPresetFields select{appearance:base-select;padding-inline-end:10px;background-image:none}
+  select::picker-icon{color:var(--text-secondary)}
+  select:open::picker-icon{rotate:180deg}
+  select::picker(select){margin-block:4px;padding:4px;background:var(--raised-bg);color:var(--text-main);border:1px solid var(--line);border-radius:10px;box-shadow:var(--card-shadow)}
+  select option{padding:8px 10px;border-radius:6px}
+  select option:hover,select option:focus-visible{background:var(--hover-bg)}
+  select option:checked{background:var(--purple-soft);color:var(--purple-dark)}
+  select option::checkmark{color:var(--purple)}
+}
+
+.segmented-options{display:inline-flex;gap:3px;padding:3px;background:var(--soft-bg);border:1px solid var(--line);border-radius:9px}
+.segmented-options>label,.meter-fields .segmented-options>label,#componentPresetFields .segmented-options>label{position:relative;display:flex;flex:1 1 0;min-width:0;margin:0;color:var(--text-secondary);cursor:pointer}
+.segmented-options input[type=radio]{position:absolute;width:1px;height:1px;opacity:0;padding:0;margin:0}
+.segmented-options label>span{width:100%;padding:5px 9px;border-radius:6px;text-align:center;white-space:nowrap;font-size:12px}
+.segmented-options label:hover>span{background:var(--hover-bg)}
+.segmented-options input:checked+span{background:var(--raised-bg);color:var(--purple-dark);font-weight:600;box-shadow:0 1px 4px #0001}
+.segmented-options input:focus-visible+span{outline:2px solid var(--purple);outline-offset:-2px}
+.meter-choice-field{display:grid;gap:5px;min-width:0;color:var(--text-secondary);font-size:12px}
+.preset-choice-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;color:var(--text-secondary)}
+.component-controls .segmented-options{display:flex}
+.experiment-examples{align-self:flex-start;margin:10px 0 0;padding:6px 9px;color:var(--text-secondary)}
+.workspace-mode-switch[hidden]{display:none}
+.rheostat-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.rheostat-values>label{display:grid;gap:5px;color:var(--text-secondary);font-size:11px;min-width:0}
+.rheostat-values .value-input{min-width:0;padding-inline:6px}
+.rheostat-values input{min-width:0;font-variant-numeric:tabular-nums}
+.rheostat-port-label{fill:var(--diagram-text);stroke:none;text-anchor:middle;font-size:11px;font-weight:700;pointer-events:none}
 body,.workspace,.header-panel-content{background:var(--app-bg);color:var(--text-main)}
 .header-panel-content{position:relative;background:var(--panel-bg)}
 .header-panel-content:after{content:'';position:absolute;inset:auto 0 0;height:1px;background:var(--line);pointer-events:none}

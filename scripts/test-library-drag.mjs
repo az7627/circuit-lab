@@ -64,8 +64,8 @@ try{
       await card.focus();await page.keyboard.press('Space');assert.equal(await count(),3,'Keyboard activation must remain accessible');
       await beginDrag();await input('move',end);await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await input('up');assert.equal(await count(),3);
       await page.locator('#zoomIn').click();await beginDrag();await input('move',end);await input('up');assert.equal(await count(),4,'Dragging must work after zooming');
-      const alignment=await page.evaluate(()=>{const center=selector=>{const el=document.querySelector(selector),r=el.getBoundingClientRect();return r.y+r.height/2;};const svg=document.querySelector('#settingsButton svg'),b=svg.getBBox();return {settings:center('#settingsButton svg'),help:center('#helpButton svg'),header:center('.site-header'),glyph:b.y+b.height/2};});
-      near(alignment.settings,alignment.help);assert.ok(Math.abs(alignment.settings-alignment.header)<=1);near(alignment.glyph,12);
+      const alignment=await page.evaluate(()=>{const center=selector=>{const el=document.querySelector(selector),r=el.getBoundingClientRect();return r.y+r.height/2;};const svg=document.querySelector('#settingsButton svg'),b=svg.getBBox();return {settings:center('#settingsButton svg'),fullscreen:center('#fullscreenButton svg'),header:center('.site-header'),glyph:b.y+b.height/2};});
+      near(alignment.settings,alignment.fullscreen);assert.ok(Math.abs(alignment.settings-alignment.header)<=1);near(alignment.glyph,12);
     }
     if(touch){
       await beginDrag();await input('move',end);

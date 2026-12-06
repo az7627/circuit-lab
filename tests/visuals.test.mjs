@@ -1,29 +1,39 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {componentTerminal,componentBounds,lampAppearance,fitCamera,upgradeStoredState} from '../dist/visuals.js';
-import {component,createPreset} from '../dist/models.js';
+import {componentTerminal,componentBounds,lampAppearance,fitCamera,schematicGrid,upgradeStoredState} from '../dist/visuals.js';
+import {component,createPreset,definitions} from '../dist/models.js';
 import {convertView,schematicSnap} from '../dist/layout.js';
+import {componentTerminalIndices} from '../dist/terminals.js';
 import {visibleTerminals} from '../dist/meters.js';
 import {canvasPoint,drawnSymbolShape,hitSymbolItem,symbolHandles,transformSymbol,worldPoint} from '../dist/symbol-canvas.js';
 import {newSymbolItem} from '../dist/meter-symbol.js';
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
 test('rheostat terminals connect the lower fixed end and upper slider, including rotations',()=>{
   const c={type:'rheostat',x:300,y:250,angle:0};
-  assert.deepEqual(componentTerminal(c,0),{x:246,y:268});
-  assert.deepEqual(componentTerminal(c,1),{x:300,y:196});
+  assert.deepEqual(componentTerminal(c,0),{x:240,y:270});
+  assert.deepEqual(componentTerminal(c,1),{x:300,y:190});
   const rotated={...c,angle:90};
-  close(componentTerminal(rotated,0).x,282);close(componentTerminal(rotated,0).y,196);
-  close(componentTerminal(rotated,1).x,354);close(componentTerminal(rotated,1).y,250);
+  close(componentTerminal(rotated,0).x,280);close(componentTerminal(rotated,0).y,190);
+  close(componentTerminal(rotated,1).x,360);close(componentTerminal(rotated,1).y,250);
 });
 test('schematic snapping aligns a rheostat by the wired fixed terminal, with the spare wiper hidden only in select mode',()=>{
   const state=createPreset('free'),battery=component('e1','battery',100,220);
   const load=component('t1','rheostat',340,210);
   state.components=[battery,load];
   state.wires=[{id:'w1',a:'e1:0',b:'t1:0'}];
-  assert.deepEqual(schematicSnap(state,load,{x:347,y:207}),{x:350,y:202});
+  assert.deepEqual(schematicSnap(state,load,{x:347,y:207}),{x:350,y:200});
   assert.deepEqual(visibleTerminals(load,state.wires,'schematic',{includeUnused:false}),[0]);
   assert.deepEqual(visibleTerminals(load,state.wires,'schematic'),[0,1,2]);
   assert.deepEqual(visibleTerminals(load,state.wires,'physical',{includeUnused:false}),[0,1,2]);
+});
+test('schematic terminals of every stock component lie on the grid after rotation and for legacy poses',()=>{
+  for(const type of Object.keys(definitions))for(const angle of [0,90,180,270]){
+    const part=component('x1',type,-103.75,207.4,undefined,angle);
+    for(const index of componentTerminalIndices(part)){
+      const terminal=componentTerminal(part,index);
+      assert.ok(terminal.x%schematicGrid===0&&terminal.y%schematicGrid===0,`${type} ${angle}° 端子 ${index}`);
+    }
+  }
 });
 test('fresh schematic layouts use the same rail for series resistors and rheostat fixed contacts',()=>{
   const state=createPreset('free');
@@ -90,7 +100,7 @@ test('bell terminals meet the two downward leads and stay inside its selection b
     const c={type:'bell',x:300,y:250,angle},box=componentBounds(c);
     for(const index of [0,1]){const t=componentTerminal(c,index);assert.ok(t.x>=box.x&&t.x<=box.x+box.width&&t.y>=box.y&&t.y<=box.y+box.height);}
   }
-  assert.deepEqual(componentTerminal({type:'bell',x:0,y:0,angle:0},0),{x:-14,y:54});
+  assert.deepEqual(componentTerminal({type:'bell',x:0,y:0,angle:0},0),{x:-10,y:60});
 });
 test('lamp brightness increases with power while radius and opacity remain modest',()=>{
   const values=[0,.05,.3,.9,3.6,14.4,10000].map(lampAppearance);

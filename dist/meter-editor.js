@@ -1,15 +1,15 @@
-import {component,createPreset,definitions,rangeSwitchThrows} from './models.js?v=2.12.0';
-import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartLabel,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.0';
-import {defaultMeterFace,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.0';
-import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.0';
-import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.0';
-import {dialIssue,openDialEditor} from './meter-dial-editor.js?v=2.12.0';
-import {meterDialState} from './meters.js?v=2.12.0';
-import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketFields} from './terminals.js?v=2.12.0';
-import {routeCircuit} from './layout.js?v=2.12.0';
-import {layoutSchematic} from './topology.js?v=2.12.0';
-import {symbol,thumbnail} from './symbols.js?v=2.12.0';
-import {defaultMeterSymbol,editableMeterSymbol,meterSymbolSides,newSymbolItem,symbolItemArt,symbolItemExtents,symbolItemKinds,symbolItemLimit} from './meter-symbol.js?v=2.12.0';
+import {component,createPreset,definitions,rangeSwitchThrows} from './models.js?v=2.12.1-beta.1';
+import {analyzeMeterDesign,basicMeterPart,blankMeterDesign,commonMeterPost,dualRangeMeterDesign,formatMeterNumber,meterControlPart,meterDesignLimits,meterKinds,meterPartComponent,meterPartLabel,meterPartPrefixes,meterPartTypes,meterPosts,meterRanges,meterSpecification,meterUnit,partSettings,stockMeterDesign} from './meter-design.js?v=2.12.1-beta.1';
+import {defaultMeterFace,faceLimit,isControl,newSurfaceItem,surfaceIndicators,surfaceKinds} from './meter-face.js?v=2.12.1-beta.1';
+import {mountedIndicatorArt,physicalSymbol,physicalThumbnail} from './physical.js?v=2.12.1-beta.1';
+import {applyMeterControl,meterControlOption,meterControlOptions,meterScaleParameters,physicalPartType} from './meter-controls.js?v=2.12.1-beta.1';
+import {dialIssue,openDialEditor} from './meter-dial-editor.js?v=2.12.1-beta.1';
+import {meterDialState} from './meters.js?v=2.12.1-beta.1';
+import {appliancePlugPins,componentTerminalIndices,minimumSwitchThrows,socketFields} from './terminals.js?v=2.12.1-beta.1';
+import {routeCircuit} from './layout.js?v=2.12.1-beta.1';
+import {layoutSchematic} from './topology.js?v=2.12.1-beta.1';
+import {symbol,thumbnail} from './symbols.js?v=2.12.1-beta.1';
+import {defaultMeterSymbol,editableMeterSymbol,meterSymbolSides,newSymbolItem,symbolItemArt,symbolItemExtents,symbolItemKinds,symbolItemLimit} from './meter-symbol.js?v=2.12.1-beta.1';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -246,7 +246,26 @@ export function bindMeterEditor({library,placed,confirmAction,save,manage,captur
       return {key:`meter:${key}`,name,thumb};
     });
   }
+  let choiceId=0;
   function makeField(container,label,item,key,options,assign){
+    if(options.choices?.length===2){
+      const row=document.createElement('div'),caption=document.createElement('span'),group=document.createElement('div');
+      const name=`meter-choice-${++choiceId}`;
+      row.className=options.wide?'meter-choice-field meter-field-wide':'meter-choice-field';
+      caption.textContent=label;
+      group.className='segmented-options';
+      group.setAttribute('role','radiogroup');
+      group.setAttribute('aria-label',label);
+      for(const [value,text] of options.choices){
+        const choice=document.createElement('label'),radio=document.createElement('input'),contents=document.createElement('span');
+        Object.assign(radio,{type:'radio',name,value:String(value),checked:String(item[key]??'')===String(value)});
+        contents.textContent=text;
+        choice.append(radio,contents);group.append(choice);
+      }
+      group.onchange=event=>assign(event.target.value);
+      row.append(caption,group);container.append(row);
+      return group;
+    }
     const row=document.createElement('label'),control=document.createElement(options.choices?'select':'input');
     row.textContent=label;control.setAttribute('aria-label',label);
     if(options.wide)row.classList.add('meter-field-wide');

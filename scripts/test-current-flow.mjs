@@ -54,7 +54,7 @@ async function buildHouseholdCircuit(){
   workbench.on('pageerror',error=>errors.push(error.stack));
   try{
     await workbench.goto(`http://127.0.0.1:${port}`);
-    await workbench.locator('#helpButton').click();
+    await workbench.locator('#experimentExamplesButton').click();
     await workbench.locator('[data-guide="household"]').click();
     assert.match(await workbench.locator('#guideContent').textContent(),/从空白画布开始/);
     assert.match(await workbench.locator('#startGuideExperiment').textContent(),/回到实验室/);
@@ -134,7 +134,7 @@ async function buildMeteredSocketCircuit(){
     const socketLabel=workbench.locator('[data-component="x1"] .component-value');
     assert.equal(await socketLabel.textContent(),'空 / 空');
     assert.deepEqual(await workbench.locator('#socketPlug2 option').evaluateAll(options=>options.map(option=>option.value)),['','h1','i1']);
-    assert.deepEqual(await workbench.locator('#socketPlug3 option').evaluateAll(options=>options.map(option=>option.value)),['','j1']);
+    assert.deepEqual(await workbench.locator('#socketPlug3 input').evaluateAll(options=>options.map(option=>option.value)),['','j1']);
     for(const [appliance,watts] of [['h1',60],['i1',1200]]){
       await choose('x1');await workbench.locator('#socketPlug2').selectOption(appliance);
       await choose('b1');await workbench.waitForFunction(watts=>{
@@ -145,7 +145,7 @@ async function buildMeteredSocketCircuit(){
     await choose('k1');await workbench.locator('#propertyNumber').fill('16');await workbench.locator('#propertyNumber').press('Tab');
     await choose('x1');
     await workbench.locator('#socketPlug2').selectOption('h1');
-    await workbench.locator('#socketPlug3').selectOption('j1');
+    await workbench.locator('#socketPlug3').getByText(/电热水壶/).click();
     assert.equal(await socketLabel.textContent(),'EL1 / EK1');
     assert.equal(await workbench.locator('[data-plug="x1"][data-plug-pins="2"]').count(),1);
     assert.equal(await workbench.locator('[data-plug="x1"][data-plug-pins="3"]').count(),1);
@@ -190,7 +190,7 @@ async function buildMeteredSocketCircuit(){
     await choose('j1');assert.match(await workbench.locator('#caseStatus').textContent(),/外壳已接地/);
     await choose('b1');await workbench.locator('#resetEnergy').click();
     assert.equal(await workbench.locator('#energyKWh').textContent(),'0.000000 kWh');
-    await choose('x1');await workbench.locator('#socketPlug3').selectOption('');
+    await choose('x1');await workbench.locator('#socketPlug3').getByText('空置').click();
     assert.equal(await socketLabel.textContent(),'空 / 空');
     assert.equal(await workbench.locator('[data-plug="x1"]').count(),0);
     assert.equal(await workbench.locator('[data-owner-component="j1"]').count(),3);

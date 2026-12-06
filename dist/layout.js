@@ -1,12 +1,12 @@
-import {isVoltageSource} from './models.js?v=2.12.0';
-import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,customMeterOffset,labelOffset,socketCordPorts} from './visuals.js?v=2.12.0';
-import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.0';
+import {isVoltageSource} from './models.js?v=2.12.1-beta.1';
+import {applianceCordPorts,componentPoint,componentTerminal,componentHitBounds,customMeterOffset,labelOffset,schematicPoint,schematicPose,socketCordPorts} from './visuals.js?v=2.12.1-beta.1';
+import {physicalBounds,physicalObstacleBoxes,physicalLabelOffset} from './physical.js?v=2.12.1-beta.1';
 import {wirePoints,simplifyTrace} from './wiring.js?v=2.6';
-import {circuitNets,layoutSchematic} from './topology.js?v=2.12.0';
-import {arrangeBench} from './bench.js?v=2.12.0';
-import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.0';
-import {pruneLayoutCaches} from './data.js?v=2.12.0';
-import {visibleTerminals} from './meters.js?v=2.12.0';
+import {circuitNets,layoutSchematic} from './topology.js?v=2.12.1-beta.1';
+import {arrangeBench} from './bench.js?v=2.12.1-beta.1';
+import {electricalSignature,directPhysicalConnections} from './connections.js?v=2.12.1-beta.1';
+import {pruneLayoutCaches} from './data.js?v=2.12.1-beta.1';
+import {visibleTerminals} from './meters.js?v=2.12.1-beta.1';
 
 const eps=1e-6,copy=p=>({x:p.x,y:p.y}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inflate=(b,p)=>({x:b.x-p,y:b.y-p,width:b.width+p*2,height:b.height+p*2});
@@ -23,7 +23,8 @@ export function pointIn(state,key,mode=state.viewMode) {
 
 /** Snap the ports of a moved component to neighbouring ports or wired nodes. */
 export function schematicSnap(state,item,point,{tolerance=12,connection}={}){
-  const pose={...item,...point},grid=axis=>Math.round(point[axis]/10)*10;
+  point=schematicPoint(point);
+  const pose={...item,...point};
   const best={x:null,y:null},endpoint=(part,index)=>part.type?componentTerminal(part,index,'schematic'):part;
   const comparePorts=(from,to)=>{
     for(const axis of ['x','y']){
@@ -46,7 +47,7 @@ export function schematicSnap(state,item,point,{tolerance=12,connection}={}){
     others.push(...state.junctions.filter(n=>n.id!==item.id));
     for(const index of indices)for(const other of others)comparePorts(endpoint(pose,index),other);
   }
-  return Object.fromEntries(['x','y'].map(axis=>[axis,best[axis]?point[axis]+best[axis].delta:connection?point[axis]:grid(axis)]));
+  return schematicPoint({x:point.x+(best.x?.delta??0),y:point.y+(best.y?.delta??0)});
 }
 function direction(state,key,mode) {
   const [id,indexText]=key.split(':'),c=state.components.find(c=>c.id===id),index=Number(indexText);if(!c)return null;
@@ -286,7 +287,7 @@ function netRailPlans(state,mode,selected=null){
   return plans.flatMap(plan=>plan.selected.routes.map((route,index)=>({...route,axis:plan.selected.axis,rail:plan.selected.value,connectors:plan.selected.connectors,lane:(index-(plan.selected.routes.length-1)/2)*10})));
 }
 
-function schematicLabels(state){return state.components.map(c=>{const label=labelOffset(c);return {x:c.x+label.x-44,y:c.y+label.y-17,width:88,height:40,id:`label-${c.id}`};});}
+function schematicLabels(state){return state.components.map(schematicPose).map(c=>{const label=labelOffset(c);return {x:c.x+label.x-44,y:c.y+label.y-17,width:88,height:40,id:`label-${c.id}`};});}
 
 // Count shared ink once, even when several wires use the same bus. New leads
 // can tap an existing line without moving that line or creating helper nodes.
@@ -593,7 +594,7 @@ export function convertView(state,mode,view=null) {
   }
   if(!restore&&!physicalRebuild)routeCircuit(state,mode,{force:rebuild,preservePhysical:mode==='physical'&&Boolean(cached)});
   if(mode==='physical'&&!restore&&!physicalRebuild&&countWireCrossings(state,'physical',{sharedRadius:8})>eps&&!connectBench(state))rejectCrossings();
-  if(restore&&mode==='schematic'&&cached.version===3)routeCircuit(state,mode,{force:true});
+  if(restore&&mode==='schematic')routeCircuit(state,mode,{force:cached.version===3,preserveSchematic:true});
   state.layouts[mode]=saveLayout(state,cached?.view,mode==='physical'&&physicalRebuild?true:cached?.automatic??false);
   return {newLayout:!cached||rebuild||physicalRebuild,view:rebuild||physicalRebuild?null:cached?.view??null};
 }
