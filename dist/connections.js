@@ -129,7 +129,7 @@ export function schematicJunctionDots(state,point) {
   }).map(({x,y})=>({x,y}));
 }
 
-/** Leave a break in the horizontal conductor at an insulated intersection. */
+/** Leave a break in a through conductor at an insulated intersection. */
 export function schematicCrossingGaps(state,point){
   const nets=circuitNets(state,{aliasMeterPosts:false}),horizontal=[],vertical=[],gaps=new Map(),epsilon=.001;
   for(const wire of state.wires){
@@ -137,13 +137,16 @@ export function schematicCrossingGaps(state,point){
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i];
       if(Math.abs(a.y-b.y)<epsilon)horizontal.push({wire,net,y:a.y,start:Math.min(a.x,b.x),end:Math.max(a.x,b.x)});
-      else if(Math.abs(a.x-b.x)<epsilon)vertical.push({net,x:a.x,start:Math.min(a.y,b.y),end:Math.max(a.y,b.y)});
+      else if(Math.abs(a.x-b.x)<epsilon)vertical.push({wire,net,x:a.x,start:Math.min(a.y,b.y),end:Math.max(a.y,b.y)});
     }
   }
   for(const h of horizontal)for(const v of vertical){
-    if(h.net===v.net||v.x<=h.start+epsilon||v.x>=h.end-epsilon||h.y<v.start-epsilon||h.y>v.end+epsilon)continue;
-    if(!gaps.has(h.wire.id))gaps.set(h.wire.id,new Map());
-    gaps.get(h.wire.id).set(`${v.x}:${h.y}`,{x:v.x,y:h.y,r:Math.min(7,(v.x-h.start)*.7,(h.end-v.x)*.7)});
+    if(h.net===v.net||v.x<h.start-epsilon||v.x>h.end+epsilon||h.y<v.start-epsilon||h.y>v.end+epsilon)continue;
+    const horizontalSpace=Math.min(v.x-h.start,h.end-v.x),verticalSpace=Math.min(h.y-v.start,v.end-h.y);
+    const through=horizontalSpace<10&&verticalSpace>horizontalSpace?v:h,space=through===h?horizontalSpace:verticalSpace;
+    if(space<=epsilon)continue;
+    if(!gaps.has(through.wire.id))gaps.set(through.wire.id,new Map());
+    gaps.get(through.wire.id).set(`${v.x}:${h.y}`,{x:v.x,y:h.y,r:Math.min(7,space*.7)});
   }
   return gaps;
 }

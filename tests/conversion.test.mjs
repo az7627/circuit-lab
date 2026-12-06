@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {screenshotCircuit} from './fixtures/screenshot-circuit.mjs';
 import {convertView,pointIn,routeCircuit,routeIsClear} from '../dist/layout.js';
-import {electricalSignature,schematicJunctionDots} from '../dist/connections.js';
+import {electricalSignature,schematicCrossingGaps,schematicJunctionDots} from '../dist/connections.js';
 import {wirePoints,nearestConnection} from '../dist/wiring.js';
 import {solveCircuit} from '../dist/solver.js';
 import {serializeExperiment,parseExperiment} from '../dist/files.js';
@@ -113,9 +113,26 @@ test('a non-planar multi-branch circuit converts with insulated crossings and su
   const restored=parseExperiment(serializeExperiment(state,'复杂多支路')).state;
   delete restored.layouts.schematic;
   convertView(restored,'schematic');assertEquivalent(restored,original);
+  assertNoSharedTrack(restored);
   convertView(restored,'physical');assertEquivalent(restored,original);
   assert.deepEqual(restored.wires,state.wires);
 });
+
+function assertNoSharedTrack(state){
+  const networks=terminalNetworks(state);
+  const network=new Map(networks.flatMap((keys,index)=>keys.map(key=>[key,index])));
+  const lines=state.wires.flatMap(w=>{
+    const points=wirePoints(w,key=>pointIn(state,key));
+    return points.slice(1).map((b,i)=>{
+      const a=points[i],axis=a.x===b.x?'y':'x',lane=axis==='x'?a.y:a.x;
+      return {id:w.id,net:network.get(w.a)??network.get(w.b),axis,lane,low:Math.min(a[axis],b[axis]),high:Math.max(a[axis],b[axis])};
+    });
+  });
+  for(const [i,a] of lines.entries())for(const b of lines.slice(i+1)){
+    if(a.net===b.net||a.axis!==b.axis||Math.abs(a.lane-b.lane)>.001)continue;
+    assert.ok(Math.min(a.high,b.high)-Math.max(a.low,b.low)<.001,`${a.id} and ${b.id} share ink on independent nets`);
+  }
+}
 
 test('rerouting from either view preserves terminal groups, polarity and simulation for teaching circuits',()=>{
   for(const make of [()=>createPreset('series'),()=>createPreset('parallel'),directTerminalCircuit,voltmeterAndSwitch]){
@@ -179,6 +196,15 @@ test('schematic dots mark connected T branches, but omit elbows and insulated cr
   const state={components:[],junctions:Object.entries(locations).map(([id,p])=>({id,...p})),wires:[{id:'w1',a:'a:0',b:'b:0',via:[]},{id:'w2',a:'b:0',b:'c:0',via:[]},{id:'w3',a:'c:0',b:'d:0',via:[]},{id:'w4',a:'e:0',b:'f:0',via:[]}]};
   const dots=schematicJunctionDots(state,key=>locations[key.split(':')[0]]);assert.deepEqual(dots,[{x:50,y:0}]);
   state.wires=[{id:'w1',a:'a:0',b:'d:0',via:[{x:50,y:0}]}];assert.deepEqual(schematicJunctionDots(state,key=>locations[key.split(':')[0]]),[]);
+});
+
+test('a separate wire ending against a conductor leaves a visible gap in the through line',()=>{
+  const state=insulatedCrossing(),point=key=>pointIn(state,key);
+  state.junctions.find(n=>n.id==='n1').x=410;
+  const gaps=schematicCrossingGaps(state,point);
+  assert.equal(gaps.has('w1'),false);
+  assert.deepEqual([...gaps.get('w2').values()],[{x:410,y:280,r:7}]);
+  assert.deepEqual(schematicJunctionDots(state,point),[]);
 });
 
 test('ending near a wire snaps to its segment and ending near a post prefers that post',()=>{

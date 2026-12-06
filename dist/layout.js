@@ -126,20 +126,27 @@ function intersection(a,b,c,d) {
   if(hi-lo<eps)return null;return {x:a.x+(lo+hi)/2*ux,y:a.y+(lo+hi)/2*uy,overlap:(hi-lo)*Math.sqrt(length),weight:1};
 }
 function trackList(tracks){return tracks.map(t=>Array.isArray(t)?{points:t,shared:[]}:t);}
+// Sharing a segment makes two schematic networks look connected. Give that
+// contact a much higher cost than a perpendicular crossing with a visible gap.
+const overlapCost=(length,track)=>track.separate?length*4:length/24;
 function crosses(a,b,track) {
-  let cost=0;for(let i=1;i<track.points.length;i++){const hit=intersection(a,b,track.points[i-1],track.points[i]);if(hit&&!track.shared?.some(p=>distance(p,hit)<(track.sharedRadius??40)))cost+=hit.overlap?hit.overlap/24+1:hit.weight;}return cost;
+  let cost=0;for(let i=1;i<track.points.length;i++){const hit=intersection(a,b,track.points[i-1],track.points[i]);if(hit&&!track.shared?.some(p=>distance(p,hit)<(track.sharedRadius??40)))cost+=hit.overlap?overlapCost(hit.overlap,track)+1:hit.weight;}return cost;
+}
+function wireContacts(points,track) {
+  const hits=new Set();let overlap=0;for(let i=1;i<points.length;i++)for(let j=1;j<track.points.length;j++){const hit=intersection(points[i-1],points[i],track.points[j-1],track.points[j]);if(!hit||track.shared?.some(p=>distance(p,hit)<(track.sharedRadius??40)))continue;if(hit.overlap)overlap+=hit.overlap;else hits.add(`${Math.round(hit.x*100)}:${Math.round(hit.y*100)}`);}
+  return {crossings:hits.size,overlap};
 }
 function crossingsBetween(points,track) {
-  const hits=new Set();let overlap=0;for(let i=1;i<points.length;i++)for(let j=1;j<track.points.length;j++){const hit=intersection(points[i-1],points[i],track.points[j-1],track.points[j]);if(!hit||track.shared?.some(p=>distance(p,hit)<(track.sharedRadius??40)))continue;if(hit.overlap)overlap+=hit.overlap;else hits.add(`${Math.round(hit.x*100)}:${Math.round(hit.y*100)}`);}
-  return hits.size+overlap/24;
+  const {crossings,overlap}=wireContacts(points,track);
+  return crossings+overlapCost(overlap,track);
 }
-function peers(wire,routes,nets,mode,sharedRadius=40) {
+function peers(wire,routes,nets,mode,sharedRadius=40,separate=mode==='schematic') {
   const net=nets.find(wire.a),own=[wire.a,wire.b];
-  return routes.filter(r=>r.wire.id!==wire.id&&(mode==='physical'||nets.find(r.wire.a)!==net)).map(r=>({points:r.points,sharedRadius,shared:own.filter(k=>r.wire.a===k||r.wire.b===k).map(k=>r.points[r.wire.a===k?0:r.points.length-1])}));
+  return routes.filter(r=>r.wire.id!==wire.id&&(mode==='physical'||nets.find(r.wire.a)!==net)).map(r=>({points:r.points,sharedRadius,separate,shared:own.filter(k=>r.wire.a===k||r.wire.b===k).map(k=>r.points[r.wire.a===k?0:r.points.length-1])}));
 }
 export function countWireCrossings(state,mode=state.viewMode,{sharedRadius=40}={}) {
   const nets=circuitNets(state,{aliasMeterPosts:false}),routes=state.wires.map(wire=>({wire,points:wirePoints(wire,k=>pointIn(state,k,mode),mode)}));let total=0;
-  for(let i=0;i<routes.length;i++)for(const track of peers(routes[i].wire,routes.slice(i+1),nets,mode,sharedRadius))total+=crossingsBetween(routes[i].points,track);
+  for(let i=0;i<routes.length;i++)for(const track of peers(routes[i].wire,routes.slice(i+1),nets,mode,sharedRadius,false))total+=crossingsBetween(routes[i].points,track);
   return total;
 }
 class Heap {
@@ -155,7 +162,7 @@ export function routeOrthogonal(start,end,boxes=[],tracks=[],{startDirection=nul
   const region={x:Math.min(start.x,end.x,...hint.map(p=>p.x))-margin,y:Math.min(start.y,end.y,...hint.map(p=>p.y))-margin};region.width=Math.max(start.x,end.x,...hint.map(p=>p.x))-region.x+margin;region.height=Math.max(start.y,end.y,...hint.map(p=>p.y))-region.y+margin;
   // A long existing lead must be bypassable at its ends, even beyond the local window.
   if(localMargin===null)for(const track of tracks){const tx=Math.min(...track.points.map(p=>p.x)),ty=Math.min(...track.points.map(p=>p.y)),right=Math.max(...track.points.map(p=>p.x)),bottom=Math.max(...track.points.map(p=>p.y));if(!overlap(inflate({x:tx,y:ty,width:right-tx,height:bottom-ty},1),region))continue;const x=Math.min(region.x,tx-28),y=Math.min(region.y,ty-28);region.width=Math.max(region.x+region.width,right+28)-x;region.height=Math.max(region.y+region.height,bottom+28)-y;region.x=x;region.y=y;}
-  else tracks=tracks.flatMap(track=>{const chunks=[];let chunk=null;for(let i=1;i<track.points.length;i++){if(!clipSegment(track.points[i-1],track.points[i],inflate(region,1))){chunk=null;continue;}if(!chunk){chunk={points:[track.points[i-1]],shared:track.shared};chunks.push(chunk);}chunk.points.push(track.points[i]);}return chunks;});
+  else tracks=tracks.flatMap(track=>{const chunks=[];let chunk=null;for(let i=1;i<track.points.length;i++){if(!clipSegment(track.points[i-1],track.points[i],inflate(region,1))){chunk=null;continue;}if(!chunk){chunk={...track,points:[track.points[i-1]]};chunks.push(chunk);}chunk.points.push(track.points[i]);}return chunks;});
   const nearby=boxes.filter(b=>overlap(b,region));for(const b of nearby){xs.push(b.x-2,b.x+b.width+2);ys.push(b.y-2,b.y+b.height+2);}
   for(const p of sparse(hint,16)){xs.push(p.x);ys.push(p.y);}
   for(const track of tracks)for(const p of sparse(simplifyTrace(track.points,3),8))if(p.x>=region.x&&p.x<=region.x+region.width&&p.y>=region.y&&p.y<=region.y+region.height){xs.push(p.x-14,p.x+14);ys.push(p.y-14,p.y+14);}
@@ -279,7 +286,7 @@ function netRailPlans(state,mode,selected=null){
   for(let pass=0;pass<2;pass++)for(const plan of plans){
     const others=[...fixed,...plans.filter(p=>p!==plan).flatMap(p=>p.selected.routes)];let best=null,rank=null;
     for(const candidate of plan.candidates){
-      let crossings=0;for(const route of candidate.routes)for(const other of others)crossings+=crossingsBetween(route.points,{points:other.points,shared:[]});
+      let crossings=0;for(const route of candidate.routes)for(const other of others)crossings+=crossingsBetween(route.points,{points:other.points,shared:[],separate:mode==='schematic'});
       const next=[candidate.rank[0],candidate.rank[1]+crossings*(mode==='physical'?500:180)];if(!rank||compare(next,rank)<0){best=candidate;rank=next;}
     }
     plan.selected=best;
@@ -310,10 +317,11 @@ function schematicLeadPoints(state,wire,{localMargin=null,tapAxis=null}={}){
   const accept=path=>{
     const points=simplifyTrace(path,.001);
     if(points.length<2||points.some((p,i)=>i&&Math.abs(p.x-points[i-1].x)>eps&&Math.abs(p.y-points[i-1].y)>eps))return;
-    const crossings=tracks.reduce((sum,t)=>sum+crossingsBetween(points,t),0);
+    let crossings=0,overlap=0;
+    for(const track of tracks){const contact=wireContacts(points,track);crossings+=contact.crossings;overlap+=contact.overlap;}
     const parallelTap=tapAxis&&Math.abs(b[tapAxis]-points.at(-2)[tapAxis])>eps;
     const reuse=tapAxis?0:sharedLength(points,shared)*.85;
-    const score=[bodyCost(points,bodies,wire),bodyCost(points,boxes,wire),lengthOf(points)-reuse+Math.max(0,points.length-2)*60+crossings*180+(parallelTap?120:0)];
+    const score=[bodyCost(points,bodies,wire),overlap,bodyCost(points,boxes,wire),lengthOf(points)-reuse+Math.max(0,points.length-2)*60+crossings*180+(parallelTap?120:0)];
     if(!quality||compare(score,quality)<0){best=points;quality=score;bestCrossings=crossings;}
   };
   const low={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},high={x:Math.max(a.x,b.x),y:Math.max(a.y,b.y)},nearby=boxes.filter(box=>overlap(box,inflate({x:low.x,y:low.y,width:high.x-low.x,height:high.y-low.y},80)));
@@ -321,7 +329,7 @@ function schematicLeadPoints(state,wire,{localMargin=null,tapAxis=null}={}){
   accept([a,b]);accept([a,{x:a.x,y:b.y},b]);accept([a,{x:b.x,y:a.y},b]);
   for(const y of ys){accept([a,{x:a.x,y},{x:b.x,y},b]);accept([a,start,{x:start.x,y},{x:end.x,y},end,b]);}
   for(const x of xs){accept([a,{x,y:a.y},{x,y:b.y},b]);accept([a,start,{x,y:start.y},{x,y:end.y},end,b]);}
-  if(!quality||quality[0]>eps||bestCrossings>eps){
+  if(!quality||quality[0]>eps||quality[1]>eps||bestCrossings>eps){
     const ports=[{owner:wire.a.split(':')[0],origin:a,d:da},{owner:wire.b.split(':')[0],origin:b,d:db}];
     const path=routeOrthogonal(a,b,quality?.[0]>eps?bodies:boxes,tracks,{ports,bendCost:60,localMargin});
     if(path)accept(path);
@@ -335,6 +343,22 @@ export function planSchematicLead(state,source,target,{point,tap,tapAxis}={}){
   if(!target)draft.junctions=[...state.junctions,{id:'preview',...point}];
   if(tap)draft.wires.push({id:'tap',a:tap.a,b:wire.b});
   return schematicLeadPoints(draft,wire,{localMargin:120,tapAxis});
+}
+
+function separateSchematicRoutes(state){
+  const nets=circuitNets(state,{aliasMeterPosts:false}),point=key=>pointIn(state,key,'schematic');
+  const routes=state.wires.map(wire=>({wire,points:wirePoints(wire,point)}));
+  for(const route of routes){
+    const tracks=peers(route.wire,routes,nets,'schematic');
+    const overlap=points=>tracks.reduce((total,track)=>total+wireContacts(points,track).overlap,0);
+    const before=overlap(route.points);
+    if(before<=eps)continue;
+    const points=schematicLeadPoints(state,route.wire);
+    if(overlap(points)<before-eps&&routeIsClear(points,state,route.wire,'schematic')){
+      route.points=points;
+      route.wire.via=points.slice(1,-1);
+    }
+  }
 }
 
 function rememberSchematic(state,signature,automatic){
@@ -380,7 +404,10 @@ export function routeCircuit(state,mode=state.viewMode,options={}){
   for(const {wire,points} of netRailPlans(state,mode))wire.via=points.slice(1,-1);
   const blocked=new Set(state.wires.filter(w=>!routeIsClear(wirePoints(w,k=>pointIn(state,k),mode),state,w,mode)).map(w=>w.id));
   if(blocked.size)routeIndividualCircuit(state,mode,{ids:blocked});
-  if(countWireCrossings(state,mode)>eps)routeIndividualCircuit(state,mode,{optimize:true});
+  if(countWireCrossings(state,mode)>eps){
+    routeIndividualCircuit(state,mode,{optimize:true});
+    separateSchematicRoutes(state);
+  }
   rememberSchematic(state,signature,new Set(state.wires.map(w=>w.id)));
 }
 
