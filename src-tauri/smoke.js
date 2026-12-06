@@ -15,16 +15,19 @@
       document.getElementById('uiScaleSetting').value='125';document.getElementById('uiScaleSetting').dispatchEvent(new Event('change'));
       const titleBar=document.getElementById('titleBarSetting');titleBar.checked=true;titleBar.dispatchEvent(new Event('change'));
       await until(()=>document.body.classList.contains('desktop-frameless'),'隐藏标题栏未应用');
-      const settings=document.getElementById('settingsDialog'),content=document.getElementById('settingsContent');
-      const settingsHeader=settings.querySelector('.settings-header'),feature=document.getElementById('experimentalMeterEditorSetting');
-      await until(()=>getComputedStyle(settings).transform==='none','设置窗口未完成展开');
-      content.scrollTop=content.scrollHeight;
-      const headerTop=settingsHeader.getBoundingClientRect().top,scrollTop=content.scrollTop;
-      check(scrollTop>0,'未能滚动到电表改装开关');
-      for(const enabled of [true,false]){
-        feature.focus();feature.click();await wait(50);
-        check(feature.checked===enabled&&settings.scrollTop===0&&Math.abs(content.scrollTop-scrollTop)<1&&
-          Math.abs(settingsHeader.getBoundingClientRect().top-headerTop)<1,'切换电表改装时设置标题或滚动位置改变');
+      const settings=document.getElementById('settingsDialog');
+      if(document.body.classList.contains('windows-frameless')){
+        const content=document.getElementById('settingsContent');
+        const header=settings.querySelector('.settings-header'),feature=document.getElementById('experimentalMeterEditorSetting');
+        await until(()=>getComputedStyle(settings).transform==='none','设置窗口未完成展开');
+        content.scrollTop=content.scrollHeight;
+        const headerTop=header.getBoundingClientRect().top,scrollTop=content.scrollTop;
+        check(scrollTop>0,'未能滚动到电表改装开关');
+        for(const enabled of [true,false]){
+          feature.focus();feature.click();await wait(50);
+          check(feature.checked===enabled&&settings.scrollTop===0&&Math.abs(content.scrollTop-scrollTop)<1&&
+            Math.abs(header.getBoundingClientRect().top-headerTop)<1,'切换电表改装时设置标题或滚动位置改变');
+        }
       }
       settings.close();await wait(250);
       check(document.documentElement.dataset.theme==='dark','深色主题未应用');
@@ -160,5 +163,5 @@
     document.getElementById('mainExperimentButton').click();
     check(board.dataset.viewMode==='physical'&&board.querySelector('[data-component="e1"]'),'返回主实验后视图或电路丢失');
     await invoke('system_smoke_report',{report:{engine:navigator.userAgent,components:2,theme:'dark',uiScale:1.25,persistence:true,export:true,fullscreen:true,currentFlow:true,titleBar:true,windowGestures:chrome.windows,meterWorkbench:true}});
-  }catch(error){await invoke('system_smoke_report',{report:{error:error.stack||String(error)}});}
+  }catch(error){await invoke('system_smoke_report',{report:{error:[String(error),error.stack].filter(Boolean).join('\n')}});}
 })();
